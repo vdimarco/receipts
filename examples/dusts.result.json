@@ -1,0 +1,240 @@
+{
+  "version": 1,
+  "checkedAt": "2026-12-12T23:10:50.261Z",
+  "postedAt": "2026-12-12T15:46:36.000Z",
+  "textSha256": "b95a0078947856daa41f3e21421b304df33428b5f0fddc4b958d1cd5b6a7a68b",
+  "counts": {
+    "checks": 5,
+    "off": 6,
+    "unknown": 2,
+    "vague": 0
+  },
+  "verdicts": [
+    {
+      "kind": "price",
+      "token": "$BTC",
+      "anchor": "$47,609",
+      "index": 43,
+      "status": "checks",
+      "text": "Bitcoin was $48,003.81 at the time of the post; the post says $47,609.00.",
+      "sources": [
+        5
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$BTC",
+      "anchor": "+1.7%",
+      "index": 55,
+      "status": "off",
+      "text": "The post says +1.7% over 24 hours. CoinGecko shows +5.1% over 24 hours.",
+      "sources": [
+        5
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$BTC",
+      "anchor": "+6.1%",
+      "index": 66,
+      "status": "off",
+      "text": "The post says +6.1% over 7 days. CoinGecko shows +11.9% over 7 days.",
+      "sources": [
+        5
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$BTC",
+      "anchor": "$47K",
+      "index": 83,
+      "status": "checks",
+      "text": "Bitcoin was $48,003.81 at the time of the post; the post says at or above $47,000.00.",
+      "sources": [
+        5
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$ETH",
+      "anchor": "$1,462",
+      "index": 123,
+      "status": "checks",
+      "text": "Ethereum was $1,471.23 at the time of the post; the post says $1,462.00.",
+      "sources": [
+        7
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$ETH",
+      "anchor": "+0.6%",
+      "index": 134,
+      "status": "off",
+      "text": "The post says +0.6% over 24 hours. CoinGecko shows +4.0% over 24 hours.",
+      "sources": [
+        7
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$ETH",
+      "anchor": "+3.8%",
+      "index": 145,
+      "status": "off",
+      "text": "The post says +3.8% over 7 days. CoinGecko shows +12.3% over 7 days.",
+      "sources": [
+        7
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$SOL",
+      "anchor": "$57.76",
+      "index": 192,
+      "status": "checks",
+      "text": "Solana was $58.00 at the time of the post; the post says $57.76.",
+      "sources": [
+        8
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$SOL",
+      "anchor": "+0.9%",
+      "index": 203,
+      "status": "off",
+      "text": "The post says +0.9% over 24 hours. CoinGecko shows +3.5% over 24 hours.",
+      "sources": [
+        8
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$SOL",
+      "anchor": "+0.0%",
+      "index": 214,
+      "status": "off",
+      "text": "The post says 0.0% over 7 days. CoinGecko shows +4.9% over 7 days.",
+      "sources": [
+        8
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$SOL",
+      "anchor": "$55",
+      "index": 234,
+      "status": "checks",
+      "text": "Solana was $58.00 at the time of the post; the post says at or above $55.00.",
+      "sources": [
+        8
+      ]
+    },
+    {
+      "kind": "market_cap",
+      "anchor": "market cap: $1.76T",
+      "index": 301,
+      "status": "unknown",
+      "text": "No token is named next to this number, so there is nothing to check it against.",
+      "sources": []
+    },
+    {
+      "kind": "change",
+      "anchor": "+0.5%",
+      "index": 321,
+      "status": "unknown",
+      "text": "No token is named next to this number, so there is nothing to check it against.",
+      "sources": []
+    }
+  ],
+  "context": [
+    {
+      "token": "$BTC",
+      "text": "Bitcoin now: $47,863.00, +2.4% 24h, $963.21B market cap, 62% below its high",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "token": "$ETH",
+      "text": "Ethereum now: $1,463.32, +1.3% 24h, $178.96B market cap, 70% below its high",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "token": "$SOL",
+      "text": "Solana now: $57.43, +0.6% 24h, $34.13B market cap, 80% below its high",
+      "sources": [
+        4
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "label": "search BTC",
+      "url": "https://api.coingecko.com/api/v3/search?query=BTC",
+      "fetchedAt": "2026-12-12T23:10:50.262Z",
+      "status": 200,
+      "responseSha256": "405f24c5b0f24e41092872b26d9befebb2dcb54810ff42c932ee1a76f0f5ffa7"
+    },
+    {
+      "id": 2,
+      "label": "search ETH",
+      "url": "https://api.coingecko.com/api/v3/search?query=ETH",
+      "fetchedAt": "2026-12-12T23:10:50.622Z",
+      "status": 200,
+      "responseSha256": "47cbd133d6920d70ff4df91001618c240ce0ffdac9d05bcb580aa2f5b88b2177"
+    },
+    {
+      "id": 3,
+      "label": "search SOL",
+      "url": "https://api.coingecko.com/api/v3/search?query=SOL",
+      "fetchedAt": "2026-12-12T23:10:50.847Z",
+      "status": 200,
+      "responseSha256": "ada1256fb524d46bf9db92fa0d917801d0f3969af6d35293eaef8843034c5f1b"
+    },
+    {
+      "id": 4,
+      "label": "markets",
+      "url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum,solana&price_change_percentage=24h,7d,30d",
+      "fetchedAt": "2026-12-12T23:10:51.100Z",
+      "status": 200,
+      "responseSha256": "ed988180884e0b1ddfb0b05e3b8e1d327f5d4d22fd57e06b915a1057ac0c5c59"
+    },
+    {
+      "id": 5,
+      "label": "history bitcoin",
+      "url": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1794411996&to=1797093996",
+      "fetchedAt": "2026-12-12T23:10:51.352Z",
+      "status": 200,
+      "responseSha256": "38fb9f6528852b25330ef78f4993cf1e8690d9b457b2576a3d8cb764e8359cbf"
+    },
+    {
+      "id": 6,
+      "label": "history ethereum",
+      "url": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart/range?vs_currency=usd&from=1794411996&to=1797093996",
+      "fetchedAt": "2026-12-12T23:10:51.630Z",
+      "status": 429,
+      "responseSha256": "6529e19eb4c125e9bf94e997ea53c292ea8f4d6d0a8f8c25fb400947c088da2e"
+    },
+    {
+      "id": 7,
+      "label": "history ethereum",
+      "url": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart/range?vs_currency=usd&from=1794411996&to=1797093996",
+      "fetchedAt": "2026-12-12T23:11:51.740Z",
+      "status": 200,
+      "responseSha256": "7af869c92ad419040ad5cadf21a9a461ea4858dc10dc91ecacd097e9b4cd042e"
+    },
+    {
+      "id": 8,
+      "label": "history solana",
+      "url": "https://api.coingecko.com/api/v3/coins/solana/market_chart/range?vs_currency=usd&from=1794411996&to=1797093996",
+      "fetchedAt": "2026-12-12T23:11:52.030Z",
+      "status": 200,
+      "responseSha256": "4abe8c4ceb0f08e29bed7ed618070f89d2ec7d940021a5f6bc6fd0226b458f74"
+    }
+  ]
+}

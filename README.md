@@ -29,7 +29,7 @@ No language model reads or writes a number. Every figure in a verdict carries th
 | Claim | Checks out when |
 |---|---|
 | Price | within 5%, or above/below as stated ("broke $250") |
-| Percent move | same direction, and within 5 points or 25% of the claim, whichever is larger |
+| Percent move | same direction, and within 25% of the claim or a fixed number of points by timeframe (24h: 1.5, 7d: 3, 30d: 5), whichever is larger |
 | Market cap, FDV, volume, liquidity | within 15% |
 | Rank | "top 50": rank 50 or better; "#12": within 2 places |
 | All-time high | price within 5% of the ATH |
@@ -93,10 +93,34 @@ Price data: Powered by [CoinGecko API](https://www.coingecko.com/en/api). On-cha
 
 `bun test` runs 21 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies.
 
+## First live run (12 Dec 2026)
+
+Four real posts from X, checked with the public CoinGecko API (no key) at the time each was posted. Results and every API call are in [examples/](examples/).
+
+| Post | Result |
+|---|---|
+| [@Havochl_](https://x.com/Havochl_/status/2131680778711167218) | $SOL market cap checks out; $HYPE market cap is off ($14.25B, not $18B); the $1,000 target is opinion |
+| [@DustsCapital](https://x.com/DustsCapital/status/2131777748506919223) | prices check out; all six 24h and 7d moves are off against CoinGecko; market-wide totals can't be checked |
+| [@ScarlettMetaX](https://x.com/ScarlettMetaX/status/2131798493178036552) | all 22 coin prices and moves check out; market-wide totals can't be checked |
+| [@pranaycrypto](https://x.com/pranaycrypto/status/2131719150292640004) | both prices check out; "called for buying at $14" is a past entry, marked opinion |
+
+![Receipts on a post: a market-cap claim checks out, with its source](docs/screenshots/havochl.png)
+![Receipts on a daily briefing: prices check out, the moves are off](docs/screenshots/dusts.png)
+![Receipts on a market update with ten coins](docs/screenshots/scarlett.png)
+![Receipts on a price post: a past entry is marked opinion](docs/screenshots/pranay.png)
+
+What the live run changed:
+
+- A number in a new paragraph no longer inherits the token named above it ("Total market cap" under a $SOL line was checked as Solana's).
+- Chart levels ("$46K support"), a $0 ETF flow and past entries ("called for buying at $14") are not read as price claims.
+- The move tolerance is tighter for short timeframes; 5 points let a +0.6% claim pass against a +4.0% day.
+- Up to 10 tokens per post are looked up (was 6), and a token past the limit is reported as not checked instead of "no token named".
+- X served a newer page with no `data-testid` hooks and no `<time>` element. The extension now also reads the text from `div[lang]` and the post time from the status ID.
+
 ## Not built, or not yet run live
 
-- No live run is recorded in this repo yet. The CoinGecko and Solana calls have run only against fixtures.
-- The receipt transaction has been checked for layout and signature in tests, but has not yet been sent to devnet.
-- The extension's marking was checked in a simulated page, not yet on x.com. X changes its page structure often; the selectors are `article[data-testid="tweet"]` and `[data-testid="tweetText"]`.
+- The receipt transaction has been checked for layout and signature in tests, but has not yet been sent to devnet: the devnet RPC faucet is closed, and the web faucet needs a person.
+- The screenshots were taken logged out, in Chromium with the unpacked extension. The extension's new-markup path has no automated test.
 - Claims are found with patterns, so unusual wording is missed. Missed claims are not marked at all, rather than marked wrong.
+- Market-wide figures (total market cap, ETF flows, open interest, Fear & Greed) are not checked.
 - Holder checks read only the 20 largest token accounts, which is all the RPC method returns.

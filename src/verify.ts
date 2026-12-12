@@ -28,10 +28,14 @@ export interface TokenData {
   needsKey?: boolean;
 }
 
+/** Tokens looked up per post; each costs CoinGecko calls, and the public API is rate limited. */
+export const MAX_TOKENS = 10;
+
 export const TOL = {
   price: 0.05, // ±5%
   metric: 0.15, // ±15% for market cap, FDV, volume, liquidity
-  changePts: 5, // ±5 percentage points…
+  // ±N percentage points by window (a 3-point miss on a 24h move is a different day)…
+  changePts: { "24h": 1.5, "7d": 3, "30d": 5 } as Record<Window, number>,
   changeRel: 0.25, // …or ±25% of the claimed move, whichever is larger
   rank: 2,
   athPct: 5, // within 5% of the ATH counts as "at the ATH"
@@ -63,15 +67,16 @@ function cmpOk(actual: number, claimed: number, cmp: Claim["cmp"], tol: number):
 
 const cmpWord = (cmp: Claim["cmp"]) => (cmp === "gte" ? "at or above " : cmp === "lte" ? "at or below " : "");
 
-export function changeOk(actual: number, claimed: number): boolean {
+export function changeOk(actual: number, claimed: number, w: Window = "24h"): boolean {
   if (Math.sign(actual) !== Math.sign(claimed) && Math.abs(actual) > 1) return false;
-  return Math.abs(actual - claimed) <= Math.max(TOL.changePts, TOL.changeRel * Math.abs(claimed));
+  return Math.abs(actual - claimed) <= Math.max(TOL.changePts[w], TOL.changeRel * Math.abs(claimed));
 }
 
 export function verify(c: Claim, t: TokenData | undefined, old: boolean): Verdict {
   const v = (status: Status, text: string, figs: Fig[] = []): Verdict => ({ claim: c, status, text, figs });
 
   if (c.kind === "vague") return v("vague", "Market data can't confirm or deny this. Treat it as opinion.");
+  if (!t && c.token) return v("unknown", `Not checked: Receipts looks up at most ${MAX_TOKENS} tokens per post.`);
   if (!t) return v("unknown", "No token is named next to this number, so there is nothing to check it against.");
   if (!t.id && c.kind !== "holders") return v("unknown", t.note ?? `CoinGecko has no coin for ${t.ref}.`);
   const name = t.name ?? t.ref;
@@ -93,7 +98,7 @@ export function verify(c: Claim, t: TokenData | undefined, old: boolean): Verdic
       const tried: Window[] = c.windowAssumed ? (["24h", "7d", "30d"] as Window[]).filter((x) => src[x]) : [w];
       const exact = src[w];
       if (!tried.length || (!c.windowAssumed && !exact)) return v("unknown", `CoinGecko returned no ${WIN[w]} price change for ${name}.`);
-      const hit = tried.find((x) => changeOk(src[x]!.v, c.value!));
+      const hit = tried.find((x) => changeOk(src[x]!.v, c.value!, x));
       if (hit) {
         const f = src[hit]!;
         const extra = c.windowAssumed && hit !== w ? ` The post gave no timeframe; it matches the ${WIN[hit]} move.` : "";

@@ -213,3 +213,26 @@ describe("parseClaims on post shapes seen on X (12 December 2026)", () => {
     expect(parseClaims("BTC $47,880 | 24h +2.34%")[0]).toMatchObject({ kind: "price", token: { ref: "BTC" } });
   });
 });
+
+// Shapes found in the first live run (posts on X, 12 Dec 2026), shortened.
+describe("live-run fixes", () => {
+  test("a new paragraph does not inherit the token above it", () => {
+    const c = parseClaims("🟣 $SOL $57.76\n24h +0.9% | 7d +0.0%\nHolding above $55\n\n🌡 Sentiment\nTotal market cap: $1.76T (+0.5% 24h)");
+    expect(c.find((x) => x.anchor === "$55")?.token?.ref).toBe("SOL");
+    expect(c.find((x) => x.kind === "market_cap")?.token).toBeUndefined();
+    expect(c.find((x) => x.anchor === "+0.5%")?.token).toBeUndefined();
+  });
+  test("support and resistance levels, $0 flows and past entries are not price claims", () => {
+    const c = parseClaims("$SOL $57.76\nSOL: $55 support | $59.2 resistance\nETF flows SOL: $0\nI publicly called for buying $HYPE at $14.");
+    expect(c.filter((x) => x.kind === "price").map((x) => x.anchor)).toEqual(["$57.76"]);
+    expect(c.find((x) => x.anchor === "$14")?.kind).toBe("vague");
+  });
+  test("change tolerance is tighter for a 24h move than for 30d", async () => {
+    const { changeOk } = await import("../src/verify.ts");
+    expect(changeOk(5.1, 1.7, "24h")).toBe(false);
+    expect(changeOk(2.7, 2.34, "24h")).toBe(true);
+    expect(changeOk(10.8, 10.48, "7d")).toBe(true);
+    expect(changeOk(11.9, 6.1, "7d")).toBe(false);
+    expect(changeOk(14, 10, "30d")).toBe(true);
+  });
+});

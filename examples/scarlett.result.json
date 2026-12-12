@@ -1,0 +1,546 @@
+{
+  "version": 1,
+  "checkedAt": "2026-12-12T23:12:12.671Z",
+  "postedAt": "2026-12-12T17:09:02.000Z",
+  "textSha256": "21d731156318b7c7d9b94e53b0b9dd0d6212b395a78bd09a16836205af0fc843",
+  "counts": {
+    "checks": 22,
+    "off": 0,
+    "unknown": 3,
+    "vague": 0
+  },
+  "verdicts": [
+    {
+      "kind": "price",
+      "token": "$BTC",
+      "anchor": "$47,880",
+      "index": 61,
+      "status": "checks",
+      "text": "Bitcoin was $47,959.86 at the time of the post; the post says $47,880.00.",
+      "sources": [
+        12
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$BTC",
+      "anchor": "+2.34%",
+      "index": 75,
+      "status": "checks",
+      "text": "Bitcoin moved +2.7% over 24 hours into the post; the post says +2.3%.",
+      "sources": [
+        12
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$BTC",
+      "anchor": "+10.48%",
+      "index": 87,
+      "status": "checks",
+      "text": "Bitcoin moved +10.8% over 7 days into the post; the post says +10.5%.",
+      "sources": [
+        12
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$ETH",
+      "anchor": "$1,464",
+      "index": 100,
+      "status": "checks",
+      "text": "Ethereum was $1,465.82 at the time of the post; the post says $1,464.00.",
+      "sources": [
+        13
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$ETH",
+      "anchor": "+1.42%",
+      "index": 113,
+      "status": "checks",
+      "text": "Ethereum moved +1.7% over 24 hours into the post; the post says +1.4%.",
+      "sources": [
+        13
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$ETH",
+      "anchor": "+11.36%",
+      "index": 125,
+      "status": "checks",
+      "text": "Ethereum moved +11.7% over 7 days into the post; the post says +11.4%.",
+      "sources": [
+        13
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$BNB",
+      "anchor": "$450.90",
+      "index": 138,
+      "status": "checks",
+      "text": "BNB was $451.08 at the time of the post; the post says $450.90.",
+      "sources": [
+        14
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$BNB",
+      "anchor": "+1.87%",
+      "index": 148,
+      "status": "checks",
+      "text": "BNB moved +2.0% over 24 hours into the post; the post says +1.9%.",
+      "sources": [
+        14
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$XRP",
+      "anchor": "$0.7853",
+      "index": 160,
+      "status": "checks",
+      "text": "XRP was $0.7859 at the time of the post; the post says $0.7853.",
+      "sources": [
+        16
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$XRP",
+      "anchor": "+2.39%",
+      "index": 170,
+      "status": "checks",
+      "text": "XRP moved +2.5% over 24 hours into the post; the post says +2.4%.",
+      "sources": [
+        16
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$SOL",
+      "anchor": "$57.85",
+      "index": 182,
+      "status": "checks",
+      "text": "Solana was $57.89 at the time of the post; the post says $57.85.",
+      "sources": [
+        17
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$SOL",
+      "anchor": "+1.68%",
+      "index": 191,
+      "status": "checks",
+      "text": "Solana moved +1.9% over 24 hours into the post; the post says +1.7%.",
+      "sources": [
+        17
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$TRX",
+      "anchor": "$0.2724",
+      "index": 203,
+      "status": "checks",
+      "text": "TRON was $0.2724 at the time of the post; the post says $0.2724.",
+      "sources": [
+        18
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$TRX",
+      "anchor": "+1.41%",
+      "index": 213,
+      "status": "checks",
+      "text": "TRON moved +1.4% over 24 hours into the post; the post says +1.4%.",
+      "sources": [
+        18
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$HYPE",
+      "anchor": "$59.67",
+      "index": 226,
+      "status": "checks",
+      "text": "Hyperliquid was $59.72 at the time of the post; the post says $59.67.",
+      "sources": [
+        20
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$HYPE",
+      "anchor": "+2.01%",
+      "index": 235,
+      "status": "checks",
+      "text": "Hyperliquid moved +2.2% over 24 hours into the post; the post says +2.0%.",
+      "sources": [
+        20
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$ZEC",
+      "anchor": "$731.70",
+      "index": 247,
+      "status": "checks",
+      "text": "Zcash was $732.33 at the time of the post; the post says $731.70.",
+      "sources": [
+        21
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$ZEC",
+      "anchor": "+3.96%",
+      "index": 257,
+      "status": "checks",
+      "text": "Zcash moved +4.1% over 24 hours into the post; the post says +4.0%.",
+      "sources": [
+        21
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$LEO",
+      "anchor": "$9.334",
+      "index": 269,
+      "status": "checks",
+      "text": "LEO Token was $9.34 at the time of the post; the post says $9.33.",
+      "sources": [
+        22
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$LEO",
+      "anchor": "+0.47%",
+      "index": 278,
+      "status": "checks",
+      "text": "LEO Token moved +0.5% over 24 hours into the post; the post says +0.5%.",
+      "sources": [
+        22
+      ]
+    },
+    {
+      "kind": "price",
+      "token": "$DOGE",
+      "anchor": "$0.04789",
+      "index": 291,
+      "status": "checks",
+      "text": "Dogecoin was $0.0479 at the time of the post; the post says $0.0479.",
+      "sources": [
+        24
+      ]
+    },
+    {
+      "kind": "change",
+      "token": "$DOGE",
+      "anchor": "+2.70%",
+      "index": 302,
+      "status": "checks",
+      "text": "Dogecoin moved +2.8% over 24 hours into the post; the post says +2.7%.",
+      "sources": [
+        24
+      ]
+    },
+    {
+      "kind": "market_cap",
+      "anchor": "market cap: $1.74T",
+      "index": 316,
+      "status": "unknown",
+      "text": "No token is named next to this number, so there is nothing to check it against.",
+      "sources": []
+    },
+    {
+      "kind": "change",
+      "anchor": "+2.01%",
+      "index": 336,
+      "status": "unknown",
+      "text": "No token is named next to this number, so there is nothing to check it against.",
+      "sources": []
+    },
+    {
+      "kind": "change",
+      "anchor": "-5.09%",
+      "index": 460,
+      "status": "unknown",
+      "text": "No token is named next to this number, so there is nothing to check it against.",
+      "sources": []
+    }
+  ],
+  "context": [
+    {
+      "token": "$BTC",
+      "text": "Bitcoin now: $47,799.00, +2.1% 24h, $961.93B market cap, 62% below its high",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "token": "$ETH",
+      "text": "Ethereum now: $1,462.45, +1.2% 24h, $178.85B market cap, 70% below its high",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "token": "$BNB",
+      "text": "BNB now: $450.59, +1.4% 24h, $59.26B market cap, 67% below its high",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "token": "$XRP",
+      "text": "XRP now: $0.7791, +0.8% 24h, $49.66B market cap, 79% below its high",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "token": "$SOL",
+      "text": "Solana now: $57.39, +0.3% 24h, $34.10B market cap, 80% below its high",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "token": "$TRX",
+      "text": "TRON now: $0.2731, +1.9% 24h, $25.97B market cap, 37% below its high",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "token": "$HYPE",
+      "text": "Hyperliquid now: $59.74, -1.1% 24h, $14.19B market cap, 39% below its high",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "token": "$ZEC",
+      "text": "Zcash now: $724.88, +0.7% 24h, $12.39B market cap, 77% below its high",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "token": "$LEO",
+      "text": "LEO Token now: $9.42, +1.3% 24h, $8.67B market cap, 11% below its high",
+      "sources": [
+        11
+      ]
+    },
+    {
+      "token": "$DOGE",
+      "text": "Dogecoin now: $0.0476, +0.6% 24h, $7.48B market cap, 93% below its high",
+      "sources": [
+        11
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "label": "search BTC",
+      "url": "https://api.coingecko.com/api/v3/search?query=BTC",
+      "fetchedAt": "2026-12-12T23:12:12.673Z",
+      "status": 200,
+      "responseSha256": "405f24c5b0f24e41092872b26d9befebb2dcb54810ff42c932ee1a76f0f5ffa7"
+    },
+    {
+      "id": 2,
+      "label": "search ETH",
+      "url": "https://api.coingecko.com/api/v3/search?query=ETH",
+      "fetchedAt": "2026-12-12T23:12:13.075Z",
+      "status": 200,
+      "responseSha256": "47cbd133d6920d70ff4df91001618c240ce0ffdac9d05bcb580aa2f5b88b2177"
+    },
+    {
+      "id": 3,
+      "label": "search BNB",
+      "url": "https://api.coingecko.com/api/v3/search?query=BNB",
+      "fetchedAt": "2026-12-12T23:12:13.308Z",
+      "status": 200,
+      "responseSha256": "14e40ac153da71c0ae83cdb0cbda6f48fd45adb77579e7184276db58d324d2ff"
+    },
+    {
+      "id": 4,
+      "label": "search XRP",
+      "url": "https://api.coingecko.com/api/v3/search?query=XRP",
+      "fetchedAt": "2026-12-12T23:12:13.515Z",
+      "status": 200,
+      "responseSha256": "2f7db15a91152fe7aab41d766a1a3680568630e09c32b5a753d96edbdfd22556"
+    },
+    {
+      "id": 5,
+      "label": "search SOL",
+      "url": "https://api.coingecko.com/api/v3/search?query=SOL",
+      "fetchedAt": "2026-12-12T23:12:13.771Z",
+      "status": 200,
+      "responseSha256": "ada1256fb524d46bf9db92fa0d917801d0f3969af6d35293eaef8843034c5f1b"
+    },
+    {
+      "id": 6,
+      "label": "search TRX",
+      "url": "https://api.coingecko.com/api/v3/search?query=TRX",
+      "fetchedAt": "2026-12-12T23:12:14.009Z",
+      "status": 200,
+      "responseSha256": "0ff8d0805a67960aa02a45039e49b4276e1d1d1b0a067d106f1f9ae639c9c0ca"
+    },
+    {
+      "id": 7,
+      "label": "search HYPE",
+      "url": "https://api.coingecko.com/api/v3/search?query=HYPE",
+      "fetchedAt": "2026-12-12T23:12:14.189Z",
+      "status": 200,
+      "responseSha256": "a2bc5c4261b6001ebf8e1c467fdf4814befc1d963b2be1299113baca77cc268b"
+    },
+    {
+      "id": 8,
+      "label": "search ZEC",
+      "url": "https://api.coingecko.com/api/v3/search?query=ZEC",
+      "fetchedAt": "2026-12-12T23:12:14.334Z",
+      "status": 200,
+      "responseSha256": "4c2f0696945b496d0ca6d578df8f7a4277e785be804d51e8c8b4f92f836e9450"
+    },
+    {
+      "id": 9,
+      "label": "search LEO",
+      "url": "https://api.coingecko.com/api/v3/search?query=LEO",
+      "fetchedAt": "2026-12-12T23:12:14.592Z",
+      "status": 200,
+      "responseSha256": "affc6c945f7fa1536feb1b951ce81e3890b3d9db81063b0d6937b9d9a8848566"
+    },
+    {
+      "id": 10,
+      "label": "search DOGE",
+      "url": "https://api.coingecko.com/api/v3/search?query=DOGE",
+      "fetchedAt": "2026-12-12T23:12:14.741Z",
+      "status": 200,
+      "responseSha256": "910b582ef5279fe5a5e545a89b9c3994b4c0ff5bd29622e14fd2ff278787058f"
+    },
+    {
+      "id": 11,
+      "label": "markets",
+      "url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum,binancecoin,ripple,solana,tron,hyperliquid,zcash,leo-token,dogecoin&price_change_percentage=24h,7d,30d",
+      "fetchedAt": "2026-12-12T23:12:14.926Z",
+      "status": 200,
+      "responseSha256": "f763ed3d47647b4f2b7233b2e0832d93ec9afe1c763f9c283523745f7f977033"
+    },
+    {
+      "id": 12,
+      "label": "history bitcoin",
+      "url": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:12:15.209Z",
+      "status": 200,
+      "responseSha256": "7a4ec5e31d23eb4b6361ce7d43c4366073ccbd9d7069748d26cd25090f4ad166"
+    },
+    {
+      "id": 13,
+      "label": "history ethereum",
+      "url": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:12:15.855Z",
+      "status": 200,
+      "responseSha256": "31ec06e30437ba85d5c815c199bb715ee8d561d6279dab22f8f95eb6bf78e6d8"
+    },
+    {
+      "id": 14,
+      "label": "history binancecoin",
+      "url": "https://api.coingecko.com/api/v3/coins/binancecoin/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:12:16.173Z",
+      "status": 200,
+      "responseSha256": "bcd08820a302b7be684207f87a9c2dfe3a74224a1ce673ff2c12ce5b2b1e2458"
+    },
+    {
+      "id": 15,
+      "label": "history ripple",
+      "url": "https://api.coingecko.com/api/v3/coins/ripple/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:12:16.449Z",
+      "status": 429,
+      "responseSha256": "6529e19eb4c125e9bf94e997ea53c292ea8f4d6d0a8f8c25fb400947c088da2e"
+    },
+    {
+      "id": 16,
+      "label": "history ripple",
+      "url": "https://api.coingecko.com/api/v3/coins/ripple/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:13:16.528Z",
+      "status": 200,
+      "responseSha256": "aa868b8ece5427d8095d13610e4482c07ef99c704a9a16bbc7c99c64c3321761"
+    },
+    {
+      "id": 17,
+      "label": "history solana",
+      "url": "https://api.coingecko.com/api/v3/coins/solana/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:13:16.864Z",
+      "status": 200,
+      "responseSha256": "982c145e746f8507e541d05e22a7b660168a2276b920f0689b0adbfcf99d07e9"
+    },
+    {
+      "id": 18,
+      "label": "history tron",
+      "url": "https://api.coingecko.com/api/v3/coins/tron/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:13:17.104Z",
+      "status": 200,
+      "responseSha256": "7aae359882b8c36b97abfe5b1c37b9fb50ca56595f6844156d5d788d006644ee"
+    },
+    {
+      "id": 19,
+      "label": "history hyperliquid",
+      "url": "https://api.coingecko.com/api/v3/coins/hyperliquid/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:13:17.377Z",
+      "status": 429,
+      "responseSha256": "6529e19eb4c125e9bf94e997ea53c292ea8f4d6d0a8f8c25fb400947c088da2e"
+    },
+    {
+      "id": 20,
+      "label": "history hyperliquid",
+      "url": "https://api.coingecko.com/api/v3/coins/hyperliquid/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:14:17.519Z",
+      "status": 200,
+      "responseSha256": "8e987778b1188979a9e4b1ec890909610752ac461f02bdd52de99f987cca7c61"
+    },
+    {
+      "id": 21,
+      "label": "history zcash",
+      "url": "https://api.coingecko.com/api/v3/coins/zcash/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:14:17.860Z",
+      "status": 200,
+      "responseSha256": "6df34511a6acc38a31838cb1673d589cdfd20139c4c24af86500b90ffe5cdb8a"
+    },
+    {
+      "id": 22,
+      "label": "history leo-token",
+      "url": "https://api.coingecko.com/api/v3/coins/leo-token/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:14:18.169Z",
+      "status": 200,
+      "responseSha256": "e1c14daa2be01c7fdfd0a0247c0d2fa56de0c165ace7bc9bd247a3092eaeac0c"
+    },
+    {
+      "id": 23,
+      "label": "history dogecoin",
+      "url": "https://api.coingecko.com/api/v3/coins/dogecoin/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:14:18.515Z",
+      "status": 429,
+      "responseSha256": "6529e19eb4c125e9bf94e997ea53c292ea8f4d6d0a8f8c25fb400947c088da2e"
+    },
+    {
+      "id": 24,
+      "label": "history dogecoin",
+      "url": "https://api.coingecko.com/api/v3/coins/dogecoin/market_chart/range?vs_currency=usd&from=1794416942&to=1797098942",
+      "fetchedAt": "2026-12-12T23:15:18.722Z",
+      "status": 200,
+      "responseSha256": "347c48e94b5222b4057591581f6f5f65f97b560e30a5bdf0f670a7a8d0d8c6e0"
+    }
+  ]
+}

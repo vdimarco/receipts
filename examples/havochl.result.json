@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "checkedAt": "2026-12-12T23:10:28.552Z",
+  "postedAt": "2026-12-12T09:21:17.000Z",
+  "textSha256": "6a2db591b0f0009cb9449192e5ebe3dc7815512a4dc18a152595fe36fc74f3ae",
+  "counts": {
+    "checks": 1,
+    "off": 1,
+    "unknown": 0,
+    "vague": 1
+  },
+  "verdicts": [
+    {
+      "kind": "market_cap",
+      "token": "$SOL",
+      "anchor": "mcap is at $34B",
+      "index": 33,
+      "status": "checks",
+      "text": "Solana's market cap was $34.32B at the time of the post; the post says $34.00B.",
+      "sources": [
+        4
+      ]
+    },
+    {
+      "kind": "market_cap",
+      "token": "$HYPE",
+      "anchor": "mcap is $18B",
+      "index": 94,
+      "status": "off",
+      "text": "Hyperliquid's market cap was $14.25B at the time of the post; the post says $18.00B.",
+      "sources": [
+        5
+      ]
+    },
+    {
+      "kind": "vague",
+      "token": "$HYPE",
+      "anchor": "$1,000",
+      "index": 236,
+      "status": "vague",
+      "text": "Market data can't confirm or deny this. Treat it as opinion.",
+      "sources": []
+    }
+  ],
+  "context": [
+    {
+      "token": "$SOL",
+      "text": "Solana now: $57.43, +0.5% 24h, $34.13B market cap, 80% below its high",
+      "sources": [
+        3
+      ]
+    },
+    {
+      "token": "$HYPE",
+      "text": "Hyperliquid now: $59.77, -0.6% 24h, $14.20B market cap, 39% below its high",
+      "sources": [
+        3
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": 1,
+      "label": "search SOL",
+      "url": "https://api.coingecko.com/api/v3/search?query=SOL",
+      "fetchedAt": "2026-12-12T23:10:28.553Z",
+      "status": 200,
+      "responseSha256": "ada1256fb524d46bf9db92fa0d917801d0f3969af6d35293eaef8843034c5f1b"
+    },
+    {
+      "id": 2,
+      "label": "search HYPE",
+      "url": "https://api.coingecko.com/api/v3/search?query=HYPE",
+      "fetchedAt": "2026-12-12T23:10:29.233Z",
+      "status": 200,
+      "responseSha256": "a2bc5c4261b6001ebf8e1c467fdf4814befc1d963b2be1299113baca77cc268b"
+    },
+    {
+      "id": 3,
+      "label": "markets",
+      "url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=solana,hyperliquid&price_change_percentage=24h,7d,30d",
+      "fetchedAt": "2026-12-12T23:10:29.503Z",
+      "status": 200,
+      "responseSha256": "3a3e0ef9eee22b24157acf94ff144dedd3059ddbe24b89ba7b8a7f6298992b09"
+    },
+    {
+      "id": 4,
+      "label": "history solana",
+      "url": "https://api.coingecko.com/api/v3/coins/solana/market_chart/range?vs_currency=usd&from=1794388877&to=1797070877",
+      "fetchedAt": "2026-12-12T23:10:29.786Z",
+      "status": 200,
+      "responseSha256": "929e39882d3259dd70687cb9e6cb1eb83b433647474fcd8231c5b2a1a4dda671"
+    },
+    {
+      "id": 5,
+      "label": "history hyperliquid",
+      "url": "https://api.coingecko.com/api/v3/coins/hyperliquid/market_chart/range?vs_currency=usd&from=1794388877&to=1797070877",
+      "fetchedAt": "2026-12-12T23:10:30.014Z",
+      "status": 200,
+      "responseSha256": "2224d3c21ff411aa70382102d23ba5d1171ee9a6cf5f2281918ba4f899937506"
+    }
+  ]
+}

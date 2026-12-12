@@ -137,9 +137,13 @@ export function parseClaims(text: string): Claim[] {
     const before = inSent.filter((t) => t.index <= at);
     if (before.length) return before[before.length - 1];
     if (inSent.length) return inSent[0];
-    // No token in this sentence: the post is still talking about the last token it named.
-    const earlier = tokens.filter((t) => t.index < at);
+    // No token in this sentence: the post is still talking about the last token it named,
+    // but only within the same paragraph. A blank line starts a new section ("Sentiment",
+    // "Key stories"), and its numbers are not about the token above it.
+    const paraStart = Math.max(text.lastIndexOf("\n\n", at), text.lastIndexOf("\n\r\n", at));
+    const earlier = tokens.filter((t) => t.index < at && t.index > paraStart);
     if (earlier.length) return earlier[earlier.length - 1];
+    if (paraStart >= 0) return undefined;
     const distinct = new Set(tokens.map((t) => t.ref));
     return distinct.size === 1 ? tokens[0] : undefined;
   };
@@ -236,12 +240,23 @@ export function parseClaims(text: string): Claim[] {
       // "between $1,450 and $1,469" is a range, not a price; skip both ends.
       if (/\bbetween\s*$/i.test(pre) || /\bbetween\s+\$[\d,.]+k?\s+and\s*$/i.test(pre)) continue;
       const anchor = raw.slice(raw.indexOf("$"));
+      const value = num(m[2], m[3]);
+      const after = s.slice(m.index + m[0].length, m.index + m[0].length + 16);
+      // "$46K support | $51.1K resistance": a chart level, not a claim about the price.
+      if (/^\s*(support|resistance|level|zone)\b/i.test(after)) continue;
+      // "SOL: $0" under ETF flows: a price of zero is never a price claim.
+      if (value <= 0) continue;
+      // "I called buying $HYPE at $14": a past entry, not today's price; data can't date it.
+      if (/\b(called|calling|bought|buying|entry|entered|got in|loaded|accumulated|sold)\b/i.test(pre)) {
+        add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });
+        continue;
+      }
       // "puts us at $1,000", "target $5": a forecast, which data can't check.
       if (/\b(would|could|will|might|target|tp\d?|puts? (us|it) at|going to|gonna|heading to|eoy|end of year|to \$?$)\b/i.test(pre)) {
         add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });
         continue;
       }
-      add({ kind: "price", raw: anchor, anchor, index: idx + raw.indexOf("$"), value: num(m[2], m[3]), cmp, token: tok });
+      add({ kind: "price", raw: anchor, anchor, index: idx + raw.indexOf("$"), value, cmp, token: tok });
     }
 
     for (const re of VAGUE) {

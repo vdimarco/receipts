@@ -114,17 +114,35 @@
   // ---- finding posts ----
   function scan() {
     if (!enabled) return;
-    for (const art of document.querySelectorAll('article[data-testid="tweet"]:not([data-rcpt])')) {
+    // X serves two markups: the older one with data-testid hooks and <time>, and a newer one
+    // (seen Dec 2026) with neither, where the text is a div[lang] and the time is only in the status ID.
+    for (const art of document.querySelectorAll("article:not([data-rcpt])")) {
       art.setAttribute("data-rcpt", "1");
-      const textEl = art.querySelector('[data-testid="tweetText"]');
+      const own = (sel) => [...art.querySelectorAll(sel)].find((n) => n.closest("article") === art);
+      const textEl = own('[data-testid="tweetText"]') ?? own("div[lang]");
       if (!textEl) continue;
       const text = textEl.innerText;
       if (!WORTH.test(text)) continue;
-      const time = art.querySelector("time[datetime]");
-      const link = time?.closest("a")?.href;
-      queue.push({ textEl, text, postedAt: time?.getAttribute("datetime") || undefined, url: link });
+      const time = own("time[datetime]");
+      const url = time?.closest("a")?.href ?? statusUrl(art, own);
+      queue.push({ textEl, text, postedAt: time?.getAttribute("datetime") || postedFromUrl(url), url });
     }
     pump();
+  }
+
+  // The post's own status link; for the post a status page is about, the page URL.
+  function statusUrl(art, own) {
+    const a = own('a[href*="/status/"]');
+    const page = location.pathname.match(/^\/[^/]+\/status\/\d+/);
+    if (page && art === document.querySelector("article")) return location.origin + page[0];
+    const m = a?.getAttribute("href")?.match(/^\/[^/]+\/status\/\d+/);
+    return m ? location.origin + m[0] : undefined;
+  }
+  // X status IDs are snowflakes: the top bits are milliseconds since 2010-11-04T01:42:54.657Z.
+  function postedFromUrl(url) {
+    const id = url?.match(/\/status\/(\d{15,20})/)?.[1];
+    if (!id) return undefined;
+    return new Date(Number((BigInt(id) >> 22n) + 1288834974657n)).toISOString();
   }
 
   function pump() {

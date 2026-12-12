@@ -9,7 +9,7 @@ import type { Fig } from "./fig.ts";
 import { Ledger, realDeps, type Deps } from "./ledger.ts";
 import { resultHash, writeReceipt, type ReceiptOut } from "./receipt.ts";
 import { MAINNET_RPC, topHolderShare } from "./solana.ts";
-import { context, verify, type Status, type TokenData } from "./verify.ts";
+import { context, MAX_TOKENS, verify, type Status, type TokenData } from "./verify.ts";
 
 export interface CheckInput {
   text: string;
@@ -71,7 +71,7 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
 
   const claims = parseClaims(text);
   const named = findTokens(text);
-  const refs = [...new Map([...named, ...claims.flatMap((c) => (c.token ? [c.token] : []))].map((t) => [t.ref, t])).values()].slice(0, 6);
+  const refs = [...new Map([...named, ...claims.flatMap((c) => (c.token ? [c.token] : []))].map((t) => [t.ref, t])).values()].slice(0, MAX_TOKENS);
 
   const data = new Map<string, TokenData>();
   for (const t of refs) {
