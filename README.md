@@ -1,0 +1,102 @@
+# Receipts
+
+A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, right where you read them.
+
+"$WIF up 40% today. Market cap just hit $3B. Whales are accumulating." Receipts marks each claim in the post:
+
+- **✓ green:** checks out against CoinGecko.
+- **✗ red:** off. Hover to see the real figure.
+- **? amber:** can't be checked, and the tooltip says why (no such ticker, no data, needs a key).
+- **~ grey:** opinion that market data can't settle ("whales are accumulating", "next 100x").
+
+Under the post it adds the numbers the post left out (price, 24h move, market cap, distance from the all-time high) and lists every request behind them. Each check can also be written to Solana as a receipt, so anyone can prove later that a verdict was not edited.
+
+Built for the Long Tail hackathon (CoinGecko API and Superteam, AI Agents track). Work started on 12 December 2026. `src/fig.ts` and `src/ledger.ts` come from my Treasury Watch build of 2 December 2026, made during the same hackathon.
+
+**Who it's for:** anyone reading crypto Twitter before they buy: traders, researchers, journalists, and community moderators who need to know whether a post's numbers are real.
+
+## How it works
+
+1. The content script finds posts on X that mention a cashtag, a percent move, a market cap and so on. It sends the post text and its timestamp to a small local server.
+2. The server pulls the claims out of the text with plain pattern matching (`src/claims.ts`): price, percent move, multiples ("3x"), market cap, FDV, volume, liquidity, rank, all-time high, top-holder share, and opinion phrases.
+3. It looks up each token on CoinGecko and compares (`src/verify.ts`). **A post older than an hour is judged by the data at the time it was posted**, not by today's price.
+4. The extension highlights each claim in place and adds the context row.
+
+No language model reads or writes a number. Every figure in a verdict carries the IDs of the calls it came from (`src/fig.ts`), and the call ledger records each request's URL, time, status and a SHA-256 of the response. The API key stays on the server and is never written to the ledger or sent to the browser.
+
+### Tolerances
+
+| Claim | Checks out when |
+|---|---|
+| Price | within 5%, or above/below as stated ("broke $250") |
+| Percent move | same direction, and within 5 points or 25% of the claim, whichever is larger |
+| Market cap, FDV, volume, liquidity | within 15% |
+| Rank | "top 50": rank 50 or better; "#12": within 2 places |
+| All-time high | price within 5% of the ATH |
+| Top-holder share | within 5 points |
+
+When a post gives no timeframe ("pumped 200%"), the move is compared with the 24-hour, 7-day and 30-day moves, and the verdict names the one that matches.
+
+## Run it
+
+Needs [bun](https://bun.sh) 1.4 or later. There are no dependencies to install.
+
+```bash
+cp .env.example .env          # add COINGECKO_API_KEY; without it the public API is used
+bun run src/server.ts         # local server on http://127.0.0.1:8787
+```
+
+Then in Chrome: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the `extension/` folder. Open X and scroll.
+
+To try it without Chrome:
+
+```bash
+bun run src/cli.ts '$WIF up 40% today. Market cap just hit $3B. whales are accumulating'
+bun run src/cli.ts '$BONK 3x this week' --posted-at 2026-12-01T12:00:00Z
+bun test
+```
+
+Both write the result and the call ledger to `out/`.
+
+### Solana receipts (optional)
+
+```bash
+bun run src/keygen.ts         # makes receipts.keypair.json and asks the devnet faucet for 1 SOL
+# then set SOLANA_KEYPAIR=receipts.keypair.json in .env
+```
+
+With a keypair set, each check that settled at least one claim is hashed and written to Solana devnet, and the extension links the transaction on Solana Explorer.
+
+## How CoinGecko API is used
+
+CoinGecko is the source of every number a verdict compares against.
+
+| Purpose | Endpoint |
+|---|---|
+| Ticker to coin (highest market cap rank wins; ties are reported) | `GET /search?query={ticker}` |
+| Solana mint to coin | `GET /coins/solana/contract/{mint}` |
+| Price, 24h/7d/30d moves, market cap, FDV, volume, rank, ATH | `GET /coins/markets?vs_currency=usd&ids=…&price_change_percentage=24h,7d,30d` |
+| Price, market cap, volume and moves at the time of an older post | `GET /coins/{id}/market_chart/range?vs_currency=usd&from&to` |
+| A coin's Solana mint, for holder and liquidity checks | `GET /coins/{id}?localization=false&tickers=false&market_data=false…` |
+| Liquidity across the token's Solana pools (needs a key) | `GET /onchain/networks/solana/tokens/{mint}?include=top_pools` |
+
+With `COINGECKO_API_KEY` set, the pro host and header are used (`COINGECKO_API_PLAN=demo` switches to the demo header). Without a key, everything except liquidity runs on the public API, and liquidity claims say they need a key.
+
+Price data: Powered by [CoinGecko API](https://www.coingecko.com/en/api). On-chain data provided by GeckoTerminal.
+
+## How Solana is used
+
+- **Onchain data:** "top 10 holders own 60%" is checked with Solana JSON-RPC: `getTokenSupply` and `getTokenLargestAccounts` on the token's mint. The verdict notes that exchange and pool accounts count as holders.
+- **Receipts:** the SHA-256 of each result (sorted-key JSON) goes into a Memo program transaction (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`), signed with Ed25519 and sent over JSON-RPC. The transaction format, base58 and signing are written in `src/receipt.ts` with no libraries. To verify a receipt, hash the saved `out/*.result.json` with `resultHash` and compare it with the memo `receipts:v1:<hash>`.
+
+## Tests
+
+`bun test` runs 18 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies.
+
+## Not built, or not yet run live
+
+- No live run is recorded in this repo yet. The CoinGecko and Solana calls have run only against fixtures.
+- The receipt transaction has been checked for layout and signature in tests, but has not yet been sent to devnet.
+- The extension's marking was checked in a simulated page, not yet on x.com. X changes its page structure often; the selectors are `article[data-testid="tweet"]` and `[data-testid="tweetText"]`.
+- Claims are found with patterns, so unusual wording is missed. Missed claims are not marked at all, rather than marked wrong.
+- Holder checks read only the 20 largest token accounts, which is all the RPC method returns.

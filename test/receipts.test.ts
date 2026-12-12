@@ -1,0 +1,198 @@
+// Tests run offline. The CoinGecko and Solana responses below are HAND-WRITTEN
+// fixtures shaped like the documented responses. They are not live data and
+// no figure in them is presented as a real market value.
+
+import { describe, expect, test } from "bun:test";
+import { createPublicKey, verify as edVerify } from "node:crypto";
+import { parseClaims } from "../src/claims.ts";
+import { check } from "../src/check.ts";
+import { b58decode, b58encode, canonical, compactU16, keypairFromSecret, keypairFromSeed, MEMO_PROGRAM, memoTransaction, resultHash } from "../src/receipt.ts";
+import type { Deps } from "../src/ledger.ts";
+
+const NOW = new Date("2026-12-12T15:00:00Z");
+
+// ---------- fixtures (hand-written) ----------
+const SEARCH: Record<string, any> = {
+  WIF: { coins: [{ id: "dogwifcoin", symbol: "WIF", name: "dogwifhat", market_cap_rank: 60 }, { id: "wif-clone", symbol: "WIF", name: "WIF clone", market_cap_rank: null }] },
+  BONK: { coins: [{ id: "bonk", symbol: "BONK", name: "Bonk", market_cap_rank: 70 }] },
+  SOL: { coins: [{ id: "solana", symbol: "SOL", name: "Solana", market_cap_rank: 5 }] },
+  NOPE: { coins: [] },
+};
+const MARKETS: Record<string, any> = {
+  dogwifcoin: { id: "dogwifcoin", symbol: "wif", name: "dogwifhat", current_price: 2.0, market_cap: 2_000_000_000, fully_diluted_valuation: 2_000_000_000, total_volume: 300_000_000, market_cap_rank: 60, ath: 4.8, ath_change_percentage: -58.3, ath_date: "2024-03-31T00:00:00Z", price_change_percentage_24h_in_currency: 38.0, price_change_percentage_7d_in_currency: 10.0, price_change_percentage_30d_in_currency: -5.0 },
+  bonk: { id: "bonk", symbol: "bonk", name: "Bonk", current_price: 0.00002, market_cap: 1_500_000_000, fully_diluted_valuation: 1_700_000_000, total_volume: 90_000_000, market_cap_rank: 70, ath: 0.00006, ath_change_percentage: -66.7, ath_date: "2024-11-20T00:00:00Z", price_change_percentage_24h_in_currency: -3.0, price_change_percentage_7d_in_currency: 195.0, price_change_percentage_30d_in_currency: 250.0 },
+  solana: { id: "solana", symbol: "sol", name: "Solana", current_price: 240, market_cap: 115_000_000_000, total_volume: 5_000_000_000, market_cap_rank: 5, ath: 245, ath_change_percentage: -2.0, ath_date: "2026-12-10T00:00:00Z", price_change_percentage_24h_in_currency: 1.0 },
+};
+function chart(startPrice: number, endPrice: number, endMs: number) {
+  const prices: [number, number][] = [];
+  const caps: [number, number][] = [];
+  const vols: [number, number][] = [];
+  const n = 31 * 24;
+  for (let i = 0; i <= n; i++) {
+    const t = endMs - (n - i) * 3600_000;
+    const p = startPrice + ((endPrice - startPrice) * i) / n;
+    prices.push([t, p]);
+    caps.push([t, p * 1e9]);
+    vols.push([t, 1e8]);
+  }
+  return { prices, market_caps: caps, total_volumes: vols };
+}
+
+function fakeFetch(): typeof fetch {
+  return (async (input: any, init?: any) => {
+    const url = new URL(String(input));
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+    if (url.pathname.endsWith("/search")) return json(SEARCH[url.searchParams.get("query")!.toUpperCase()] ?? { coins: [] });
+    if (url.pathname.endsWith("/coins/markets")) return json(url.searchParams.get("ids")!.split(",").flatMap((id) => (MARKETS[id] ? [MARKETS[id]] : [])));
+    const range = url.pathname.match(/\/coins\/([^/]+)\/market_chart\/range$/);
+    if (range) return json(chart(1.0, 1.5, Number(url.searchParams.get("to")) * 1000 - 3600_000));
+    if (url.pathname.endsWith("/coins/bonk")) return json({ id: "bonk", platforms: { solana: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" } });
+    if (init?.method === "POST") {
+      const body = JSON.parse(init.body);
+      if (body.method === "getTokenSupply") return json({ jsonrpc: "2.0", id: 1, result: { value: { uiAmountString: "1000" } } });
+      if (body.method === "getTokenLargestAccounts") {
+        return json({ jsonrpc: "2.0", id: 1, result: { value: Array.from({ length: 20 }, (_, i) => ({ uiAmountString: String(i < 10 ? 30 : 5) })) } });
+      }
+    }
+    return json({ error: "not in fixtures" }, 404);
+  }) as typeof fetch;
+}
+const deps: Deps = { fetch: fakeFetch(), now: () => NOW, sleep: async () => {} };
+const run = (text: string, postedAt?: string, apiKey?: string) => check({ text, postedAt }, { cg: { apiKey }, deps });
+
+// ---------- parser ----------
+describe("parseClaims", () => {
+  test("finds moves, metrics, prices and opinion", () => {
+    const c = parseClaims("$WIF up 40% today and still undervalued. Market cap just hit $3B");
+    expect(c.map((x) => x.kind)).toEqual(["change", "vague", "market_cap"]);
+    expect(c[0]).toMatchObject({ value: 40, window: "24h", windowAssumed: false, anchor: "up 40%" });
+    expect(c[2].value).toBe(3e9);
+  });
+  test("a number in a metric is not read as a price", () => {
+    const c = parseClaims("$BONK $1.2B mcap, $400M volume");
+    expect(c.map((x) => [x.kind, x.value])).toEqual([["market_cap", 1.2e9], ["volume", 4e8]]);
+  });
+  test("price with a comparison word", () => {
+    const c = parseClaims("$SOL broke $250. $JUP at $1.20, -12% on the day");
+    expect(c.filter((x) => x.kind === "price").map((x) => [x.token!.ref, x.value, x.cmp])).toEqual([["SOL", 250, "gte"], ["JUP", 1.2, "eq"]]);
+    expect(c.find((x) => x.kind === "change")).toMatchObject({ value: -12, window: "24h", windowAssumed: false });
+  });
+  test("multiples become percent moves; predictions are not checked as facts", () => {
+    const c = parseClaims("$BONK 3x this week. Next 100x is $PENGU. New ATH incoming");
+    expect(c[0]).toMatchObject({ kind: "change", value: 200, window: "7d" });
+    expect(c.filter((x) => x.kind === "change")).toHaveLength(1);
+    expect(c.find((x) => x.kind === "ath")).toBeUndefined();
+    expect(c.filter((x) => x.kind === "vague").map((x) => x.anchor)).toEqual(["Next 100x", "New ATH incoming"]);
+  });
+  test("holder concentration and rank", () => {
+    const c = parseClaims("$BONK top 10 holders own 60%, still a top 50 coin");
+    expect(c.map((x) => [x.kind, x.value])).toEqual([["holders", 60], ["rank", 50]]);
+    expect(c[0].topN).toBe(10);
+  });
+  test("a claim attaches to the nearest token before it", () => {
+    const c = parseClaims("$WIF up 40%, $BONK down 5%");
+    expect(c.map((x) => x.token!.ref)).toEqual(["WIF", "BONK"]);
+  });
+});
+
+// ---------- verdicts ----------
+describe("check", () => {
+  test("current post: checks, off, opinion, and every number has a source", async () => {
+    const { result } = await run("$WIF up 40% today and undervalued. Market cap just hit $3B. $BONK 3x this week");
+    const by = Object.fromEntries(result.verdicts.map((v) => [v.anchor, v]));
+    expect(by["up 40%"].status).toBe("checks"); // 38% vs 40%
+    expect(by["Market cap just hit $3B"].status).toBe("off"); // $2B vs $3B
+    expect(by["undervalued"].status).toBe("vague");
+    expect(by["3x"].status).toBe("checks"); // 195% vs 200% over 7d
+    for (const v of result.verdicts) if (v.status === "checks" || v.status === "off") expect(v.sources.length).toBeGreaterThan(0);
+    const ids = new Set(result.sources.map((s) => s.id));
+    for (const v of result.verdicts) for (const s of v.sources) expect(ids.has(s)).toBe(true);
+    expect(result.counts).toEqual({ checks: 2, off: 1, unknown: 0, vague: 1 });
+  });
+
+  test("no timeframe: the move is matched against each window and the match is named", async () => {
+    const { result } = await run("$BONK pumped 200%");
+    expect(result.verdicts[0].status).toBe("checks");
+    expect(result.verdicts[0].text).toContain("7 days");
+  });
+
+  test("a shared ticker uses the highest-ranked coin", async () => {
+    const { result } = await run("$WIF at $2");
+    expect(result.verdicts[0].status).toBe("checks");
+    expect(result.context[0].text).toStartWith("dogwifhat now:");
+  });
+
+  test("unknown ticker and missing key are reported, not guessed", async () => {
+    const { result } = await run("$NOPE up 50% today. $WIF liquidity $40M");
+    expect(result.verdicts.map((v) => v.status)).toEqual(["unknown", "unknown"]);
+    expect(result.verdicts[1].text).toContain("API key");
+  });
+
+  test("an old post is judged by the data at the time of the post", async () => {
+    // Fixture chart rises linearly from 1.0 to 1.5 over 31 days, so the 24h move into the post is small.
+    const { result } = await run("$WIF at $1.50, up 40% today", "2026-12-01T12:00:00Z");
+    const [price, move] = result.verdicts;
+    expect(price.status).toBe("checks");
+    expect(price.text).toContain("at the time of the post");
+    expect(move.status).toBe("off");
+    expect(result.sources.some((s) => s.label.startsWith("history"))).toBe(true);
+  });
+
+  test("holder share is read from Solana RPC", async () => {
+    const { result } = await run("$BONK top 10 holders own 30%");
+    // Fixture: 10 accounts × 30 of 1000 supply = 30%.
+    expect(result.verdicts[0].status).toBe("checks");
+    expect(result.verdicts[0].text).toContain("30.0%");
+    expect(result.sources.map((s) => s.label)).toContain("getTokenLargestAccounts");
+  });
+
+  test("the API key never appears in the recorded calls", async () => {
+    const out = await run("$WIF up 40% today", undefined, "CG-test-not-a-real-key");
+    expect(JSON.stringify(out.ledger.calls)).not.toContain("CG-test-not-a-real-key");
+    expect(JSON.stringify(out.result)).not.toContain("CG-test-not-a-real-key");
+  });
+});
+
+// ---------- receipts ----------
+describe("receipt", () => {
+  const seed = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+  const kp = keypairFromSecret(Uint8Array.from([...seed, ...keypairFromSeed(seed).publicKey]));
+
+  test("a keypair file whose halves do not match is refused", () => {
+    expect(() => keypairFromSecret(Uint8Array.from([...seed, ...new Uint8Array(32)]))).toThrow();
+  });
+
+  test("base58 round trip, including leading zeros", () => {
+    const bytes = Uint8Array.from([0, 0, 1, 2, 255, 128]);
+    expect(b58decode(b58encode(bytes))).toEqual(bytes);
+    expect(b58decode(MEMO_PROGRAM)).toHaveLength(32);
+  });
+
+  test("compact-u16", () => {
+    expect(compactU16(0)).toEqual([0]);
+    expect(compactU16(127)).toEqual([0x7f]);
+    expect(compactU16(128)).toEqual([0x80, 0x01]);
+    expect(compactU16(16384)).toEqual([0x80, 0x80, 0x01]);
+  });
+
+  test("memo transaction layout and signature", () => {
+    const blockhash = b58encode(new Uint8Array(32).fill(7));
+    const memo = "receipts:v1:" + "ab".repeat(32);
+    const { tx, signature } = memoTransaction(kp, memo, blockhash);
+    expect(tx[0]).toBe(1);
+    const sig = tx.slice(1, 65);
+    const msg = tx.slice(65);
+    expect(Array.from(msg.slice(0, 4))).toEqual([1, 0, 1, 2]);
+    expect(msg.slice(4, 36)).toEqual(kp.publicKey);
+    expect(b58encode(msg.slice(36, 68))).toBe(MEMO_PROGRAM);
+    expect(new TextDecoder().decode(msg.slice(msg.length - memo.length))).toBe(memo);
+    expect(b58encode(sig)).toBe(signature);
+    const spki = Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(kp.publicKey)]);
+    expect(edVerify(null, Buffer.from(msg), createPublicKey({ key: spki, format: "der", type: "spki" }), Buffer.from(sig))).toBe(true);
+  });
+
+  test("the result hash ignores key order", () => {
+    expect(canonical({ b: 1, a: [2, { d: 3, c: 4 }] })).toBe('{"a":[2,{"c":4,"d":3}],"b":1}');
+    expect(resultHash({ x: 1, y: 2 })).toBe(resultHash({ y: 2, x: 1 }));
+  });
+});

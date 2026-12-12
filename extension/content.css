@@ -1,0 +1,15 @@
+.rcpt { border-radius: 4px; padding: 0 2px; cursor: help; }
+.rcpt-checks { background: rgba(0, 186, 124, 0.18); box-shadow: inset 0 -2px 0 #00ba7c; }
+.rcpt-off { background: rgba(244, 33, 46, 0.16); box-shadow: inset 0 -2px 0 #f4212e; }
+.rcpt-unknown { background: rgba(255, 173, 31, 0.16); box-shadow: inset 0 -2px 0 #ffad1f; }
+.rcpt-vague { background: rgba(139, 152, 165, 0.18); box-shadow: inset 0 -2px 0 #8b98a5; font-style: italic; }
+.rcpt-bar { margin-top: 8px; padding: 8px 10px; border: 1px solid rgba(139, 152, 165, 0.35); border-radius: 10px; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: inherit; }
+.rcpt-bar b { font-weight: 700; }
+.rcpt-bar .rcpt-row { margin-top: 4px; opacity: 0.85; }
+.rcpt-bar a { color: #1d9bf0; text-decoration: none; }
+.rcpt-bar details { margin-top: 4px; }
+.rcpt-bar summary { cursor: pointer; opacity: 0.7; }
+.rcpt-bar li { font-family: ui-monospace, Menlo, monospace; font-size: 11px; word-break: break-all; opacity: 0.75; }
+.rcpt-tip { position: fixed; z-index: 2147483647; max-width: 360px; padding: 10px 12px; border-radius: 10px; background: #15202b; color: #e7e9ea; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.rcpt-tip .rcpt-h { font-weight: 700; margin-bottom: 4px; }
+.rcpt-tip .rcpt-src { margin-top: 6px; font-size: 11px; opacity: 0.7; }

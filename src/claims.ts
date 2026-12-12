@@ -1,0 +1,227 @@
+// Turns the text of a post into checkable claims.
+// Plain pattern matching: no language model reads or writes a number here.
+
+export type Window = "24h" | "7d" | "30d";
+
+export type ClaimKind =
+  | "price" // "$SOL at $250", "$JUP broke $1"
+  | "change" // "$WIF up 40% today", "$BONK 3x this week"
+  | "market_cap"
+  | "fdv"
+  | "volume"
+  | "liquidity"
+  | "rank" // "top 50 coin", "#12"
+  | "ath" // "new ATH", "all-time high"
+  | "holders" // "top 10 holders own 60%"
+  | "vague"; // claims market data cannot settle: "whales are accumulating"
+
+export interface TokenRef {
+  /** Cashtag without "$", upper case, or a Solana mint address. */
+  ref: string;
+  kind: "ticker" | "mint";
+  index: number;
+}
+
+export interface Claim {
+  kind: ClaimKind;
+  /** The token the claim is about, if one could be tied to it. */
+  token?: TokenRef;
+  /** The full matched phrase. */
+  raw: string;
+  /** The part to highlight: the number or phrase itself, which sits in one text node on X. */
+  anchor: string;
+  /** Character offset of raw in the post. */
+  index: number;
+  value?: number;
+  /** For price claims: "at" (about equal), "above", "below". For change: sign is in value. */
+  cmp?: "eq" | "gte" | "lte";
+  window?: Window;
+  /** True when the post named no timeframe and one was assumed. */
+  windowAssumed?: boolean;
+  /** For holder claims: how many top holders. */
+  topN?: number;
+}
+
+const UNIT: Record<string, number> = {
+  k: 1e3, thousand: 1e3,
+  m: 1e6, mm: 1e6, mil: 1e6, million: 1e6,
+  b: 1e9, bn: 1e9, billion: 1e9,
+  t: 1e12, trillion: 1e12,
+};
+
+export function num(s: string, unit?: string): number {
+  const n = Number(s.replace(/,/g, ""));
+  const u = unit ? UNIT[unit.toLowerCase()] ?? 1 : 1;
+  return n * u;
+}
+
+// $TICKER: a letter first, so "$50M" is not a ticker.
+const TICKER = /\$([A-Za-z][A-Za-z0-9]{1,9})\b/g;
+// Base58, 32 to 44 chars: a Solana mint address.
+const MINT = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
+
+export function findTokens(text: string): TokenRef[] {
+  const out: TokenRef[] = [];
+  for (const m of text.matchAll(TICKER)) out.push({ ref: m[1].toUpperCase(), kind: "ticker", index: m.index! });
+  for (const m of text.matchAll(MINT)) out.push({ ref: m[0], kind: "mint", index: m.index! });
+  return out.sort((a, b) => a.index - b.index);
+}
+
+function windowAt(s: string): Window | undefined {
+  const t = s.toLowerCase();
+  if (/\b(today|24h|24 ?hours?|overnight|in a day|1d|on the day|daily)\b/.test(t)) return "24h";
+  if (/\b(this week|7d|7 ?days?|a week|weekly|1w)\b/.test(t)) return "7d";
+  if (/\b(this month|30d|30 ?days?|a month|monthly|1m)\b/.test(t)) return "30d";
+  return undefined;
+}
+
+const MONEY = String.raw`\$?(\d[\d,]*(?:\.\d+)?)\s*(k|mm|m|mil|million|bn|b|billion|t|trillion|thousand)?\b`;
+const METRIC: Record<string, ClaimKind> = {
+  "market cap": "market_cap", marketcap: "market_cap", mcap: "market_cap", mc: "market_cap",
+  fdv: "fdv",
+  volume: "volume", vol: "volume",
+  liquidity: "liquidity", liq: "liquidity", lp: "liquidity",
+};
+const METRIC_WORDS = String.raw`(market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)`;
+
+const VAGUE = [
+  /\bwhales? (?:are )?(?:buying|accumulating|loading)\b/i,
+  /\binsiders? (?:are )?(?:buying|loading)\b/i,
+  /\bsmart money\b/i,
+  /\bguaranteed\b/i,
+  /\bnext 100x\b/i,
+  /\b(?:massively )?undervalued\b/i,
+  /\b(?:binance|coinbase) listing (?:soon|incoming|confirmed)\b/i,
+  /\bpartnership (?:soon|incoming|confirmed)\b/i,
+  /\bcan'?t go (?:down|lower)\b/i,
+  /\bsend(?:ing)? it to \$?\d/i,
+  /\b(?:new\s+)?(?:ATH|all[- ]time high) (?:incoming|soon|loading|next)\b/i,
+];
+
+/** Split into sentences, keeping offsets. */
+function sentences(text: string): { s: string; at: number }[] {
+  const out: { s: string; at: number }[] = [];
+  const re = /[^.!?\n]+(?:\.(?=\d)[^.!?\n]*)*[.!?\n]*/g;
+  for (const m of text.matchAll(re)) if (m[0].trim()) out.push({ s: m[0], at: m.index! });
+  return out;
+}
+
+export function parseClaims(text: string): Claim[] {
+  const tokens = findTokens(text);
+  const claims: Claim[] = [];
+  const taken: [number, number][] = [];
+  const free = (a: number, b: number) => !taken.some(([x, y]) => a < y && b > x);
+  const add = (c: Claim) => {
+    const end = c.index + c.raw.length;
+    if (!free(c.index, end)) return;
+    taken.push([c.index, end]);
+    claims.push(c);
+  };
+  // A claim is about the nearest token before it in the same sentence,
+  // else the first token after it in the sentence, else the last token named earlier in the post,
+  // else the only token in the post.
+  const tokenFor = (at: number, sent: { s: string; at: number }): TokenRef | undefined => {
+    const inSent = tokens.filter((t) => t.index >= sent.at && t.index < sent.at + sent.s.length);
+    const before = inSent.filter((t) => t.index <= at);
+    if (before.length) return before[before.length - 1];
+    if (inSent.length) return inSent[0];
+    // No token in this sentence: the post is still talking about the last token it named.
+    const earlier = tokens.filter((t) => t.index < at);
+    if (earlier.length) return earlier[earlier.length - 1];
+    const distinct = new Set(tokens.map((t) => t.ref));
+    return distinct.size === 1 ? tokens[0] : undefined;
+  };
+
+  for (const sent of sentences(text)) {
+    const { s, at } = sent;
+    const w = windowAt(s);
+    let m: RegExpExecArray | null;
+
+    // Metric first ("$50M mcap", "market cap hit $1.2B"), so its number is not read as a price.
+    const metricAfter = new RegExp(MONEY + String.raw`\s*(?:in\s+)?` + METRIC_WORDS + String.raw`\b`, "gi");
+    while ((m = metricAfter.exec(s))) {
+      const kind = METRIC[m[3].toLowerCase().replace(/\s+/g, " ")] ?? METRIC[m[3].toLowerCase().replace(/\s/g, "")];
+      if (!kind) continue;
+      const idx = at + m.index;
+      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp: "eq", token: tokenFor(idx, sent), window: kind === "volume" ? "24h" : undefined });
+    }
+    const metricBefore = new RegExp(METRIC_WORDS + String.raw`\s*(?:of|at|is|=|:|hit|hits|just hit|crossed|reached|above|over|below|under)?\s*` + MONEY, "gi");
+    while ((m = metricBefore.exec(s))) {
+      const kind = METRIC[m[1].toLowerCase().replace(/\s+/g, " ")] ?? METRIC[m[1].toLowerCase().replace(/\s/g, "")];
+      if (!kind || !/\d/.test(m[0])) continue;
+      const idx = at + m.index;
+      const cmp = /\b(above|over|crossed)\b/i.test(m[0]) ? "gte" : /\b(below|under)\b/i.test(m[0]) ? "lte" : "eq";
+      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[2], m[3]), cmp, token: tokenFor(idx, sent), window: kind === "volume" ? "24h" : undefined });
+    }
+
+    // Percentage moves.
+    const pctA = /\b(up|down|pumped|dumped|rallied|ripped|surged|soared|mooned|fell|dropped|dumping|pumping|gained|lost|bled)\s+(?:over\s+|by\s+|another\s+)?(\d+(?:\.\d+)?)\s*%/gi;
+    while ((m = pctA.exec(s))) {
+      const neg = /^(down|dumped|fell|dropped|dumping|lost|bled)$/i.test(m[1]);
+      const idx = at + m.index;
+      add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (neg ? -1 : 1) * Number(m[2]), window: w ?? "24h", windowAssumed: !w, token: tokenFor(idx, sent) });
+    }
+    const pctB = /([+\-−])\s?(\d+(?:\.\d+)?)\s*%/g;
+    while ((m = pctB.exec(s))) {
+      const idx = at + m.index;
+      add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (m[1] === "+" ? 1 : -1) * Number(m[2]), window: w ?? "24h", windowAssumed: !w, token: tokenFor(idx, sent) });
+    }
+    const mult = /\b(\d+(?:\.\d+)?)\s?x\b(?!\s*(?:leverage|lev))/gi;
+    while ((m = mult.exec(s))) {
+      const x = Number(m[1]);
+      if (x <= 1 || x > 10000) continue;
+      const idx = at + m.index;
+      // "next 100x" is a prediction, not a claim about the past.
+      if (/next\s*$/i.test(s.slice(0, m.index))) continue;
+      add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (x - 1) * 100, window: w ?? "7d", windowAssumed: !w, token: tokenFor(idx, sent) });
+    }
+
+    // Holder concentration: "top 10 holders own 60%".
+    const hold = /\btop\s+(\d{1,2})\s+(?:holders|wallets)\s+(?:hold|own|control|have)\s+(?:over\s+|about\s+|~)?(\d+(?:\.\d+)?)\s*%/gi;
+    while ((m = hold.exec(s))) {
+      const idx = at + m.index;
+      add({ kind: "holders", raw: m[0], anchor: m[0], index: idx, topN: Number(m[1]), value: Number(m[2]), cmp: "eq", token: tokenFor(idx, sent) });
+    }
+
+    // Rank: "top 50 coin", "#12 by market cap".
+    const rank = /\b(?:top\s+(\d{1,4})\s+(?:coin|token|crypto|asset)s?|#(\d{1,4})\s+(?:by\s+)?(?:market cap|mcap|coin|token))\b/gi;
+    while ((m = rank.exec(s))) {
+      const idx = at + m.index;
+      const n = Number(m[1] ?? m[2]);
+      add({ kind: "rank", raw: m[0], anchor: m[0], index: idx, value: n, cmp: m[1] ? "lte" : "eq", token: tokenFor(idx, sent) });
+    }
+
+    // All-time high.
+    const ath = /\b(?:new\s+)?(?:all[- ]time high|ATH)s?\b/g;
+    while ((m = ath.exec(s))) {
+      if (/\b(from|below|off|under|since)\s+(the\s+)?(its\s+)?$/i.test(s.slice(0, m.index))) continue;
+      // "ATH incoming" and "ATH soon" are predictions.
+      if (/^\s*(incoming|soon|next|loading|coming|is coming|by)\b/i.test(s.slice(m.index + m[0].length))) continue;
+      const idx = at + m.index;
+      add({ kind: "ath", raw: m[0], anchor: m[0], index: idx, token: tokenFor(idx, sent) });
+    }
+
+    // Price: "$SOL at $250", "$JUP broke $1.20", "$BONK $0.00003".
+    const price = /(?:\b(at|hit|hits|reached|is|trading at|above|over|below|under|broke|flipped|to)\s+|^|\s)\$(\d[\d,]*(?:\.\d+)?)(k)?(?![\d.,]*\d)(?!\s*(?:k|m|mm|b|bn|t|million|billion|thousand)?\s*(?:market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)\b)(?!\s*(?:m|mm|b|bn|t|million|billion)\b)/gi;
+    while ((m = price.exec(s))) {
+      const lead = m[0].match(/^\s*/)![0].length;
+      const idx = at + m.index + lead;
+      const raw = m[0].slice(lead);
+      const word = (m[1] ?? "").toLowerCase();
+      const cmp = ["above", "over", "broke", "flipped"].includes(word) ? "gte" : ["below", "under"].includes(word) ? "lte" : "eq";
+      const tok = tokenFor(idx, sent);
+      if (!tok) continue;
+      const anchor = raw.slice(raw.indexOf("$"));
+      add({ kind: "price", raw: anchor, anchor, index: idx + raw.indexOf("$"), value: num(m[2], m[3]), cmp, token: tok });
+    }
+
+    for (const re of VAGUE) {
+      const g = new RegExp(re.source, "gi");
+      while ((m = g.exec(s))) {
+        const idx = at + m.index;
+        add({ kind: "vague", raw: m[0], anchor: m[0], index: idx, token: tokenFor(idx, sent) });
+      }
+    }
+  }
+  return claims.sort((a, b) => a.index - b.index);
+}

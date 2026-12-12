@@ -1,0 +1,220 @@
+// CoinGecko data behind every verdict. Each number is a Fig that points at the
+// exact call in the ledger it came from.
+//
+// Endpoints used:
+//   GET /search?query={ticker}                        ticker -> coin id
+//   GET /coins/solana/contract/{mint}                 mint -> coin id
+//   GET /coins/markets?vs_currency=usd&ids=...        price, change, market cap, FDV, volume, rank, ATH
+//       &price_change_percentage=24h,7d,30d
+//   GET /coins/{id}/market_chart/range?vs_currency=usd&from&to
+//                                                     price, market cap, volume at the time of the post
+//   GET /coins/{id}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false
+//                                                     the coin's Solana mint (for liquidity and holder checks)
+//   GET /onchain/networks/solana/tokens/{mint}?include=top_pools   liquidity (needs a key)
+
+import { fig, type Fig } from "./fig.ts";
+import type { CallRecord, Ledger } from "./ledger.ts";
+
+export const PRO_BASE = "https://pro-api.coingecko.com/api/v3";
+export const PUBLIC_BASE = "https://api.coingecko.com/api/v3";
+export const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
+
+export interface CgConfig {
+  apiKey?: string;
+  plan?: "pro" | "demo";
+}
+
+export interface Market {
+  id: string;
+  symbol: string;
+  name: string;
+  price?: Fig;
+  change?: Partial<Record<"24h" | "7d" | "30d", Fig>>;
+  marketCap?: Fig;
+  fdv?: Fig;
+  volume24h?: Fig;
+  rank?: Fig;
+  ath?: Fig;
+  athChangePct?: Fig;
+  athDate?: string;
+}
+
+export interface History {
+  /** Figures at (or just before) the post time. */
+  price?: Fig;
+  marketCap?: Fig;
+  volume24h?: Fig;
+  change?: Partial<Record<"24h" | "7d" | "30d", Fig>>;
+  at: string;
+}
+
+export interface Pool {
+  liquidity?: Fig;
+  poolName?: string;
+  poolCreatedAt?: string;
+}
+
+const ref = (rec: CallRecord, path: string) => ({ kind: "call" as const, call: rec.id, field: path, path });
+const finite = (x: unknown): x is number | string => x !== null && x !== undefined && x !== "" && Number.isFinite(Number(x));
+
+export class CoinGecko {
+  constructor(private ledger: Ledger, private cfg: CgConfig) {}
+
+  get hasKey(): boolean {
+    return !!this.cfg.apiKey;
+  }
+
+  private base(): string {
+    return this.cfg.apiKey && (this.cfg.plan ?? "pro") === "pro" ? PRO_BASE : PUBLIC_BASE;
+  }
+
+  private get(label: string, path: string): Promise<CallRecord> {
+    const plan = this.cfg.plan ?? "pro";
+    const headers: Record<string, string> = {};
+    let auth: CallRecord["auth"] = "none";
+    if (this.cfg.apiKey) {
+      headers[plan === "pro" ? "x-cg-pro-api-key" : "x-cg-demo-api-key"] = this.cfg.apiKey;
+      auth = plan === "pro" ? "coingecko-pro-key" : "coingecko-demo-key";
+    }
+    return this.ledger.request({ kind: "coingecko", label, method: "GET", url: this.base() + path, headers, auth, maxAttempts: 2, backoffMs: 4000 });
+  }
+
+  /** Ticker -> coin id. Picks the best-ranked coin with that exact symbol; reports when the choice is unclear. */
+  async resolveTicker(sym: string): Promise<{ id?: string; note?: string; rec?: CallRecord }> {
+    const rec = await this.get(`search ${sym}`, `/search?query=${encodeURIComponent(sym)}`);
+    if (!rec.ok) return { note: rec.status === 0 ? "Couldn't reach CoinGecko" : `CoinGecko search failed (HTTP ${rec.status})`, rec };
+    return { ...pickCoin(rec.response, sym), rec };
+  }
+
+  async resolveMint(mint: string): Promise<{ id?: string; note?: string; rec?: CallRecord }> {
+    const rec = await this.get(`coin by Solana mint`, `/coins/solana/contract/${mint}`);
+    if (rec.ok && typeof (rec.response as any)?.id === "string") return { id: (rec.response as any).id, rec };
+    return { note: `CoinGecko has no coin page for this mint (HTTP ${rec.status})`, rec };
+  }
+
+  async markets(ids: string[]): Promise<Map<string, Market>> {
+    const out = new Map<string, Market>();
+    if (!ids.length) return out;
+    const rec = await this.get(
+      "markets",
+      `/coins/markets?vs_currency=usd&ids=${ids.map(encodeURIComponent).join(",")}&price_change_percentage=24h,7d,30d`,
+    );
+    if (!rec.ok || !Array.isArray(rec.response)) return out;
+    for (const m of parseMarkets(rec.response, rec)) out.set(m.id, m);
+    return out;
+  }
+
+  /** Price, market cap and volume at the post time, and the moves into it. */
+  async history(id: string, postedAt: Date): Promise<History | undefined> {
+    const to = Math.floor(postedAt.getTime() / 1000) + 3600;
+    const from = to - 31 * 86400 - 3600;
+    const rec = await this.get(`history ${id}`, `/coins/${encodeURIComponent(id)}/market_chart/range?vs_currency=usd&from=${from}&to=${to}`);
+    if (!rec.ok) return undefined;
+    return parseHistory(rec.response, rec, postedAt);
+  }
+
+  async solanaMint(id: string): Promise<string | undefined> {
+    if (id === "solana") return WRAPPED_SOL;
+    const rec = await this.get(
+      `coin platforms ${id}`,
+      `/coins/${encodeURIComponent(id)}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false`,
+    );
+    const mint = (rec.response as any)?.platforms?.solana;
+    return rec.ok && typeof mint === "string" && mint ? mint : undefined;
+  }
+
+  async pool(mint: string): Promise<Pool | undefined> {
+    if (!this.hasKey) return undefined;
+    const rec = await this.get(`onchain token ${mint.slice(0, 4)}`, `/onchain/networks/solana/tokens/${mint}?include=top_pools`);
+    if (!rec.ok) return undefined;
+    return parsePool(rec.response, rec);
+  }
+}
+
+// ---------- pure parsers (exported for tests) ----------
+
+export function pickCoin(json: any, sym: string): { id?: string; note?: string } {
+  const coins: any[] = Array.isArray(json?.coins) ? json.coins : [];
+  const exact = coins.filter((c) => String(c?.symbol ?? "").toUpperCase() === sym.toUpperCase());
+  if (!exact.length) return { note: `No coin with the ticker $${sym} on CoinGecko` };
+  const ranked = exact.filter((c) => finite(c.market_cap_rank)).sort((a, b) => a.market_cap_rank - b.market_cap_rank);
+  if (!ranked.length) {
+    return exact.length === 1 ? { id: exact[0].id } : { note: `${exact.length} unranked coins share the ticker $${sym}` };
+  }
+  const note = exact.length > 1 ? `${exact.length} coins share $${sym}; using the highest ranked, ${ranked[0].name}` : undefined;
+  return { id: ranked[0].id, note };
+}
+
+export function parseMarkets(rows: any[], rec: CallRecord): Market[] {
+  return rows.map((r, i) => {
+    const p = (f: string) => `[${i}].${f}`;
+    const m: Market = { id: r.id, symbol: String(r.symbol ?? "").toUpperCase(), name: r.name, change: {} };
+    if (finite(r.current_price)) m.price = fig("price", Number(r.current_price), [ref(rec, p("current_price"))]);
+    if (finite(r.market_cap) && Number(r.market_cap) > 0) m.marketCap = fig("market cap", Number(r.market_cap), [ref(rec, p("market_cap"))]);
+    if (finite(r.fully_diluted_valuation)) m.fdv = fig("FDV", Number(r.fully_diluted_valuation), [ref(rec, p("fully_diluted_valuation"))]);
+    if (finite(r.total_volume)) m.volume24h = fig("24h volume", Number(r.total_volume), [ref(rec, p("total_volume"))]);
+    if (finite(r.market_cap_rank)) m.rank = fig("market cap rank", Number(r.market_cap_rank), [ref(rec, p("market_cap_rank"))]);
+    if (finite(r.ath)) m.ath = fig("all-time high", Number(r.ath), [ref(rec, p("ath"))]);
+    if (finite(r.ath_change_percentage)) m.athChangePct = fig("distance from all-time high", Number(r.ath_change_percentage), [ref(rec, p("ath_change_percentage"))]);
+    if (typeof r.ath_date === "string") m.athDate = r.ath_date;
+    const ch: [keyof NonNullable<Market["change"]>, string][] = [
+      ["24h", "price_change_percentage_24h_in_currency"],
+      ["7d", "price_change_percentage_7d_in_currency"],
+      ["30d", "price_change_percentage_30d_in_currency"],
+    ];
+    for (const [w, f] of ch) {
+      const v = r[f] ?? (w === "24h" ? r.price_change_percentage_24h : undefined);
+      const field = r[f] !== undefined ? f : "price_change_percentage_24h";
+      if (finite(v)) m.change![w] = fig(`${w} price change`, Number(v), [ref(rec, p(field))]);
+    }
+    return m;
+  });
+}
+
+/** Last point at or before t. Series are [ms, value] pairs, oldest first. */
+function at(series: any, t: number): { i: number; v: number; ms: number } | undefined {
+  if (!Array.isArray(series)) return undefined;
+  let best: { i: number; v: number; ms: number } | undefined;
+  series.forEach((pt: any, i: number) => {
+    if (Array.isArray(pt) && finite(pt[0]) && finite(pt[1]) && Number(pt[0]) <= t) best = { i, v: Number(pt[1]), ms: Number(pt[0]) };
+  });
+  return best;
+}
+
+export function parseHistory(json: any, rec: CallRecord, postedAt: Date): History | undefined {
+  const t = postedAt.getTime();
+  const p = at(json?.prices, t);
+  if (!p) return undefined;
+  // A point more than 2 hours before the post is too stale to judge it by.
+  if (t - p.ms > 2 * 3600_000) return undefined;
+  const h: History = { at: new Date(p.ms).toISOString(), change: {} };
+  h.price = fig("price at post time", p.v, [ref(rec, `prices[${p.i}][1]`)]);
+  const mc = at(json?.market_caps, t);
+  if (mc && mc.v > 0) h.marketCap = fig("market cap at post time", mc.v, [ref(rec, `market_caps[${mc.i}][1]`)]);
+  const vol = at(json?.total_volumes, t);
+  if (vol) h.volume24h = fig("24h volume at post time", vol.v, [ref(rec, `total_volumes[${vol.i}][1]`)]);
+  for (const [w, ms] of [["24h", 86400_000], ["7d", 7 * 86400_000], ["30d", 30 * 86400_000]] as const) {
+    const b = at(json?.prices, p.ms - ms);
+    if (b && b.v > 0 && p.ms - ms - b.ms < 2 * 3600_000) {
+      h.change![w] = fig(`${w} price change into the post`, (p.v / b.v - 1) * 100, [ref(rec, `prices[${b.i}][1]`), ref(rec, `prices[${p.i}][1]`)], `price at post ÷ price ${w} earlier − 1`);
+    }
+  }
+  return h;
+}
+
+export function parsePool(json: any, rec: CallRecord): Pool {
+  const out: Pool = {};
+  const included: any[] = Array.isArray(json?.included) ? json.included : [];
+  const poolId = json?.data?.relationships?.top_pools?.data?.[0]?.id;
+  const pi = included.findIndex((x) => x?.id === poolId && x?.type === "pool");
+  const total = json?.data?.attributes?.total_reserve_in_usd;
+  if (finite(total)) out.liquidity = fig("liquidity across pools", Number(total), [ref(rec, "data.attributes.total_reserve_in_usd")]);
+  else if (pi >= 0 && finite(included[pi]?.attributes?.reserve_in_usd)) {
+    out.liquidity = fig("top pool liquidity", Number(included[pi].attributes.reserve_in_usd), [ref(rec, `included[${pi}].attributes.reserve_in_usd`)]);
+  }
+  if (pi >= 0) {
+    out.poolName = included[pi]?.attributes?.name;
+    out.poolCreatedAt = included[pi]?.attributes?.pool_created_at;
+  }
+  return out;
+}

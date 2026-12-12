@@ -1,0 +1,167 @@
+// Compares each claim with the data and writes a verdict.
+// Plain arithmetic with fixed tolerances. Every number in a verdict is a Fig with sources.
+
+import type { Claim, Window } from "./claims.ts";
+import type { History, Market, Pool } from "./coingecko.ts";
+import { fmtUsd, type Fig } from "./fig.ts";
+
+export type Status = "checks" | "off" | "unknown" | "vague";
+
+export interface Verdict {
+  claim: Claim;
+  status: Status;
+  /** One plain sentence. */
+  text: string;
+  figs: Fig[];
+}
+
+export interface TokenData {
+  ref: string;
+  id?: string;
+  name?: string;
+  note?: string;
+  market?: Market;
+  /** Present when the post is older than an hour: data at the post time. */
+  history?: History;
+  pool?: Pool;
+  holders?: { share?: Fig; note?: string; topN: number };
+  needsKey?: boolean;
+}
+
+export const TOL = {
+  price: 0.05, // ±5%
+  metric: 0.15, // ±15% for market cap, FDV, volume, liquidity
+  changePts: 5, // ±5 percentage points…
+  changeRel: 0.25, // …or ±25% of the claimed move, whichever is larger
+  rank: 2,
+  athPct: 5, // within 5% of the ATH counts as "at the ATH"
+  holderPts: 5,
+};
+
+export function fmtBig(v: number): string {
+  const a = Math.abs(v);
+  const s = v < 0 ? "-$" : "$";
+  if (a >= 1e12) return `${s}${(a / 1e12).toFixed(2)}T`;
+  if (a >= 1e9) return `${s}${(a / 1e9).toFixed(2)}B`;
+  if (a >= 1e6) return `${s}${(a / 1e6).toFixed(1)}M`;
+  if (a >= 1e3) return `${s}${(a / 1e3).toFixed(1)}K`;
+  return fmtUsd(v);
+}
+const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
+const WIN: Record<Window, string> = { "24h": "24 hours", "7d": "7 days", "30d": "30 days" };
+
+function near(actual: number, claimed: number, tol: number): boolean {
+  if (claimed === 0) return Math.abs(actual) < 1e-12;
+  return Math.abs(actual - claimed) / Math.abs(claimed) <= tol;
+}
+
+function cmpOk(actual: number, claimed: number, cmp: Claim["cmp"], tol: number): boolean {
+  if (cmp === "gte") return actual >= claimed * (1 - 0.01);
+  if (cmp === "lte") return actual <= claimed * (1 + 0.01);
+  return near(actual, claimed, tol);
+}
+
+const cmpWord = (cmp: Claim["cmp"]) => (cmp === "gte" ? "at or above " : cmp === "lte" ? "at or below " : "");
+
+export function changeOk(actual: number, claimed: number): boolean {
+  if (Math.sign(actual) !== Math.sign(claimed) && Math.abs(actual) > 1) return false;
+  return Math.abs(actual - claimed) <= Math.max(TOL.changePts, TOL.changeRel * Math.abs(claimed));
+}
+
+export function verify(c: Claim, t: TokenData | undefined, old: boolean): Verdict {
+  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => ({ claim: c, status, text, figs });
+
+  if (c.kind === "vague") return v("vague", "Market data can't confirm or deny this. Treat it as opinion.");
+  if (!t) return v("unknown", "No token is named next to this number, so there is nothing to check it against.");
+  if (!t.id && c.kind !== "holders") return v("unknown", t.note ?? `CoinGecko has no coin for ${t.ref}.`);
+  const name = t.name ?? t.ref;
+  const m = t.market;
+  const h = old ? t.history : undefined;
+  const when = h ? "at the time of the post" : "now";
+  const stale = old && !h ? " This is current data; the price at the post time was not available." : "";
+
+  switch (c.kind) {
+    case "price": {
+      const p = h?.price ?? m?.price;
+      if (!p) return v("unknown", `CoinGecko returned no price for ${name}.`);
+      const ok = cmpOk(p.v, c.value!, c.cmp, TOL.price);
+      return v(ok ? "checks" : "off", `${name} was ${fmtUsd(p.v)} ${when}; the post says ${cmpWord(c.cmp)}${fmtUsd(c.value!)}.${stale}`, [p]);
+    }
+    case "change": {
+      const src = h?.change ?? m?.change ?? {};
+      const w = c.window!;
+      const tried: Window[] = c.windowAssumed ? (["24h", "7d", "30d"] as Window[]).filter((x) => src[x]) : [w];
+      const exact = src[w];
+      if (!tried.length || (!c.windowAssumed && !exact)) return v("unknown", `CoinGecko returned no ${WIN[w]} price change for ${name}.`);
+      const hit = tried.find((x) => changeOk(src[x]!.v, c.value!));
+      if (hit) {
+        const f = src[hit]!;
+        const extra = c.windowAssumed && hit !== w ? ` The post gave no timeframe; it matches the ${WIN[hit]} move.` : "";
+        return v("checks", `${name} moved ${pct(f.v)} over ${WIN[hit]} ${h ? "into the post" : "to now"}; the post says ${pct(c.value!)}.${extra}${stale}`, [f]);
+      }
+      const shown = tried.map((x) => src[x]!).slice(0, 3);
+      const list = tried.map((x) => `${pct(src[x]!.v)} over ${WIN[x]}`).join(", ");
+      return v("off", `The post says ${pct(c.value!)}${c.windowAssumed ? "" : ` over ${WIN[w]}`}. CoinGecko shows ${list}.${stale}`, shown);
+    }
+    case "market_cap":
+    case "fdv":
+    case "volume": {
+      const f = c.kind === "market_cap" ? h?.marketCap ?? m?.marketCap : c.kind === "volume" ? h?.volume24h ?? m?.volume24h : m?.fdv;
+      const label = c.kind === "market_cap" ? "market cap" : c.kind === "fdv" ? "fully diluted value" : "24-hour volume";
+      if (!f) return v("unknown", `CoinGecko returned no ${label} for ${name}.`);
+      const ok = cmpOk(f.v, c.value!, c.cmp, TOL.metric);
+      const w2 = c.kind === "fdv" ? "now" : when;
+      return v(ok ? "checks" : "off", `${name}'s ${label} was ${fmtBig(f.v)} ${w2}; the post says ${cmpWord(c.cmp)}${fmtBig(c.value!)}.${c.kind === "fdv" ? stale : stale}`, [f]);
+    }
+    case "liquidity": {
+      if (t.needsKey) return v("unknown", "Checking liquidity needs a CoinGecko API key, which this server does not have.");
+      const f = t.pool?.liquidity;
+      if (!f) return v("unknown", `CoinGecko returned no Solana pool liquidity for ${name}.`);
+      const ok = cmpOk(f.v, c.value!, c.cmp, TOL.metric);
+      return v(ok ? "checks" : "off", `${name} has ${fmtBig(f.v)} of ${f.label} on Solana now; the post says ${cmpWord(c.cmp)}${fmtBig(c.value!)}.${old ? " Liquidity is current, not from the post time." : ""}`, [f]);
+    }
+    case "rank": {
+      const f = m?.rank;
+      if (!f) return v("unknown", `CoinGecko has no market cap rank for ${name}.`);
+      const ok = c.cmp === "lte" ? f.v <= c.value! : Math.abs(f.v - c.value!) <= TOL.rank;
+      return v(ok ? "checks" : "off", `${name} is #${f.v} by market cap now; the post says ${c.cmp === "lte" ? "top " : "#"}${c.value}.`, [f]);
+    }
+    case "ath": {
+      const d = m?.athChangePct;
+      if (!d || !m?.ath) return v("unknown", `CoinGecko has no all-time high for ${name}.`);
+      const ok = d.v >= -TOL.athPct;
+      const date = m.athDate ? ` (set ${m.athDate.slice(0, 10)})` : "";
+      return v(ok ? "checks" : "off", ok
+        ? `${name} is within ${Math.abs(d.v).toFixed(1)}% of its all-time high of ${fmtUsd(m.ath.v)}${date}.`
+        : `${name} is ${Math.abs(d.v).toFixed(1)}% below its all-time high of ${fmtUsd(m.ath.v)}${date}.`, [d, m.ath]);
+    }
+    case "holders": {
+      const s = t.holders?.share;
+      if (!s) return v("unknown", t.holders?.note ?? `No Solana mint found for ${name}, so holders can't be read.`);
+      const ok = Math.abs(s.v - c.value!) <= TOL.holderPts;
+      return v(ok ? "checks" : "off", `The top ${c.topN} token accounts hold ${s.v.toFixed(1)}% of supply now; the post says ${c.value}%. Exchange and pool accounts count as holders here.`, [s]);
+    }
+  }
+  return v("unknown", "This claim type is not checked.");
+}
+
+/** Context for a token the post names: the numbers the post left out. */
+export function context(t: TokenData): { text: string; figs: Fig[] } | undefined {
+  const m = t.market;
+  if (!m?.price) return undefined;
+  const parts = [fmtUsd(m.price.v)];
+  const figs: Fig[] = [m.price];
+  if (m.change?.["24h"]) {
+    parts.push(`${pct(m.change["24h"].v)} 24h`);
+    figs.push(m.change["24h"]);
+  }
+  if (m.marketCap) {
+    parts.push(`${fmtBig(m.marketCap.v)} market cap`);
+    figs.push(m.marketCap);
+  }
+  if (m.athChangePct && m.athChangePct.v < -TOL.athPct) {
+    parts.push(`${Math.abs(m.athChangePct.v).toFixed(0)}% below its high`);
+    figs.push(m.athChangePct);
+  }
+  return { text: `${m.name ?? t.ref} now: ${parts.join(", ")}`, figs };
+}
