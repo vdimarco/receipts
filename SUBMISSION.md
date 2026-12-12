@@ -1,0 +1,17 @@
+# Superteam Earn submission draft (Long Tail, AI Agents track)
+
+Fill these in on Superteam Earn. Links that don't exist yet are marked TODO.
+
+- **Project name:** Receipts
+- **One line:** A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, and writes each verdict to Solana as a receipt.
+- **Live link:** no hosted UI, so the repo: https://github.com/vdimarco/receipts
+- **Repo:** https://github.com/vdimarco/receipts
+- **Demo video:** TODO (YouTube, Loom or X, viewable by anyone with the link)
+
+**What it does:** Receipts reads posts on X as you scroll and marks every number: green if it checks out against CoinGecko, red if it's off (hover for the real figure and its source), amber if it can't be checked, grey for opinion like "whales are accumulating". Older posts are judged by the data at the time they were posted. Under each post it adds the numbers the post left out.
+
+**How CoinGecko is used:** every verdict compares against CoinGecko: `/search` and `/coins/solana/contract` to find the coin, `/coins/markets` for price, 24h/7d/30d moves, market cap, FDV, volume, rank and ATH, `/coins/{id}/market_chart/range` for the price at the time of an older post, and the onchain token endpoint for Solana pool liquidity. Each figure cites the exact call it came from.
+
+**How Solana is used:** holder-share claims are checked with Solana JSON-RPC (`getTokenSupply`, `getTokenLargestAccounts`), and each check's SHA-256 is written to Solana with the Memo program, so a verdict can be proven unchanged later.
+
+**Who it's for:** anyone reading crypto Twitter before they buy, plus researchers, journalists and community moderators.
