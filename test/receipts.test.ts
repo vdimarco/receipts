@@ -196,3 +196,20 @@ describe("receipt", () => {
     expect(resultHash({ x: 1, y: 2 })).toBe(resultHash({ y: 2, x: 1 }));
   });
 });
+
+describe("parseClaims on post shapes seen on X (12 December 2026)", () => {
+  test("X splits cashtags onto their own lines; each number still finds its token and window", () => {
+    const c = parseClaims("$SOL\n $57.76\n24h +0.9% | 7d +0.0%\nHolding above $55");
+    expect(c.map((x) => [x.kind, x.token?.ref, x.value, x.window ?? x.cmp])).toEqual([
+      ["price", "SOL", 57.76, "eq"], ["change", "SOL", 0.9, "24h"], ["change", "SOL", 0, "7d"], ["price", "SOL", 55, "gte"],
+    ]);
+  });
+  test("ratios, ranges and forecasts are not read as facts", () => {
+    const c = parseClaims("sol has 30.5x more holders than hype. $ETH stuck between $1,450 and $1,469. that puts us at $1,000 per $HYPE");
+    expect(c.filter((x) => x.kind === "change" || x.kind === "price")).toHaveLength(0);
+    expect(c.find((x) => x.anchor === "$1,000")?.kind).toBe("vague");
+  });
+  test("a bare ticker right before a price counts", () => {
+    expect(parseClaims("BTC $47,880 | 24h +2.34%")[0]).toMatchObject({ kind: "price", token: { ref: "BTC" } });
+  });
+});

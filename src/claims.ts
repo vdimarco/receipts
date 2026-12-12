@@ -57,6 +57,7 @@ export function num(s: string, unit?: string): number {
 
 // $TICKER: a letter first, so "$50M" is not a ticker.
 const TICKER = /\$([A-Za-z][A-Za-z0-9]{1,9})\b/g;
+const BARE = /\b([A-Z]{2,6})(?=\s+\$\d)/g;
 // Base58, 32 to 44 chars: a Solana mint address.
 const MINT = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
 
@@ -64,6 +65,8 @@ export function findTokens(text: string): TokenRef[] {
   const out: TokenRef[] = [];
   for (const m of text.matchAll(TICKER)) out.push({ ref: m[1].toUpperCase(), kind: "ticker", index: m.index! });
   for (const m of text.matchAll(MINT)) out.push({ ref: m[0], kind: "mint", index: m.index! });
+  // A bare upper-case ticker right before a price: "BTC $47,880".
+  for (const m of text.matchAll(BARE)) out.push({ ref: m[1], kind: "ticker", index: m.index! });
   return out.sort((a, b) => a.index - b.index);
 }
 
@@ -73,6 +76,15 @@ function windowAt(s: string): Window | undefined {
   if (/\b(this week|7d|7 ?days?|a week|weekly|1w)\b/.test(t)) return "7d";
   if (/\b(this month|30d|30 ?days?|a month|monthly|1m)\b/.test(t)) return "30d";
   return undefined;
+}
+
+/** The timeframe written right next to a number ("24h +0.9% | 7d +0.0%"), else the sentence's. */
+function windowNear(s: string, start: number, end: number, fallback: Window | undefined): Window | undefined {
+  const before = s.slice(Math.max(0, start - 14), start);
+  const lastBefore = [...before.matchAll(/\b(24h|24 ?hours?|1d|7d|1w|30d|1m)\b/gi)].pop();
+  if (lastBefore) return windowAt(lastBefore[0]);
+  const after = s.slice(end, end + 16).split(/[|•,;]/)[0];
+  return windowAt(after) ?? fallback;
 }
 
 const MONEY = String.raw`\$?(\d[\d,]*(?:\.\d+)?)\s*(k|mm|m|mil|million|bn|b|billion|t|trillion|thousand)?\b`;
@@ -145,7 +157,7 @@ export function parseClaims(text: string): Claim[] {
       const idx = at + m.index;
       add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp: "eq", token: tokenFor(idx, sent), window: kind === "volume" ? "24h" : undefined });
     }
-    const metricBefore = new RegExp(METRIC_WORDS + String.raw`\s*(?:of|at|is|=|:|hit|hits|just hit|crossed|reached|above|over|below|under)?\s*` + MONEY, "gi");
+    const metricBefore = new RegExp(METRIC_WORDS + String.raw`(?:\s*(?:of|at|is|now|currently|sits|=|:|hit|hits|just|crossed|reached|above|over|below|under))*\s*` + MONEY, "gi");
     while ((m = metricBefore.exec(s))) {
       const kind = METRIC[m[1].toLowerCase().replace(/\s+/g, " ")] ?? METRIC[m[1].toLowerCase().replace(/\s/g, "")];
       if (!kind || !/\d/.test(m[0])) continue;
@@ -159,12 +171,14 @@ export function parseClaims(text: string): Claim[] {
     while ((m = pctA.exec(s))) {
       const neg = /^(down|dumped|fell|dropped|dumping|lost|bled)$/i.test(m[1]);
       const idx = at + m.index;
-      add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (neg ? -1 : 1) * Number(m[2]), window: w ?? "24h", windowAssumed: !w, token: tokenFor(idx, sent) });
+      const wn = windowNear(s, m.index, m.index + m[0].length, w);
+      add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (neg ? -1 : 1) * Number(m[2]), window: wn ?? "24h", windowAssumed: !wn, token: tokenFor(idx, sent) });
     }
     const pctB = /([+\-−])\s?(\d+(?:\.\d+)?)\s*%/g;
     while ((m = pctB.exec(s))) {
       const idx = at + m.index;
-      add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (m[1] === "+" ? 1 : -1) * Number(m[2]), window: w ?? "24h", windowAssumed: !w, token: tokenFor(idx, sent) });
+      const wn = windowNear(s, m.index, m.index + m[0].length, w);
+      add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (m[1] === "+" ? 1 : -1) * Number(m[2]), window: wn ?? "24h", windowAssumed: !wn, token: tokenFor(idx, sent) });
     }
     const mult = /\b(\d+(?:\.\d+)?)\s?x\b(?!\s*(?:leverage|lev))/gi;
     while ((m = mult.exec(s))) {
@@ -173,6 +187,12 @@ export function parseClaims(text: string): Claim[] {
       const idx = at + m.index;
       // "next 100x" is a prediction, not a claim about the past.
       if (/next\s*$/i.test(s.slice(0, m.index))) continue;
+      // "30.5x more holders", "16x trade": a ratio or a hope, not a price move.
+      const after = s.slice(m.index + m[0].length, m.index + m[0].length + 24);
+      const before = s.slice(Math.max(0, m.index - 16), m.index);
+      if (/^\s*(more|higher|lower|less|cheaper|bigger|smaller|trade|potential|upside|from here|leverage|lev|the|as|of|bigger)\b/i.test(after)) continue;
+      const moveWords = /\b(did|ran|run|pumped|went|up|already|since|from|this week|today|in a (day|week|month)|in (24h|7d|30d)|overnight|gain)\b/i;
+      if (!/\$[A-Za-z][A-Za-z0-9]*\s*$/.test(before) && !moveWords.test(before) && !moveWords.test(after)) continue;
       add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (x - 1) * 100, window: w ?? "7d", windowAssumed: !w, token: tokenFor(idx, sent) });
     }
 
@@ -211,7 +231,16 @@ export function parseClaims(text: string): Claim[] {
       const cmp = ["above", "over", "broke", "flipped"].includes(word) ? "gte" : ["below", "under"].includes(word) ? "lte" : "eq";
       const tok = tokenFor(idx, sent);
       if (!tok) continue;
+      const dollarAt = m.index + lead + raw.indexOf("$");
+      const pre = s.slice(Math.max(0, dollarAt - 34), dollarAt);
+      // "between $1,450 and $1,469" is a range, not a price; skip both ends.
+      if (/\bbetween\s*$/i.test(pre) || /\bbetween\s+\$[\d,.]+k?\s+and\s*$/i.test(pre)) continue;
       const anchor = raw.slice(raw.indexOf("$"));
+      // "puts us at $1,000", "target $5": a forecast, which data can't check.
+      if (/\b(would|could|will|might|target|tp\d?|puts? (us|it) at|going to|gonna|heading to|eoy|end of year|to \$?$)\b/i.test(pre)) {
+        add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });
+        continue;
+      }
       add({ kind: "price", raw: anchor, anchor, index: idx + raw.indexOf("$"), value: num(m[2], m[3]), cmp, token: tok });
     }
 
