@@ -3,7 +3,7 @@
 
 import type { Claim, Window } from "./claims.ts";
 import type { History, Market, MarketWide, Pool } from "./coingecko.ts";
-import { fmtUsd, type Fig } from "./fig.ts";
+import { fig, fmtUsd, type Fig } from "./fig.ts";
 
 export type Status = "checks" | "off" | "unknown" | "vague";
 
@@ -71,6 +71,84 @@ const cmpWord = (cmp: Claim["cmp"]) => (cmp === "gte" ? "at or above " : cmp ===
 export function changeOk(actual: number, claimed: number, w: Window = "24h"): boolean {
   if (Math.sign(actual) !== Math.sign(claimed) && Math.abs(actual) > 1) return false;
   return Math.abs(actual - claimed) <= Math.max(TOL.changePts[w], TOL.changeRel * Math.abs(claimed));
+}
+
+/** How close an earlier figure must be to count as the one the post copied. */
+export const STALE = { pricePct: 0.3, movePts: 0.3, maxHours: 24, minHours: 1 };
+
+export interface DataTime {
+  /** The earlier time whose CoinGecko figures match the post. */
+  ms: number;
+  hoursBefore: number;
+  /** The figures at that time that match the post. */
+  figs: Fig[];
+  text: string;
+}
+
+/**
+ * Posts are often written from a snapshot taken hours earlier. When a token's moves are off at the post
+ * time, look back up to a day for the hour where most of the post's figures for that token (at least two,
+ * one of them a move) match CoinGecko most closely. That hour is most likely when the post's data was taken.
+ */
+export function findDataTime(h: History | undefined, claims: Claim[], postedAt: Date, name: string): DataTime | undefined {
+  const pts = h?.points;
+  if (!pts?.length || h?.call === undefined) return undefined;
+  const call = h.call;
+  const priceClaims = claims.filter((c) => c.kind === "price" && c.cmp === "eq" && c.value);
+  const moveClaims = claims.filter((c) => c.kind === "change" && !c.windowAssumed && c.window);
+  if (!moveClaims.length || priceClaims.length + moveClaims.length < 2) return undefined;
+  const ms: Record<Window, number> = { "24h": 86400_000, "7d": 7 * 86400_000, "30d": 30 * 86400_000 };
+  const before = (t: number): number => {
+    let best = -1;
+    for (let i = 0; i < pts.length && pts[i][0] <= t; i++) best = i;
+    return best;
+  };
+  const ref = (i: number) => ({ kind: "call" as const, call, field: `prices[${i}][1]`, path: `prices[${i}][1]` });
+  const t = postedAt.getTime();
+  let best: (DataTime & { err: number }) | undefined;
+  for (let k = before(t - STALE.minHours * 3600_000); k >= 0 && t - pts[k][0] <= STALE.maxHours * 3600_000; k--) {
+    const [kms, kv] = pts[k];
+    const figs: Fig[] = [];
+    const parts: string[] = [];
+    let moves = 0;
+    let err = 0;
+    for (const c of priceClaims) {
+      const e = (Math.abs(kv - c.value!) / c.value!) * 100;
+      if (e <= STALE.pricePct) {
+        err += e / STALE.pricePct;
+        figs.push(fig(`price ${Math.round((t - kms) / 3600_000)}h before the post`, kv, [ref(k)]));
+        parts.push(fmtUsd(kv));
+      }
+    }
+    for (const c of moveClaims) {
+      const b = before(kms - ms[c.window!]);
+      if (b < 0 || kms - ms[c.window!] - pts[b][0] > 2 * 3600_000 || pts[b][1] <= 0) continue;
+      const mv = (kv / pts[b][1] - 1) * 100;
+      const e = Math.abs(mv - c.value!);
+      if (e <= STALE.movePts) {
+        err += e / STALE.movePts;
+        figs.push(fig(`${c.window} move ${Math.round((t - kms) / 3600_000)}h before the post`, mv, [ref(b), ref(k)], `price then ÷ price ${c.window} earlier − 1`));
+        parts.push(`${pct(mv)} over ${WIN[c.window!]}`);
+        moves++;
+      }
+    }
+    if (moves < 1 || figs.length < 2) continue;
+    // More matching figures win; among equals, the closest match.
+    const score = err / figs.length - figs.length;
+    if (best && best.err <= score) continue;
+    const hours = Math.round((t - kms) / 3600_000);
+    const hhmm = new Date(kms).toISOString().slice(11, 16);
+    best = {
+      err: score,
+      ms: kms,
+      hoursBefore: hours,
+      figs,
+      text: ` The post's ${name} figures match CoinGecko at ${hhmm} UTC, about ${hours} hour${hours === 1 ? "" : "s"} before the post (${parts.join(", ")}), so the post likely used older data.`,
+    };
+  }
+  if (!best) return undefined;
+  const { err: _err, ...out } = best;
+  return out;
 }
 
 /** A claim about the whole crypto market, checked against CoinGecko's global data. */

@@ -9,7 +9,7 @@ import type { Fig } from "./fig.ts";
 import { Ledger, realDeps, type Deps } from "./ledger.ts";
 import { resultHash, writeReceipt, type ReceiptOut } from "./receipt.ts";
 import { MAINNET_RPC, topHolderShare } from "./solana.ts";
-import { context, MAX_TOKENS, verify, type Status, type TokenData } from "./verify.ts";
+import { context, findDataTime, MAX_TOKENS, verify, type Status, type TokenData } from "./verify.ts";
 
 export interface CheckInput {
   text: string;
@@ -114,6 +114,21 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
   if (claims.some((c) => c.scope === "market")) market = (old ? await cg.globalAt(postedAt!, now) : undefined) ?? (await cg.global());
 
   const verdicts = claims.map((c) => verify(c, c.token ? data.get(c.token.ref) : undefined, old, market));
+
+  // A post written from an older snapshot: say when its figures were true, on each of that token's off marks.
+  if (old) {
+    for (const d of data.values()) {
+      const mine = verdicts.filter((v) => v.claim.token && data.get(v.claim.token.ref) === d);
+      if (!mine.some((v) => v.status === "off" && (v.claim.kind === "change" || v.claim.kind === "price"))) continue;
+      const dt = findDataTime(d.history, mine.map((v) => v.claim), postedAt!, d.name ?? d.ref);
+      if (!dt) continue;
+      for (const v of mine) {
+        if (v.status !== "off" || (v.claim.kind !== "change" && v.claim.kind !== "price")) continue;
+        v.text += dt.text;
+        v.figs = [...v.figs, ...dt.figs];
+      }
+    }
+  }
   const counts: Record<Status, number> = { checks: 0, off: 0, unknown: 0, vague: 0 };
   verdicts.forEach((v) => counts[v.status]++);
 

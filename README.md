@@ -116,6 +116,8 @@ What the live run changed:
 - The move tolerance is tighter for short timeframes; 5 points let a +0.6% claim pass against a +4.0% day.
 - Up to 10 tokens per post are looked up (was 6), and a token past the limit is reported as not checked instead of "no token named".
 - X served a newer page with no `data-testid` hooks and no `<time>` element. The extension now also reads the text from `div[lang]` and the post time from the status ID.
+- The Dusts Capital moves were off because the post used older data. Its figures match CoinGecko at 10:00 UTC for ETH and SOL and 07:00 UTC for BTC, 6 to 9 hours before the post went out (BTC $47,559, +1.6% over 24 hours, +5.9% over 7 days, against the post's $47,609, +1.7%, +6.1%). When a post's moves are off, Receipts now looks back up to a day for the hour whose figures match the post best, and says when that was on each off mark.
+- The total crypto market cap and its 24-hour move are now checked against CoinGecko's `/global` data.
 
 ## Not built, or not yet run live
 

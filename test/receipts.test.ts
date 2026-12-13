@@ -283,3 +283,39 @@ describe("total market cap", () => {
     expect(result.verdicts.find((v) => v.kind === "change")?.status).toBe("unknown");
   });
 });
+
+// Found checking the Dusts Capital post of 12 Dec 2026: its BTC and ETH figures were CoinGecko's from
+// about six hours earlier. The series below is hand-written to have that shape.
+describe("older data in a post", () => {
+  test("off moves say when the post's figures were true", async () => {
+    const H = 3600_000;
+    const post = Date.parse("2026-12-12T15:46:00Z");
+    const prices: [number, number][] = [];
+    for (let i = 8 * 24 + 6; i >= 0; i--) {
+      const t = post - 40 * 60_000 - i * H; // hourly points at hh:06
+      const hoursBack = (post - t) / H;
+      // 100 a week ago, 101 a day before 10:00, 102.7 at 10:00, 108 at the post.
+      let v = 100 + (8 * 24 - hoursBack) * (1 / (7 * 24));
+      if (hoursBack <= 6.5) v = 108;
+      else if (hoursBack <= 30.6 && hoursBack > 29.6) v = 101;
+      else if (Math.abs(hoursBack - 5.66) < 0.5) v = 102.7;
+      prices.push([t, v]);
+    }
+    // the point that is 6h before the post (10:06) carries the price the post quotes
+    const k = prices.findIndex(([t]) => Math.abs(post - t - 5.66 * H) < 0.6 * H);
+    prices[k][1] = 102.7;
+    const { findDataTime } = await import("../src/verify.ts");
+    const claims = parseClaims("$WIF $102.70 +1.7% 24h");
+    const dt = findDataTime({ at: "", points: prices, call: 1 }, claims, new Date(post), "dogwifhat");
+    expect(dt).toBeDefined();
+    expect(dt!.hoursBefore).toBe(6);
+    expect(dt!.text).toContain("about 6 hours before the post");
+    expect(dt!.figs.every((f) => f.refs.length > 0)).toBe(true);
+  });
+  test("no note when nothing earlier matches", async () => {
+    const { findDataTime } = await import("../src/verify.ts");
+    const prices: [number, number][] = Array.from({ length: 200 }, (_, i) => [Date.parse("2026-12-04T00:00:00Z") + i * 3600_000, 50]);
+    const dt = findDataTime({ at: "", points: prices, call: 1 }, parseClaims("$WIF $102.70 +40% 24h"), new Date("2026-12-12T07:00:00Z"), "dogwifhat");
+    expect(dt).toBeUndefined();
+  });
+});

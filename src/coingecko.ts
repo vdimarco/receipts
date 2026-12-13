@@ -46,6 +46,9 @@ export interface History {
   volume24h?: Fig;
   change?: Partial<Record<"24h" | "7d" | "30d", Fig>>;
   at: string;
+  /** The price series behind the figures, oldest first, and the call it came from. */
+  points?: [number, number][];
+  call?: number;
 }
 
 /** The whole crypto market, from CoinGecko's global data. */
@@ -237,7 +240,8 @@ export function parseHistory(json: any, rec: CallRecord, postedAt: Date): Histor
   if (!p) return undefined;
   // A point more than 2 hours before the post is too stale to judge it by.
   if (t - p.ms > 2 * 3600_000) return undefined;
-  const h: History = { at: new Date(p.ms).toISOString(), change: {} };
+  const points = (json.prices as any[]).filter((x) => Array.isArray(x) && finite(x[0]) && finite(x[1])).map((x) => [Number(x[0]), Number(x[1])] as [number, number]);
+  const h: History = { at: new Date(p.ms).toISOString(), change: {}, points, call: rec.id };
   h.price = fig("price at post time", p.v, [ref(rec, `prices[${p.i}][1]`)]);
   const mc = at(json?.market_caps, t);
   if (mc && mc.v > 0) h.marketCap = fig("market cap at post time", mc.v, [ref(rec, `market_caps[${mc.i}][1]`)]);
