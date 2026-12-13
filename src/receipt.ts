@@ -132,13 +132,47 @@ export interface ReceiptOut {
   error?: string;
 }
 
+/**
+ * Memo for a check of one X post: the result hash, the account, the status ID and the counts.
+ *   receipts:v2:<sha256>:<handle>:<status id>:<held>:<off>:<off that used older data>
+ * The handle and counts are public already (the post and the result); the memo lets anyone rebuild
+ * account scores from the chain without trusting one person's server.
+ */
+export function memoV2(hash: string, handle: string, statusId: string, held: number, off: number, olderData: number): string {
+  if (!/^[0-9a-f]{64}$/.test(hash) || !/^[A-Za-z0-9_]{1,15}$/.test(handle) || !/^\d{5,25}$/.test(statusId)) {
+    throw new Error("bad memo fields");
+  }
+  const n = (x: number) => String(Math.max(0, Math.min(9999, Math.floor(x))));
+  return `receipts:v2:${hash}:${handle}:${statusId}:${n(held)}:${n(off)}:${n(olderData)}`;
+}
+
+export interface ReceiptMemo {
+  version: 1 | 2;
+  hash: string;
+  handle?: string;
+  statusId?: string;
+  held?: number;
+  off?: number;
+  olderData?: number;
+}
+
+/** Reads Receipts memos out of any text, such as the memo field of getSignaturesForAddress. */
+export function parseMemos(text: string): ReceiptMemo[] {
+  const out: ReceiptMemo[] = [];
+  for (const m of text.matchAll(/receipts:v2:([0-9a-f]{64}):([A-Za-z0-9_]{1,15}):(\d{5,25}):(\d{1,4}):(\d{1,4}):(\d{1,4})/g)) {
+    out.push({ version: 2, hash: m[1], handle: m[2], statusId: m[3], held: Number(m[4]), off: Number(m[5]), olderData: Number(m[6]) });
+  }
+  for (const m of text.matchAll(/receipts:v1:([0-9a-f]{64})(?![0-9a-f:])/g)) out.push({ version: 1, hash: m[1] });
+  return out;
+}
+
 export async function writeReceipt(
   hash: string,
-  opts: { keypairPath: string; rpcUrl?: string; fetch?: typeof fetch },
+  opts: { keypairPath: string; rpcUrl?: string; fetch?: typeof fetch; memo?: string },
 ): Promise<ReceiptOut> {
   const rpcUrl = opts.rpcUrl || DEVNET_RPC;
   const cluster = rpcUrl.includes("devnet") ? "devnet" : rpcUrl.includes("mainnet") ? "mainnet-beta" : "custom";
-  const memo = `receipts:v1:${hash}`;
+  const memo = opts.memo ?? `receipts:v1:${hash}`;
   const f = opts.fetch ?? fetch;
   const call = async (method: string, params: unknown[]) => {
     const res = await f(rpcUrl, {

@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Receipts · account leaderboard</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 980px; margin: 32px auto; padding: 0 16px; }
+      h1 { font-size: 22px; margin: 0 0 4px; }
+      .dim { opacity: 0.7; }
+      .tabs { margin: 16px 0; display: flex; gap: 8px; }
+      .tabs button { font: inherit; padding: 4px 14px; border-radius: 999px; border: 1px solid rgba(139, 152, 165, 0.5); background: transparent; color: inherit; cursor: pointer; }
+      .tabs button.on { background: rgba(29, 155, 240, 0.15); border-color: #1d9bf0; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid rgba(139, 152, 165, 0.25); }
+      th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; }
+      td.n { text-align: right; font-variant-numeric: tabular-nums; }
+      th.n { text-align: right; }
+      .good { color: #00ba7c; } .bad { color: #f4212e; }
+      a { color: #1d9bf0; text-decoration: none; }
+      #note { margin-top: 18px; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h1>Receipts leaderboard</h1>
+    <div class="dim">How often each account's numbers held up against CoinGecko, from the posts Receipts has checked.</div>
+    <div class="tabs">
+      <button type="button" id="local" class="on">This computer's checks</button>
+      <button type="button" id="chain">Receipts on Solana</button>
+    </div>
+    <div id="status" class="dim">Loading…</div>
+    <table id="table" hidden>
+      <thead>
+        <tr><th>Rank</th><th>Account</th><th class="n">Held up</th><th class="n">Accuracy</th><th class="n">Rank score</th><th class="n">Older data</th><th class="n">Community Notes</th><th class="n">Readers agree</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="note" class="dim">
+      An account is ranked once it has 5 checked numbers. Accuracy counts a number that matched CoinGecko a few hours before the post as half a miss.
+      Rank score is the low end of a 90% interval on accuracy, so a few lucky posts can't rank high, minus 0.05 for each Community Note X showed on the account's posts.
+      Readers agree is the share of Agree votes on the marks Receipts drew on that account's posts.
+    </div>
+    <script src="leaderboard.js"></script>
+  </body>
+</html>

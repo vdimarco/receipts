@@ -13,6 +13,8 @@ export interface Verdict {
   /** One plain sentence. */
   text: string;
   figs: Fig[];
+  /** Off at the post time, but the post's figures matched CoinGecko a few hours earlier. */
+  olderData?: boolean;
 }
 
 export interface TokenData {

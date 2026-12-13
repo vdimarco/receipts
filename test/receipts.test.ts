@@ -319,3 +319,135 @@ describe("older data in a post", () => {
     expect(dt).toBeUndefined();
   });
 });
+
+// Account scores. Counts below are hand-written.
+describe("account scores", () => {
+  const counts = (checks: number, off: number) => ({ checks, off, unknown: 0, vague: 0 });
+  const result = (checks: number, off: number, olderOff = 0): any => ({
+    version: 1, checkedAt: "", textSha256: "", counts: counts(checks, off), context: [], sources: [],
+    verdicts: Array.from({ length: off }, (_, i) => ({ kind: "change", anchor: "", index: i, status: "off", text: "", sources: [], olderData: i < olderOff || undefined })),
+  });
+  test("the status link names the account; other links are not saved", async () => {
+    const { parseStatusUrl } = await import("../src/scores.ts");
+    expect(parseStatusUrl("https://x.com/DustsCapital/status/2131777748506919223")).toEqual({ handle: "DustsCapital", id: "2131777748506919223" });
+    expect(parseStatusUrl("https://twitter.com/a_b/status/123456?s=20")?.handle).toBe("a_b");
+    expect(parseStatusUrl("https://x.com/i/status/123456")).toBeUndefined();
+    expect(parseStatusUrl("https://evil.example/x.com/a/status/123456")).toBeUndefined();
+  });
+  test("an account is ranked only after 5 checked numbers, and a small sample can't rank high", async () => {
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    S.recordCheck(st, { url: "https://x.com/careful/status/100001", result: result(20, 1) });
+    S.recordCheck(st, { url: "https://x.com/lucky/status/100002", result: result(5, 0) });
+    S.recordCheck(st, { url: "https://x.com/new/status/100003", result: result(2, 0) });
+    const [a, b, c] = S.scoreAccounts(st);
+    expect([a.handle, b.handle, c.handle]).toEqual(["careful", "lucky", "new"]);
+    expect(b.accuracy).toBe(1);
+    expect(a.rankScore!).toBeGreaterThan(b.rankScore!); // 20 of 21 beats 5 of 5
+    expect(c.ranked).toBe(false);
+    expect(S.describe(c)).toContain("not enough to rank yet");
+  });
+  test("checking a post again replaces it instead of counting it twice", async () => {
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    S.recordCheck(st, { url: "https://x.com/acct/status/100001", result: result(3, 1) });
+    S.recordCheck(st, { url: "https://x.com/acct/status/100001", result: result(4, 1) });
+    expect(S.scoreFor(st, "ACCT")!.numbers).toBe(5);
+  });
+  test("older data counts as half a miss; Community Notes lower the rank score", async () => {
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    S.recordCheck(st, { url: "https://x.com/stale/status/100001", result: result(6, 4, 4) });
+    S.recordCheck(st, { url: "https://x.com/wrong/status/100002", result: result(6, 4, 0) });
+    const stale = S.scoreFor(st, "stale")!;
+    const wrong = S.scoreFor(st, "wrong")!;
+    expect(stale.accuracy).toBeCloseTo(6 / 8);
+    expect(wrong.accuracy).toBeCloseTo(6 / 10);
+    const before = wrong.rankScore!;
+    expect(S.recordNote(st, "https://x.com/wrong/status/100002")).toBe(true);
+    const after = S.scoreFor(st, "wrong")!;
+    expect(after.notes).toBe(1);
+    expect(after.rankScore!).toBeCloseTo(before - S.NOTE_PENALTY);
+  });
+  test("one vote per reader per post, only on checked posts", async () => {
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    S.recordCheck(st, { url: "https://x.com/acct/status/100001", result: result(5, 0) });
+    expect(S.recordVote(st, "https://x.com/acct/status/100001", "reader-aaaa-1", "agree")).toBe(true);
+    expect(S.recordVote(st, "https://x.com/acct/status/100001", "reader-aaaa-1", "disagree")).toBe(true);
+    expect(S.recordVote(st, "https://x.com/acct/status/100001", "reader-bbbb-2", "agree")).toBe(true);
+    expect(S.recordVote(st, "https://x.com/other/status/100009", "reader-bbbb-2", "agree")).toBe(false);
+    expect(S.recordVote(st, "https://x.com/acct/status/100001", "x", "agree")).toBe(false);
+    const a = S.scoreFor(st, "acct")!;
+    expect([a.agree, a.disagree, a.communityAgree]).toEqual([1, 1, 0.5]);
+  });
+  test("a check of an X post is saved under its account by check() itself", async () => {
+    const S = await import("../src/scores.ts");
+    const { result } = await check({ text: "$WIF up 38% today", url: "https://x.com/wifguy/status/123456789" }, { cg: {}, deps });
+    const st = S.emptyStore();
+    S.recordCheck(st, { url: "https://x.com/wifguy/status/123456789", result });
+    expect(S.scoreFor(st, "wifguy")!.held).toBe(1);
+  });
+});
+
+describe("account scores on Solana", () => {
+  const H = "a".repeat(64);
+  test("the v2 memo names the account and counts, and reads back", async () => {
+    const R = await import("../src/receipt.ts");
+    const memo = R.memoV2(H, "DustsCapital", "2131777748506919223", 5, 6, 6);
+    expect(memo).toBe(`receipts:v2:${H}:DustsCapital:2131777748506919223:5:6:6`);
+    expect(new TextEncoder().encode(memo).length).toBeLessThan(200);
+    expect(R.parseMemos(`[120] ${memo}`)[0]).toMatchObject({ version: 2, handle: "DustsCapital", held: 5, off: 6, olderData: 6 });
+    expect(R.parseMemos(`receipts:v1:${H}`)[0]).toMatchObject({ version: 1, hash: H });
+    expect(() => R.memoV2(H, "bad handle!", "123456", 1, 0, 0)).toThrow();
+  });
+  test("scores rebuild from the memos of checker wallets; the newest receipt for a post wins", async () => {
+    const { readChain } = await import("../src/chain.ts");
+    const { scoreAccounts } = await import("../src/scores.ts");
+    const W = "7ThZ5kh2kru5nRT3rYzKWvxeXpaHFzNTEPshmvti3gmd";
+    const sigs = [
+      { signature: "s3", blockTime: 300, err: null, memo: `[100] receipts:v2:${H}:acct:100001:9:1:0` },
+      { signature: "s2", blockTime: 200, err: null, memo: `[100] receipts:v2:${H}:acct:100001:1:9:0` },
+      { signature: "s1", blockTime: 100, err: { InstructionError: [0, "x"] }, memo: `[100] receipts:v2:${H}:acct:100002:0:9:0` },
+      { signature: "s0", blockTime: 50, err: null, memo: "something else" },
+    ];
+    const f = (async (_u: any, init: any) => {
+      const body = JSON.parse(init.body);
+      expect(body.method).toBe("getSignaturesForAddress");
+      expect(body.params[0]).toBe(W);
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: sigs }));
+    }) as typeof fetch;
+    const read = await readChain([W, "not-an-address"], { fetch: f });
+    expect(read.wallets).toEqual([{ address: W, receipts: 2 }, { address: "not-an-address", receipts: 0, error: "not a Solana address" }]);
+    const [a] = scoreAccounts(read.store);
+    expect([a.handle, a.held, a.off, a.posts]).toEqual(["acct", 9, 1, 1]);
+  });
+  test("a check of an X post writes the v2 memo", async () => {
+    const { memoTransaction } = await import("../src/receipt.ts");
+    expect(typeof memoTransaction).toBe("function");
+    const { check: chk } = await import("../src/check.ts");
+    const calls: any[] = [];
+    const f = (async (input: any, init?: any) => {
+      if (String(input).includes("devnet")) {
+        const body = JSON.parse(init.body);
+        calls.push(body);
+        if (body.method === "getLatestBlockhash") return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { value: { blockhash: "11111111111111111111111111111111" } } }));
+        return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "sig" }));
+      }
+      return (deps.fetch as any)(input, init);
+    }) as typeof fetch;
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { keypairFromSeed } = await import("../src/receipt.ts");
+    const dir = mkdtempSync(join(tmpdir(), "rcpt-"));
+    const seed = new Uint8Array(32).fill(7);
+    const kp = keypairFromSeed(seed);
+    writeFileSync(join(dir, "k.json"), JSON.stringify([...seed, ...kp.publicKey]));
+    const { receipt } = await chk(
+      { text: "$WIF up 38% today", url: "https://x.com/wifguy/status/123456789" },
+      { cg: {}, deps: { ...deps, fetch: f }, receipt: { keypairPath: join(dir, "k.json"), rpcUrl: "https://api.devnet.solana.com" } },
+    );
+    expect(receipt?.memo).toMatch(/^receipts:v2:[0-9a-f]{64}:wifguy:123456789:1:0:0$/);
+  });
+});

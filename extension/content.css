@@ -54,3 +54,21 @@
 .rcpt-tip { position: fixed; z-index: 2147483647; max-width: 360px; padding: 10px 12px; border-radius: 10px; background: #15202b; color: #e7e9ea; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); pointer-events: none; }
 .rcpt-tip .rcpt-h { font-weight: 700; margin-bottom: 4px; }
 .rcpt-tip .rcpt-src { margin-top: 6px; font-size: 11px; opacity: 0.7; }
+
+/* Account score and votes */
+.rcpt-bar .rcpt-account { font-weight: 600; }
+.rcpt-vote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rcpt-btn {
+  font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 999px; cursor: pointer; color: inherit;
+  background: transparent; border: 1px solid rgba(139, 152, 165, 0.5);
+}
+.rcpt-btn:hover { border-color: #1d9bf0; }
+.rcpt-btn-on { background: rgba(29, 155, 240, 0.15); border-color: #1d9bf0; }
+
+/* Badge next to the @handle */
+.rcpt-badge {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 16px;
+  background: rgba(139, 152, 165, 0.2); color: #8b98a5; vertical-align: middle;
+}
+.rcpt-badge-good { background: rgba(0, 186, 124, 0.16); color: #00ba7c; }
+.rcpt-badge-bad { background: rgba(244, 33, 46, 0.14); color: #f4212e; }

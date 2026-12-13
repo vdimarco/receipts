@@ -7,7 +7,8 @@ import { parseClaims, findTokens, type Claim } from "./claims.ts";
 import { CoinGecko, type CgConfig, type MarketWide } from "./coingecko.ts";
 import type { Fig } from "./fig.ts";
 import { Ledger, realDeps, type Deps } from "./ledger.ts";
-import { resultHash, writeReceipt, type ReceiptOut } from "./receipt.ts";
+import { memoV2, resultHash, writeReceipt, type ReceiptOut } from "./receipt.ts";
+import { parseStatusUrl } from "./scores.ts";
 import { MAINNET_RPC, topHolderShare } from "./solana.ts";
 import { context, findDataTime, MAX_TOKENS, verify, type Status, type TokenData } from "./verify.ts";
 
@@ -40,6 +41,8 @@ export interface VerdictOut {
   token?: string;
   /** "market" when the claim is about the whole crypto market. */
   scope?: "market";
+  /** Off at the post time, but the post's figures matched CoinGecko a few hours earlier. */
+  olderData?: boolean;
   anchor: string;
   index: number;
   status: Status;
@@ -126,6 +129,7 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
         if (v.status !== "off" || (v.claim.kind !== "change" && v.claim.kind !== "price")) continue;
         v.text += dt.text;
         v.figs = [...v.figs, ...dt.figs];
+        v.olderData = true;
       }
     }
   }
@@ -148,6 +152,7 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
       kind: v.claim.kind,
       token: v.claim.token ? (v.claim.token.kind === "ticker" ? `$${v.claim.token.ref}` : v.claim.token.ref) : undefined,
       scope: v.claim.scope,
+      olderData: v.olderData || undefined,
       anchor: v.claim.anchor,
       index: v.claim.index,
       status: v.status,
@@ -165,7 +170,11 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
     writeFileSync(join(cfg.outDir, `${hash.slice(0, 16)}.calls.json`), JSON.stringify(ledger.calls, null, 2));
   }
   const checked = counts.checks + counts.off;
-  const receipt = cfg.receipt && checked > 0 ? await writeReceipt(hash, cfg.receipt) : undefined;
+  // The memo names the account and its counts, so anyone can rebuild the account scores from the chain.
+  const post = parseStatusUrl(input.url);
+  const older = result.verdicts.filter((v) => v.status === "off" && v.olderData).length;
+  const memo = post ? memoV2(hash, post.handle, post.id, counts.checks, counts.off, older) : undefined;
+  const receipt = cfg.receipt && checked > 0 ? await writeReceipt(hash, { ...cfg.receipt, memo, fetch: cfg.deps?.fetch }) : undefined;
   return { result, receipt, hash, ledger };
 }
 

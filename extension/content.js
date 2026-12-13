@@ -8,6 +8,7 @@
   // One entry per post text: { id, state: "pending" | "done" | "failed", body }. X re-renders posts and throws away
   // what we drew, so every scan redraws from here instead of drawing once.
   const results = new Map();
+  const noted = new Set();
   let nextId = 1;
   let busy = false;
   let enabled = true;
@@ -146,7 +147,48 @@
 
   const chip = (status, n) => el("span", `rcpt-chip rcpt-chip-${status}`, `${ICON[status]} ${n} ${LABEL[status].toLowerCase()}`);
 
-  function render(textEl, body) {
+  // ---- account score, votes and the badge next to the handle ----
+  const handleOf = (url) => url?.match(/^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\//)?.[1];
+
+  function accountRows(bar, r) {
+    if (!r.url || !handleOf(r.url)) return;
+    const line = el("div", "rcpt-row rcpt-account", r.body.account?.line ?? `@${handleOf(r.url)}: first checked post`);
+    const ask = el("div", "rcpt-row rcpt-vote");
+    const said = el("span", "rcpt-dim", r.voted ? `You said the marks look ${r.voted === "agree" ? "right" : "wrong"}. ` : "Do these marks look right? ");
+    ask.append(said);
+    for (const [vote, label] of [["agree", "Agree"], ["disagree", "Disagree"]]) {
+      const b = el("button", `rcpt-btn${r.voted === vote ? " rcpt-btn-on" : ""}`, label);
+      b.type = "button";
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        chrome.runtime.sendMessage({ type: "vote", url: r.url, vote }, (res) => {
+          if (!res?.ok) return (said.textContent = "Vote not saved: the local server didn't take it. ");
+          r.voted = vote;
+          if (res.body.account) r.body.account = res.body.account;
+          line.textContent = r.body.account?.line ?? line.textContent;
+          said.textContent = `You said the marks look ${vote === "agree" ? "right" : "wrong"}. `;
+          ask.querySelectorAll(".rcpt-btn").forEach((x) => x.classList.toggle("rcpt-btn-on", x.textContent === label));
+        });
+      });
+      ask.append(b);
+    }
+    bar.append(line, ask);
+  }
+
+  function badge(art, r) {
+    const a = r.body.account;
+    const handle = handleOf(r.url);
+    if (!a || !handle) return;
+    const link = [...art.querySelectorAll(`a[href="/${handle}" i]`)].find((x) => x.closest("article") === art && /^@/.test(x.textContent.trim()));
+    if (!link || link.nextElementSibling?.classList.contains("rcpt-badge")) return;
+    const text = a.ranked ? `${Math.round(a.accuracy * 100)}% hold up` : `${a.held}/${a.numbers} held up`;
+    const b = el("span", `rcpt-badge${a.ranked ? (a.accuracy >= 0.8 ? " rcpt-badge-good" : a.accuracy < 0.5 ? " rcpt-badge-bad" : "") : ""}`, text);
+    b.title = a.line;
+    link.after(b);
+  }
+
+  function render(textEl, body, r) {
     const { result, receipt } = body;
     const sources = new Map(result.sources.map((s) => [s.id, s]));
     for (const v of result.verdicts) mark(textEl, v.anchor, v, sources);
@@ -177,6 +219,7 @@
       d.append(ul);
       bar.append(d);
     }
+    if (r) accountRows(bar, r);
     bar.addEventListener("click", (e) => e.stopPropagation());
     textEl.after(bar);
   }
@@ -198,14 +241,22 @@
       if (!r) {
         const time = own("time[datetime]");
         const url = time?.closest("a")?.href ?? statusUrl(art, own);
-        r = { id: nextId++, state: "pending" };
+        r = { id: nextId++, state: "pending", url };
         results.set(text, r);
         queue.push({ text, postedAt: time?.getAttribute("datetime") || postedFromUrl(url), url });
+      }
+      // X shows a Community Note under some posts; count it against the account, once per post.
+      if (r.url && !noted.has(r.url) && /Readers added context/i.test(art.textContent)) {
+        noted.add(r.url);
+        chrome.runtime.sendMessage({ type: "note", url: r.url }, () => void chrome.runtime.lastError);
       }
       if (r.state === "pending") placeholder(textEl, r.id);
       else if (r.state === "failed") failedCard(textEl);
       // A post with a cashtag but no number to check (often a quoted post) gets no card.
-      else if (r.body.result.verdicts.length) render(textEl, r.body);
+      else if (r.body.result.verdicts.length) {
+        render(textEl, r.body, r);
+        badge(art, r);
+      }
     }
     pump();
     pill();

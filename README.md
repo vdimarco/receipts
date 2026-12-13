@@ -15,6 +15,19 @@ Built for the Long Tail hackathon (CoinGecko API and Superteam, AI Agents track)
 
 **Who it's for:** anyone reading crypto Twitter before they buy: traders, researchers, journalists, and community moderators who need to know whether a post's numbers are real.
 
+## Account scores
+
+Every check is saved under the X account that posted it, so Receipts can say whose numbers hold up.
+
+- **Accuracy:** the share of an account's checked numbers that held up. A number that was off at post time but matched CoinGecko a few hours earlier counts as half a miss, because the figure was true, only stale.
+- **Rank:** an account is ranked once it has 5 checked numbers, so one post can't make or break it. The rank score is the low end of a 90% Wilson interval on accuracy, so 5 of 5 doesn't outrank 95 of 100.
+- **Community Notes:** when X shows a Community Note on one of the account's posts, the extension counts it, and each note lowers the rank score by 0.05. X's public notes data doesn't say who wrote each post, so the extension reads the notes it sees on the page.
+- **Readers' votes:** each card asks "Do these marks look right?" with Agree and Disagree. One vote per browser per post. The share of Agree votes shows next to the score, kept separate from accuracy, so readers can see where people dispute the marks.
+- **Where it shows:** a badge next to the @handle on X, a line on each card, and a leaderboard page (extension popup, "Open the account leaderboard", or `bun run src/leaderboard.ts`).
+- **Shared on Solana:** each receipt's memo names the account, the post and the counts: `receipts:v2:<result sha256>:<handle>:<status id>:<held>:<off>:<older data>`. `bun run src/leaderboard.ts --chain <wallet,...>` rebuilds the leaderboard from the receipts of any checker wallets, with `getSignaturesForAddress`, so the ranking doesn't depend on trusting one person's server. The leaderboard page's "Receipts on Solana" tab does the same for this machine's wallet and any in `RECEIPTS_WALLETS`.
+
+Scores are saved to `data/scores.json` (kept out of git). Code: `src/scores.ts` and `src/chain.ts`.
+
 ## How it works
 
 1. The content script finds posts on X that mention a cashtag, a percent move, a market cap and so on. It sends the post text and its timestamp to a small local server.
@@ -89,11 +102,11 @@ Price data: Powered by [CoinGecko API](https://www.coingecko.com/en/api). On-cha
 ## How Solana is used
 
 - **Onchain data:** "top 10 holders own 60%" is checked with Solana JSON-RPC: `getTokenSupply` and `getTokenLargestAccounts` on the token's mint. The verdict notes that exchange and pool accounts count as holders.
-- **Receipts:** the SHA-256 of each result (sorted-key JSON) goes into a Memo program transaction (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`), signed with Ed25519 and sent over JSON-RPC. The transaction format, base58 and signing are written in `src/receipt.ts` with no libraries. To verify a receipt, hash the saved `out/*.result.json` with `resultHash` and compare it with the memo `receipts:v1:<hash>`.
+- **Receipts:** the SHA-256 of each result (sorted-key JSON) goes into a Memo program transaction (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`), signed with Ed25519 and sent over JSON-RPC. The transaction format, base58 and signing are written in `src/receipt.ts` with no libraries. To verify a receipt, hash the saved `out/*.result.json` with `resultHash` and compare it with the hash in the memo. A check of an X post writes `receipts:v2:<hash>:<handle>:<status id>:<held>:<off>:<older data>`, which the account leaderboard reads back from the chain; a check with no post link writes `receipts:v1:<hash>`.
 
 ## Tests
 
-`bun test` runs 30 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies.
+`bun test` runs 41 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the account scores (sample size, older data, Community Notes, votes), rebuilding scores from Solana memos, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies.
 
 ## First live run (12 Dec 2026)
 
