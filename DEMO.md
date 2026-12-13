@@ -1,14 +1,27 @@
-# Demo video script (under 3 minutes)
+# Does the $18B claim check out?
 
-Screen recording of Chrome on x.com with the Receipts extension on, plus one terminal. Record after the live run, with real posts. Never show `.env`.
+[Watch the demo](docs/Receipts.mp4) · 35 seconds · 1080p · Music and on-screen text
 
-| Time | On screen | Say |
-|---|---|---|
-| 0:00 to 0:15 | A crypto post on X full of numbers, no extension. | "Crypto Twitter is full of numbers. Prices, pumps, market caps. Most people never check them." |
-| 0:15 to 0:35 | Turn Receipts on and reload. The numbers light up green, red, amber and grey. | "Receipts checks every number in a post against CoinGecko, right where you read it. Green checks out. Red is off. Amber can't be checked, and grey is opinion." |
-| 0:35 to 1:05 | Hover a red mark, then a green one. | "This market cap is off: here is the real figure, and the exact CoinGecko request it came from, with the time it was fetched." |
-| 1:05 to 1:30 | An older post. Hover a price. | "This post is eight hours old, so Receipts judges it by the price at the time it was posted, not today's." |
-| 1:30 to 1:50 | The context row and the sources list under the post. | "It fills in what the post left out: price, 24-hour move, market cap, distance from the all-time high. Every number lists its source." |
-| 1:50 to 2:15 | A holder claim, then the receipt link opening Solana Explorer. | "Holder claims are read straight from Solana. And each check is hashed and written to Solana as a receipt, so nobody can quietly edit a verdict later." |
-| 2:15 to 2:40 | Terminal: `bun test` passing, then the server running. | "No language model touches a number. It's pattern matching and arithmetic, tested, and the API key stays on your machine." |
-| 2:40 to 2:55 | End card: Receipts, the repo URL. | "Receipts. Show me the receipts." |
+The video replays a [post on X](https://x.com/Havochl_/status/2131680778711167218) from December 12, 2026. The post put Hyperliquid’s market cap at $18B. The historical figure in the [saved check](examples/havochl.result.json) was $14.25B.
+
+The renderer loads an excerpt into Chromium and runs the extension’s content script and CSS. A local stand-in for Chrome messaging returns the saved result. The pointer follows the positions of the marked claims. The video uses the extension’s tooltips and source list. The label “now” inside the extension means the time of the original check.
+
+| Time | What to look for |
+| --- | --- |
+| 0:05 | The extension highlights claims in the post. |
+| 0:10 | Hover over the red claim to see the $3.75B gap. |
+| 0:15 | The Solana figure falls within 1% of the historical value. |
+| 0:20 | The grey mark identifies a forecast. |
+| 0:25 | Source 5 shows the historical CoinGecko request for Hyperliquid. |
+
+## Render locally
+
+Use Python 3.12 with Pillow, NumPy and Playwright. Install FFmpeg with libx264, fontconfig, Inter and DejaVu Sans Mono. From the repository root run the following commands.
+
+```sh
+python -m pip install pillow numpy playwright
+python -m playwright install chromium
+python docs/demo/render.py
+```
+
+Set CHROME to a Chromium executable to use an existing installation. The renderer replaces docs/Receipts.mp4. Use the preview argument to check the layout in /tmp/proof.jpg before rendering. Font metrics can vary by system.

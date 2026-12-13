@@ -2,6 +2,8 @@
 
 A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, right where you read them.
 
+[Watch the 35-second demo](docs/Receipts.mp4?raw=true) · [How the replay works](DEMO.md)
+
 "$WIF up 40% today. Market cap just hit $3B. Whales are accumulating." Receipts marks each claim in the post:
 
 - **✓ green:** checks out against CoinGecko.
