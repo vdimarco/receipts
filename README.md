@@ -91,7 +91,7 @@ Price data: Powered by [CoinGecko API](https://www.coingecko.com/en/api). On-cha
 
 ## Tests
 
-`bun test` runs 24 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies.
+`bun test` runs 30 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies.
 
 ## First live run (12 Dec 2026)
 
@@ -122,5 +122,5 @@ What the live run changed:
 - The receipt transaction has been checked for layout and signature in tests, but has not yet been sent to devnet: the devnet RPC faucet is closed, and the web faucet needs a person.
 - The screenshots were taken logged out, in Chromium with the unpacked extension. The extension's new-markup path has no automated test.
 - Claims are found with patterns, so unusual wording is missed. Missed claims are not marked at all, rather than marked wrong.
-- Market-wide figures (total market cap, ETF flows, open interest, Fear & Greed) are not checked.
+- ETF flows, open interest and Fear & Greed are not checked. The total crypto market cap and its 24-hour move are checked against `/global` (added after the live run above, so the table still shows them as not checked).
 - Holder checks read only the 20 largest token accounts, which is all the RPC method returns.

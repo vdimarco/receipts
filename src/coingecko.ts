@@ -12,7 +12,7 @@
 //                                                     the coin's Solana mint (for liquidity and holder checks)
 //   GET /onchain/networks/solana/tokens/{mint}?include=top_pools   liquidity (needs a key)
 
-import { fig, type Fig } from "./fig.ts";
+import { derive, fig, type Fig } from "./fig.ts";
 import type { CallRecord, Ledger } from "./ledger.ts";
 
 export const PRO_BASE = "https://pro-api.coingecko.com/api/v3";
@@ -46,6 +46,14 @@ export interface History {
   volume24h?: Fig;
   change?: Partial<Record<"24h" | "7d" | "30d", Fig>>;
   at: string;
+}
+
+/** The whole crypto market, from CoinGecko's global data. */
+export interface MarketWide {
+  marketCap?: Fig;
+  change24h?: Fig;
+  /** True when the figures are at the post time, not now. */
+  atPost: boolean;
 }
 
 export interface Pool {
@@ -113,6 +121,22 @@ export class CoinGecko {
     return parseHistory(rec.response, rec, postedAt);
   }
 
+  /** Total crypto market cap and its 24-hour move, now. */
+  async global(): Promise<MarketWide | undefined> {
+    const rec = await this.get("global market", "/global");
+    if (!rec.ok) return undefined;
+    return parseGlobal(rec.response, rec);
+  }
+
+  /** Total market cap at the post time and the 24 hours into it. Needs a paid API key; undefined otherwise. */
+  async globalAt(postedAt: Date, now: Date): Promise<MarketWide | undefined> {
+    if (!this.hasKey || (this.cfg.plan ?? "pro") !== "pro") return undefined;
+    const days = Math.min(365, Math.max(2, Math.ceil((now.getTime() - postedAt.getTime()) / 86400_000) + 2));
+    const rec = await this.get("global market history", `/global/market_cap_chart?vs_currency=usd&days=${days}`);
+    if (!rec.ok) return undefined;
+    return parseGlobalChart(rec.response, rec, postedAt);
+  }
+
   async solanaMint(id: string): Promise<string | undefined> {
     if (id === "solana") return WRAPPED_SOL;
     const rec = await this.get(
@@ -169,6 +193,32 @@ export function parseMarkets(rows: any[], rec: CallRecord): Market[] {
     }
     return m;
   });
+}
+
+export function parseGlobal(json: any, rec: CallRecord): MarketWide | undefined {
+  const d = json?.data;
+  if (!d) return undefined;
+  const out: MarketWide = { atPost: false };
+  if (finite(d.total_market_cap?.usd)) out.marketCap = fig("total crypto market cap", Number(d.total_market_cap.usd), [ref(rec, "data.total_market_cap.usd")]);
+  if (finite(d.market_cap_change_percentage_24h_usd)) {
+    out.change24h = fig("total market cap 24h change", Number(d.market_cap_change_percentage_24h_usd), [ref(rec, "data.market_cap_change_percentage_24h_usd")]);
+  }
+  return out.marketCap || out.change24h ? out : undefined;
+}
+
+export function parseGlobalChart(json: any, rec: CallRecord, postedAt: Date): MarketWide | undefined {
+  const series = json?.market_cap_chart?.market_cap;
+  const t = postedAt.getTime();
+  const cur = at(series, t);
+  if (!cur || t - cur.ms > 3 * 3600_000) return undefined;
+  const path = (i: number) => `market_cap_chart.market_cap[${i}][1]`;
+  const out: MarketWide = { atPost: true, marketCap: fig("total crypto market cap", cur.v, [ref(rec, path(cur.i))]) };
+  const prev = at(series, t - 86400_000);
+  if (prev && prev.v > 0 && t - 86400_000 - prev.ms <= 3 * 3600_000) {
+    const before = fig("total market cap 24h before", prev.v, [ref(rec, path(prev.i))]);
+    out.change24h = derive("total market cap 24h change", ((cur.v - prev.v) / prev.v) * 100, [before, out.marketCap!], "(cap at post - cap 24h before) / cap 24h before x 100");
+  }
+  return out;
 }
 
 /** Last point at or before t. Series are [ms, value] pairs, oldest first. */

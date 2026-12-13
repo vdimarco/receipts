@@ -40,6 +40,8 @@ export interface Claim {
   windowAssumed?: boolean;
   /** For holder claims: how many top holders. */
   topN?: number;
+  /** "market": about the whole crypto market ("Total market cap: $1.76T"), not one token. */
+  scope?: "market";
 }
 
 const UNIT: Record<string, number> = {
@@ -267,5 +269,27 @@ export function parseClaims(text: string): Claim[] {
       }
     }
   }
+  markMarketWide(text, claims);
   return claims.sort((a, b) => a.index - b.index);
+}
+
+// "Total market cap", "crypto market cap", "global mcap": the whole market, not one token.
+const MARKET_WIDE = /\b(?:total\s+(?:crypto\s+)?(?:market\s*cap|mcap|mc)|(?:global|overall|crypto|cryptocurrency)\s+(?:market\s*cap|mcap)|total\s+crypto\s+market)\b/gi;
+
+/** A market cap or move that follows a market-wide phrase on the same line is about the whole market. */
+function markMarketWide(text: string, claims: Claim[]): void {
+  for (const c of claims) {
+    if (c.kind !== "market_cap" && c.kind !== "change") continue;
+    const lineStart = text.lastIndexOf("\n", c.index - 1) + 1;
+    const before = text.slice(lineStart, c.index + (c.kind === "market_cap" ? c.raw.length : 0));
+    let last: RegExpMatchArray | undefined;
+    for (const m of before.matchAll(MARKET_WIDE)) last = m;
+    if (!last) continue;
+    const phraseAt = lineStart + last.index!;
+    // A token named between the phrase and the number ("total market cap … $SOL +3%") keeps the claim.
+    if (c.token && c.token.index > phraseAt) continue;
+    c.scope = "market";
+    c.token = undefined;
+    if (c.kind === "change" && c.windowAssumed) c.window = "24h";
+  }
 }

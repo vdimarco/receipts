@@ -2,7 +2,7 @@
 // Plain arithmetic with fixed tolerances. Every number in a verdict is a Fig with sources.
 
 import type { Claim, Window } from "./claims.ts";
-import type { History, Market, Pool } from "./coingecko.ts";
+import type { History, Market, MarketWide, Pool } from "./coingecko.ts";
 import { fmtUsd, type Fig } from "./fig.ts";
 
 export type Status = "checks" | "off" | "unknown" | "vague";
@@ -38,6 +38,7 @@ export const TOL = {
   changePts: { "24h": 1.5, "7d": 3, "30d": 5 } as Record<Window, number>,
   changeRel: 0.25, // …or ±25% of the claimed move, whichever is larger
   rank: 2,
+  marketTotal: 0.05, // ±5% for the total crypto market cap
   athPct: 5, // within 5% of the ATH counts as "at the ATH"
   holderPts: 5,
 };
@@ -72,8 +73,33 @@ export function changeOk(actual: number, claimed: number, w: Window = "24h"): bo
   return Math.abs(actual - claimed) <= Math.max(TOL.changePts[w], TOL.changeRel * Math.abs(claimed));
 }
 
-export function verify(c: Claim, t: TokenData | undefined, old: boolean): Verdict {
+/** A claim about the whole crypto market, checked against CoinGecko's global data. */
+export function verifyMarket(c: Claim, g: MarketWide | undefined, old: boolean): Verdict {
   const v = (status: Status, text: string, figs: Fig[] = []): Verdict => ({ claim: c, status, text, figs });
+  if (!g) return v("unknown", "CoinGecko's global market data could not be read, so this was not checked.");
+  const when = g.atPost ? "at the time of the post" : "now";
+  const stale = old && !g.atPost ? " This is current data; the total at the post time was not available." : "";
+  if (c.kind === "market_cap") {
+    const f = g.marketCap;
+    if (!f) return v("unknown", "CoinGecko returned no total market cap.");
+    const ok = cmpOk(f.v, c.value!, c.cmp, TOL.marketTotal);
+    return v(ok ? "checks" : "off", `The total crypto market cap was ${fmtBig(f.v)} ${when}; the post says ${cmpWord(c.cmp)}${fmtBig(c.value!)}.${stale}`, [f]);
+  }
+  if (c.kind === "change") {
+    if (c.window !== "24h") return v("unknown", `CoinGecko's global data gives only the 24-hour move of the total market cap, not the ${WIN[c.window!]} move.`);
+    const f = g.change24h;
+    if (!f) return v("unknown", "CoinGecko returned no 24-hour move for the total market cap.");
+    const ok = changeOk(f.v, c.value!, "24h");
+    const extra = c.windowAssumed ? " The post gave no timeframe, so this is the 24-hour move." : "";
+    return v(ok ? "checks" : "off", `The total crypto market cap moved ${pct(f.v)} over 24 hours ${g.atPost ? "into the post" : "to now"}; the post says ${pct(c.value!)}.${extra}${stale}`, [f]);
+  }
+  return v("unknown", "This claim type is not checked.");
+}
+
+export function verify(c: Claim, t: TokenData | undefined, old: boolean, market?: MarketWide): Verdict {
+  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => ({ claim: c, status, text, figs });
+
+  if (c.scope === "market") return verifyMarket(c, market, old);
 
   if (c.kind === "vague") return v("vague", "Market data can't confirm or deny this. Treat it as opinion.");
   if (!t && c.token) return v("unknown", `Not checked: Receipts looks up at most ${MAX_TOKENS} tokens per post.`);

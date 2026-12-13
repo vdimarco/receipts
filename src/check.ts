@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseClaims, findTokens, type Claim } from "./claims.ts";
-import { CoinGecko, type CgConfig } from "./coingecko.ts";
+import { CoinGecko, type CgConfig, type MarketWide } from "./coingecko.ts";
 import type { Fig } from "./fig.ts";
 import { Ledger, realDeps, type Deps } from "./ledger.ts";
 import { resultHash, writeReceipt, type ReceiptOut } from "./receipt.ts";
@@ -38,6 +38,8 @@ export interface SourceOut {
 export interface VerdictOut {
   kind: Claim["kind"];
   token?: string;
+  /** "market" when the claim is about the whole crypto market. */
+  scope?: "market";
   anchor: string;
   index: number;
   status: Status;
@@ -107,7 +109,11 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
     }
   }
 
-  const verdicts = claims.map((c) => verify(c, c.token ? data.get(c.token.ref) : undefined, old));
+  // Market-wide claims ("Total market cap: $1.76T (+0.5% 24h)") use CoinGecko's global data, read once.
+  let market: MarketWide | undefined;
+  if (claims.some((c) => c.scope === "market")) market = (old ? await cg.globalAt(postedAt!, now) : undefined) ?? (await cg.global());
+
+  const verdicts = claims.map((c) => verify(c, c.token ? data.get(c.token.ref) : undefined, old, market));
   const counts: Record<Status, number> = { checks: 0, off: 0, unknown: 0, vague: 0 };
   verdicts.forEach((v) => counts[v.status]++);
 
@@ -126,6 +132,7 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
     verdicts: verdicts.map((v) => ({
       kind: v.claim.kind,
       token: v.claim.token ? (v.claim.token.kind === "ticker" ? `$${v.claim.token.ref}` : v.claim.token.ref) : undefined,
+      scope: v.claim.scope,
       anchor: v.claim.anchor,
       index: v.claim.index,
       status: v.status,

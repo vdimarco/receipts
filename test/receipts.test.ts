@@ -46,6 +46,12 @@ function fakeFetch(): typeof fetch {
     if (url.pathname.endsWith("/coins/markets")) return json(url.searchParams.get("ids")!.split(",").flatMap((id) => (MARKETS[id] ? [MARKETS[id]] : [])));
     const range = url.pathname.match(/\/coins\/([^/]+)\/market_chart\/range$/);
     if (range) return json(chart(1.0, 1.5, Number(url.searchParams.get("to")) * 1000 - 3600_000));
+    if (url.pathname.endsWith("/global")) return json({ data: { total_market_cap: { usd: 1.75e12, btc: 1 }, market_cap_change_percentage_24h_usd: 0.6, updated_at: 1765550000 } });
+    if (url.pathname.endsWith("/global/market_cap_chart")) {
+      const end = NOW.getTime();
+      const cap = Array.from({ length: 49 }, (_, i) => [end - (48 - i) * 3600_000, 1.7e12 + i * 1e9]);
+      return json({ market_cap_chart: { market_cap: cap, volume: [] } });
+    }
     if (url.pathname.endsWith("/coins/bonk")) return json({ id: "bonk", platforms: { solana: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" } });
     if (init?.method === "POST") {
       const body = JSON.parse(init.body);
@@ -234,5 +240,46 @@ describe("live-run fixes", () => {
     expect(changeOk(10.8, 10.48, "7d")).toBe(true);
     expect(changeOk(11.9, 6.1, "7d")).toBe(false);
     expect(changeOk(14, 10, "30d")).toBe(true);
+  });
+});
+
+// Market-wide figures: one live post on 12 Dec 2026 quoted the total market cap and its move.
+describe("total market cap", () => {
+  test("a total market cap line is about the whole market, not the token above it", () => {
+    const c = parseClaims("$SOL $57.76 +0.9%\nTotal market cap: $1.76T (+0.5% 24h)\nCrypto market cap now $1.7 trillion");
+    expect(c.filter((x) => x.kind === "market_cap").map((x) => x.scope)).toEqual(["market", "market"]);
+    expect(c.find((x) => x.anchor === "+0.5%")?.scope).toBe("market");
+    expect(c.find((x) => x.anchor === "+0.9%")?.scope).toBeUndefined();
+    expect(c.find((x) => x.anchor === "+0.9%")?.token?.ref).toBe("SOL");
+  });
+  test("a token's own market cap stays the token's", () => {
+    const c = parseClaims("$WIF market cap $2B");
+    expect(c[0].scope).toBeUndefined();
+    expect(c[0].token?.ref).toBe("WIF");
+  });
+  test("checked against CoinGecko's global data, with a source", async () => {
+    const { result } = await run("Total market cap: $1.74T (+0.5% 24h)\nTotal crypto market cap $2.5T");
+    const [a, b, c] = result.verdicts;
+    expect(a.status).toBe("checks");
+    expect(a.text).toContain("$1.75T");
+    expect(b.status).toBe("checks");
+    expect(c.status).toBe("off");
+    for (const x of result.verdicts) expect(x.sources.length).toBeGreaterThan(0);
+    expect(result.sources.filter((s) => s.url.endsWith("/global")).length).toBe(1);
+  });
+  test("an old post uses the total at the post time when the key allows it", async () => {
+    const { result } = await run("Total market cap: $1.745T (+1.4%)", "2026-12-12T12:00:00Z", "test-key");
+    expect(result.verdicts[0].status).toBe("checks");
+    expect(result.verdicts[0].text).toContain("at the time of the post");
+    expect(result.verdicts[1].text).toContain("into the post");
+  });
+  test("an old post without a key is checked against current data, and says so", async () => {
+    const { result } = await run("Total market cap: $1.75T", "2026-12-12T12:00:00Z");
+    expect(result.verdicts[0].status).toBe("checks");
+    expect(result.verdicts[0].text).toContain("current data");
+  });
+  test("a 7-day move of the total is not guessed", async () => {
+    const { result } = await run("Total market cap: $1.75T, up 4% 7d");
+    expect(result.verdicts.find((v) => v.kind === "change")?.status).toBe("unknown");
   });
 });
