@@ -79,6 +79,8 @@
 
   function render(textEl, body) {
     const { result, receipt } = body;
+    // A post with a cashtag but no number to check (often a quoted post) gets no bar.
+    if (!result.verdicts.length) return;
     const sources = new Map(result.sources.map((s) => [s.id, s]));
     for (const v of result.verdicts) mark(textEl, v.anchor, v, sources);
     const bar = el("div", "rcpt-bar");
