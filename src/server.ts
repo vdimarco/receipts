@@ -17,6 +17,14 @@ const cors = (origin: string | null) => ({
   "content-type": "application/json",
 });
 
+// One line per check in the server's terminal, so you can see the extension working.
+function log(url: unknown, r: CheckResult, ms: number, cached: boolean) {
+  const c = r.counts;
+  const where = typeof url === "string" ? url.replace(/^https:\/\/(x|twitter)\.com/, "") : "(no url)";
+  const what = r.verdicts.length ? `✓${c.checks} ✗${c.off} ?${c.unknown} ~${c.vague}` : "nothing to check";
+  console.log(`${new Date().toISOString().slice(11, 19)}  ${where}  ${what}  ${cached ? "(cached)" : `${(ms / 1000).toFixed(1)}s`}`);
+}
+
 Bun.serve({
   port,
   hostname: "127.0.0.1",
@@ -37,10 +45,15 @@ Bun.serve({
       if (typeof body?.text !== "string" || !body.text.trim()) return new Response(JSON.stringify({ error: "text is required" }), { status: 400, headers: h });
       const key = `${body.text}|${body.postedAt ?? ""}`;
       const hit = cache.get(key);
-      if (hit && Date.now() - hit.at < TTL) return new Response(JSON.stringify({ ...hit.body, cached: true }), { headers: h });
+      if (hit && Date.now() - hit.at < TTL) {
+        log(body.url, hit.body.result, 0, true);
+        return new Response(JSON.stringify({ ...hit.body, cached: true }), { headers: h });
+      }
+      const t0 = Date.now();
       const out = await check({ text: body.text, postedAt: body.postedAt, url: body.url }, cfg);
       const resp = { result: out.result, receipt: out.receipt, hash: out.hash };
       cache.set(key, { at: Date.now(), body: resp });
+      log(body.url, out.result, Date.now() - t0, false);
       return new Response(JSON.stringify(resp), { headers: h });
     }
     return new Response(JSON.stringify({ error: "not found" }), { status: 404, headers: h });

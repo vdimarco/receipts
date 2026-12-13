@@ -5,15 +5,26 @@
   const ICON = { checks: "✓", off: "✗", unknown: "?", vague: "~" };
   const WORTH = /\$[A-Za-z]|\d\s*%|\d+(?:\.\d+)?x\b|market ?cap|mcap|\bfdv\b|\bATH\b|all[- ]time high|liquidity|volume|top \d+ holders/i;
   const queue = [];
+  // One entry per post text: { id, state: "pending" | "done" | "failed", body }. X re-renders posts and throws away
+  // what we drew, so every scan redraws from here instead of drawing once.
+  const results = new Map();
+  let nextId = 1;
   let busy = false;
   let enabled = true;
+  // What the status pill shows.
+  const stat = { checked: 0, marked: 0, server: "unknown" };
 
   chrome.storage.local.get({ enabled: true }, (v) => {
     enabled = v.enabled;
+    pill();
+    health();
     if (enabled) scan();
   });
   chrome.storage.onChanged.addListener((c) => {
-    if (c.enabled) enabled = c.enabled.newValue;
+    if (!c.enabled) return;
+    enabled = c.enabled.newValue;
+    pill();
+    if (enabled) scan();
   });
 
   const el = (tag, cls, text) => {
@@ -22,6 +33,46 @@
     if (text !== undefined) n.textContent = text;
     return n;
   };
+
+  // ---- status pill: always on screen, so it's clear Receipts is running ----
+  let pillEl;
+  function pill() {
+    if (!document.body) return;
+    if (!pillEl) {
+      pillEl = el("div", "rcpt-pill");
+      pillEl.setAttribute("role", "status");
+      pillEl.title = "Receipts checks the numbers in crypto posts against CoinGecko. Click to shrink or expand.";
+      pillEl.addEventListener("click", () => pillEl.classList.toggle("rcpt-pill-min"));
+      document.body.append(pillEl);
+    }
+    const pending = queue.length + (busy ? 1 : 0);
+    let state, text;
+    if (!enabled) [state, text] = ["off", "Paused"];
+    else if (stat.server === "down") [state, text] = ["down", "Server offline · run: bun run src/server.ts"];
+    else if (pending) [state, text] = ["busy", `Checking ${pending} post${pending === 1 ? "" : "s"}…`];
+    else if (stat.checked) [state, text] = ["ok", `${stat.checked} checked · ${stat.marked} with numbers`];
+    else [state, text] = ["ok", "On · watching for crypto posts"];
+    // Touch the page only when something changed: every change wakes the MutationObserver, which calls scan(),
+    // which calls pill() again, and an unconditional write would loop forever and freeze the tab.
+    if (pillEl.dataset.state === state && pillEl.dataset.text === text) return;
+    pillEl.dataset.state = state;
+    pillEl.dataset.text = text;
+    pillEl.replaceChildren(el("span", "rcpt-dot"), el("b", "", "Receipts"), el("span", "rcpt-pill-text", text));
+  }
+  function health() {
+    chrome.runtime.sendMessage({ type: "health" }, (res) => {
+      const was = stat.server;
+      stat.server = res?.ok ? "up" : "down";
+      // Server came back: retry the posts that failed.
+      if (was === "down" && stat.server === "up") {
+        for (const [text, r] of results) if (r.state === "failed") results.delete(text);
+        document.querySelectorAll(".rcpt-failed").forEach((n) => n.remove());
+        scan();
+      }
+      pill();
+    });
+  }
+  setInterval(() => stat.server === "down" && health(), 15000);
 
   // ---- tooltip ----
   let tip;
@@ -77,19 +128,36 @@
     return false;
   }
 
+  // A "checking" card goes under the post as soon as it is queued, so you can see the work happen.
+  function placeholder(textEl, id) {
+    const card = el("div", "rcpt-bar rcpt-wait");
+    card.dataset.rcptId = String(id);
+    card.append(el("span", "rcpt-spin"), el("b", "", "Receipts"), el("span", "rcpt-dim", " checking the numbers against CoinGecko…"));
+    card.addEventListener("click", (e) => e.stopPropagation());
+    textEl.after(card);
+  }
+
+  function failedCard(textEl) {
+    const card = el("div", "rcpt-bar rcpt-failed");
+    card.append(el("b", "", "Receipts"), el("span", "rcpt-dim", " couldn't reach the local server, so this post wasn't checked. It will retry when the server is back."));
+    card.addEventListener("click", (e) => e.stopPropagation());
+    textEl.after(card);
+  }
+
+  const chip = (status, n) => el("span", `rcpt-chip rcpt-chip-${status}`, `${ICON[status]} ${n} ${LABEL[status].toLowerCase()}`);
+
   function render(textEl, body) {
     const { result, receipt } = body;
-    // A post with a cashtag but no number to check (often a quoted post) gets no bar.
-    if (!result.verdicts.length) return;
     const sources = new Map(result.sources.map((s) => [s.id, s]));
     for (const v of result.verdicts) mark(textEl, v.anchor, v, sources);
     const bar = el("div", "rcpt-bar");
     const c = result.counts;
-    const head = el("div");
-    head.append(el("b", "", "Receipts "), document.createTextNode(`✓ ${c.checks} checks out · ✗ ${c.off} off · ? ${c.unknown} can't check · ~ ${c.vague} opinion`));
+    const head = el("div", "rcpt-head");
+    head.append(el("b", "rcpt-brand", "Receipts"));
+    for (const st of ["checks", "off", "unknown", "vague"]) if (c[st]) head.append(chip(st, c[st]));
     bar.append(head);
     if (result.postedAt && Date.now() - Date.parse(result.postedAt) > 3600_000) {
-      bar.append(el("div", "rcpt-row", "Older post: prices and moves are checked against the data at the time it was posted."));
+      bar.append(el("div", "rcpt-row rcpt-dim", `Older post: prices and moves are checked against the data at ${result.postedAt.slice(0, 16).replace("T", " ")} UTC, when it was posted.`));
     }
     for (const x of result.context) bar.append(el("div", "rcpt-row", x.text));
     if (receipt?.signature && receipt.explorer?.startsWith("https://explorer.solana.com/")) {
@@ -103,7 +171,7 @@
     }
     if (result.sources.length) {
       const d = el("details");
-      d.append(el("summary", "", `${result.sources.length} sources`));
+      d.append(el("summary", "", `${result.sources.length} sources · hover a marked number for its own`));
       const ul = el("ul");
       for (const s of result.sources) ul.append(el("li", "", `${s.id}. ${s.label} · ${s.url} · ${s.fetchedAt} · HTTP ${s.status}`));
       d.append(ul);
@@ -118,18 +186,29 @@
     if (!enabled) return;
     // X serves two markups: the older one with data-testid hooks and <time>, and a newer one
     // (seen Dec 2026) with neither, where the text is a div[lang] and the time is only in the status ID.
-    for (const art of document.querySelectorAll("article:not([data-rcpt])")) {
-      art.setAttribute("data-rcpt", "1");
+    for (const art of document.querySelectorAll("article")) {
       const own = (sel) => [...art.querySelectorAll(sel)].find((n) => n.closest("article") === art);
       const textEl = own('[data-testid="tweetText"]') ?? own("div[lang]");
       if (!textEl) continue;
       const text = textEl.innerText;
       if (!WORTH.test(text)) continue;
-      const time = own("time[datetime]");
-      const url = time?.closest("a")?.href ?? statusUrl(art, own);
-      queue.push({ textEl, text, postedAt: time?.getAttribute("datetime") || postedFromUrl(url), url });
+      // Already drawn (and X hasn't thrown it away): nothing to do.
+      if (textEl.nextElementSibling?.classList.contains("rcpt-bar")) continue;
+      let r = results.get(text);
+      if (!r) {
+        const time = own("time[datetime]");
+        const url = time?.closest("a")?.href ?? statusUrl(art, own);
+        r = { id: nextId++, state: "pending" };
+        results.set(text, r);
+        queue.push({ text, postedAt: time?.getAttribute("datetime") || postedFromUrl(url), url });
+      }
+      if (r.state === "pending") placeholder(textEl, r.id);
+      else if (r.state === "failed") failedCard(textEl);
+      // A post with a cashtag but no number to check (often a quoted post) gets no card.
+      else if (r.body.result.verdicts.length) render(textEl, r.body);
     }
     pump();
+    pill();
   }
 
   // The post's own status link; for the post a status page is about, the page URL.
@@ -148,12 +227,25 @@
   }
 
   function pump() {
-    if (busy || !queue.length) return;
+    if (busy || !queue.length) return pill();
     busy = true;
     const job = queue.shift();
+    pill();
     chrome.runtime.sendMessage({ type: "check", text: job.text, postedAt: job.postedAt, url: job.url }, (res) => {
       busy = false;
-      if (res?.ok && res.body?.result && job.textEl.isConnected) render(job.textEl, res.body);
+      const r = results.get(job.text);
+      if (res?.ok && res.body?.result) {
+        stat.server = "up";
+        stat.checked++;
+        if (res.body.result.verdicts.length) stat.marked++;
+        Object.assign(r, { state: "done", body: res.body });
+      } else {
+        stat.server = "down";
+        r.state = "failed";
+      }
+      // Swap this post's "checking" cards for the result; scan() draws it wherever the post is now.
+      document.querySelectorAll(`.rcpt-wait[data-rcpt-id="${r.id}"]`).forEach((n) => n.remove());
+      scan();
       pump();
     });
   }
