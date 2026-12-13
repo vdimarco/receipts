@@ -1,3 +1,16 @@
+# Narrated walkthrough on X
+
+[Watch the 35-second walkthrough](docs/Receipts-walkthrough.mp4) with English narration and music.
+
+The video uses original X screenshots from the December 12 extension run. The cursor and scroll are animated. The first [post](https://x.com/DustsCapital/status/2131777748506919223) shows a 1.7% Bitcoin gain. The [saved check](examples/dusts.result.json) returned 5.1%, shown in the left caption. The second [post](https://x.com/pranaycrypto/status/2131719150292640004) shows the tooltip with the historical price and source.
+
+To render, install Pillow, NumPy, kokoro-onnx, soundfile, FFmpeg, fontconfig, Inter and DejaVu Sans Mono. Put kokoro-v1.0.int8.onnx and voices-v1.0.bin from [Kokoro ONNX](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in a temporary directory. Run these commands from the repository root, replacing /tmp with that directory.
+
+```sh
+python docs/demo/voice.py /tmp
+python docs/demo/walkthrough.py /tmp
+```
+
 # Does the $18B claim check out?
 
 [Watch the demo](docs/Receipts.mp4) · 35 seconds · 1080p · Music and on-screen text
