@@ -12,6 +12,6 @@ Fill these in on Superteam Earn. Links that don't exist yet are marked TODO.
 
 **How CoinGecko is used:** every verdict compares against CoinGecko: `/search` and `/coins/solana/contract` to find the coin, `/coins/markets` for price, 24h/7d/30d moves, market cap, FDV, volume, rank and ATH, `/coins/{id}/market_chart/range` for the price at the time of an older post, `/global` for the total crypto market cap and its 24-hour move (`/global/market_cap_chart` for an older post, with a paid key), and the onchain token endpoint for Solana pool liquidity. Each figure cites the exact call it came from.
 
-**How Solana is used:** holder-share claims are checked with Solana JSON-RPC (`getTokenSupply`, `getTokenLargestAccounts`), and each check's SHA-256 is written to Solana with the Memo program, so a verdict can be proven unchanged later.
+**How Solana is used:** holder-share claims are checked with Solana JSON-RPC (`getTokenSupply`, `getTokenLargestAccounts`), and each check's SHA-256 is written to Solana with the Memo program, so a verdict can be proven unchanged later. First devnet receipt: https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet
 
 **Who it's for:** anyone reading crypto Twitter before they buy, plus researchers, journalists and community moderators.
