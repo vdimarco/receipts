@@ -67,6 +67,8 @@ bun run src/keygen.ts         # makes receipts.keypair.json and asks the devnet 
 
 With a keypair set, each check that settled at least one claim is hashed and written to Solana devnet, and the extension links the transaction on Solana Explorer.
 
+First receipt on devnet (13 Dec 2026), from a check of "$SOL $57.76" that checked out against CoinGecko: [2bkTnYUu…cvLKfHv on Solana Explorer](https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet). Its memo is `receipts:v1:` and the SHA-256 of the check's result.
+
 ## How CoinGecko API is used
 
 CoinGecko is the source of every number a verdict compares against.
@@ -121,7 +123,6 @@ What the live run changed:
 
 ## Not built, or not yet run live
 
-- The receipt transaction has been checked for layout and signature in tests, but has not yet been sent to devnet: the devnet RPC faucet is closed, and the web faucet needs a person.
 - The screenshots were taken logged out, in Chromium with the unpacked extension. The extension's new-markup path has no automated test.
 - Claims are found with patterns, so unusual wording is missed. Missed claims are not marked at all, rather than marked wrong.
 - ETF flows, open interest and Fear & Greed are not checked. The total crypto market cap and its 24-hour move are checked against `/global` (added after the live run above, so the table still shows them as not checked).
