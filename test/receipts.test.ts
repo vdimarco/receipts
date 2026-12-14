@@ -563,7 +563,7 @@ describe("X API import", () => {
       if (u.pathname === "/2/users/11/tweets") return json({ data: [{ id: "103", text: "short…", note_post: { text: "BTC up 5% this week, full thread" }, created_at: "2026-12-11T10:00:00.000Z" }], meta: {} });
       return json({}, 500);
     }) as typeof fetch;
-    const r = await importPosts(["alpha", "gone"], { token: "t0k", fetch: f, now: NOW, sleep: async () => {} });
+    const r = await importPosts(["alpha", "gone"], { token: "t0k", mode: "timeline", fetch: f, now: NOW, sleep: async () => {} });
     expect(r.posts).toEqual([
       { url: "https://x.com/Alpha/status/101", text: "$SOL $240 today", postedAt: "2026-12-12T10:00:00.000Z" },
       { url: "https://x.com/Alpha/status/103", text: "BTC up 5% this week, full thread", postedAt: "2026-12-11T10:00:00.000Z" },
@@ -584,7 +584,7 @@ describe("X API import", () => {
       if (u.pathname.startsWith("/2/users/by/")) return new Response(JSON.stringify({ data: { id: "11", username: "alpha" } }));
       return new Response(JSON.stringify({ data: [], meta: {} }));
     }) as typeof fetch;
-    const r = await importPosts(["alpha"], { token: "t", fetch: f, sleep: async (ms) => void waits.push(ms) });
+    const r = await importPosts(["alpha"], { token: "t", mode: "timeline", fetch: f, sleep: async (ms) => void waits.push(ms) });
     expect(waits.length).toBe(1);
     expect(r.accounts[0].found).toBe(true);
   });
@@ -593,7 +593,7 @@ describe("X API import", () => {
 describe("X API budget", () => {
   test("stops before the run could cost more than the budget", async () => {
     const { importPosts, maxCost } = await import("../src/x-import.ts");
-    expect(maxCost(115, 50)).toBeCloseTo(115 * 0.01 + 115 * 50 * 0.005);
+    expect(maxCost(115, 50, "timeline")).toBeCloseTo(115 * 0.01 + 115 * 50 * 0.005);
     const asked: number[] = [];
     const f = (async (url: any) => {
       const u = new URL(String(url));
@@ -602,7 +602,7 @@ describe("X API budget", () => {
       asked.push(n);
       return new Response(JSON.stringify({ data: Array.from({ length: n }, (_, i) => ({ id: String(1000 + i), text: "$SOL $240" })), meta: {} }));
     }) as typeof fetch;
-    const r = await importPosts(["a", "b", "c"], { token: "t", fetch: f, perAccount: 100, budgetUsd: 1, sleep: async () => {} });
+    const r = await importPosts(["a", "b", "c"], { token: "t", mode: "timeline", fetch: f, perAccount: 100, budgetUsd: 1, sleep: async () => {} });
     expect(r.costUsd).toBeLessThanOrEqual(1);
     expect(r.stoppedAtBudget).toBe(true);
     expect(asked[0]).toBe(100);
@@ -620,11 +620,30 @@ describe("X API out of credits", () => {
       if (u.pathname.startsWith("/2/users/by/")) return new Response(JSON.stringify({ data: { id: "1", username: "a" } }));
       return new Response(JSON.stringify({ data: [{ id: "10", text: "$SOL $240" }], meta: {} }));
     }) as typeof fetch;
-    const r = await importPosts(["a", "b", "c"], { token: "t", fetch: f, perAccount: 5, budgetUsd: 5, sleep: async () => {} });
+    const r = await importPosts(["a", "b", "c"], { token: "t", mode: "timeline", fetch: f, perAccount: 5, budgetUsd: 5, sleep: async () => {} });
     expect(r.outOfCredits).toBe(true);
     expect(r.nextHandle).toBe("b");
     expect(r.posts.length).toBe(1);
     expect(r.accounts.map((a) => a.handle)).toEqual(["a"]);
     expect(calls).toBe(3);
+  });
+});
+
+describe("X API search mode", () => {
+  test("asks search for matching posts only and needs no user lookups", async () => {
+    const { importPosts, maxCost } = await import("../src/x-import.ts");
+    expect(maxCost(10, 20)).toBeCloseTo(1);
+    const urls: URL[] = [];
+    const f = (async (url: any) => {
+      const u = new URL(String(url));
+      urls.push(u);
+      return new Response(JSON.stringify({ data: [{ id: "7", text: "$BTC up 4% today", created_at: "2026-12-10T12:00:00Z" }, { id: "8", text: "bitcoin is great" }], meta: {} }));
+    }) as typeof fetch;
+    const r = await importPosts(["alice", "bob"], { token: "t", fetch: f, perAccount: 20, budgetUsd: 5, sleep: async () => {} });
+    expect(urls.every((u) => u.pathname === "/2/tweets/search/all")).toBe(true);
+    expect(urls[0].searchParams.get("query")).toStartWith("from:alice -is:retweet -is:reply (has:cashtags");
+    expect(urls[0].searchParams.get("query")!.length).toBeLessThanOrEqual(1024);
+    expect(r.posts.map((p) => p.url)).toEqual(["https://x.com/alice/status/7", "https://x.com/bob/status/7"]);
+    expect(r.costUsd).toBeCloseTo(4 * 0.005);
   });
 });

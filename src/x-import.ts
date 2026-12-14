@@ -1,9 +1,11 @@
 // Pulls recent posts from a list of X accounts through the official X API v2, for bulk grading.
 //
-//   X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30] [--budget 10] [--start-at handle]
+//   X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 50] [--days 30] [--budget 10] [--start-at handle] [--mode search|timeline]
 //   bun run src/grade.ts posts.jsonl --report grades.md
 //
-// Uses GET /2/users/by/username/{username} and GET /2/users/{id}/tweets (replies and reposts excluded).
+// Default mode "search" uses GET /2/tweets/search/all with from:<handle> and a crypto filter, so X returns (and bills)
+// only posts that mention a cashtag or a coin. Mode "timeline" uses GET /2/users/by/username/{username} and
+// GET /2/users/{id}/tweets, which returns every post. Replies and reposts are left out in both.
 // Reading posts through the X API is billed by X on your developer account; this script prints how many
 // requests it made. Only posts with something Receipts can check (a cashtag, a percent, a market cap...) are kept.
 // It never posts, follows or reads anything but these public timelines.
@@ -14,6 +16,10 @@ import type { PostInput } from "./grade.ts";
 export const X_API = "https://api.x.com/2";
 /** X pay-per-use read prices, per resource returned (docs.x.com/x-api/getting-started/pricing, read 14 Dec 2026). X can change them. */
 export const PRICE = { user: 0.01, post: 0.005 };
+/** Search filter: X returns only posts from the account that match it. The keyword list stays short to fit X's query length limit. */
+export const SEARCH_FILTER =
+  '-is:retweet -is:reply (has:cashtags OR bitcoin OR btc OR ethereum OR eth OR solana OR "market cap" OR mcap OR ath OR "all time high")';
+
 /** The same test the extension uses to decide whether a post is worth checking. */
 export const WORTH = /\$[A-Za-z]|\d\s*%|\d+(?:\.\d+)?x\b|market ?cap|mcap|\bfdv\b|\bATH\b|all[- ]time high|liquidity|volume|top \d+ holders/i;
 
@@ -39,6 +45,8 @@ export interface ImportOptions {
   log?: (line: string) => void;
   /** Stop before X charges for this run could pass this many US dollars. Default 10. */
   budgetUsd?: number;
+  /** "search" (default): full-archive search with SEARCH_FILTER. "timeline": every post on the account's timeline. */
+  mode?: "search" | "timeline";
 }
 
 export interface ImportResult {
@@ -55,9 +63,9 @@ export interface ImportResult {
   nextHandle?: string;
 }
 
-/** The most a run can cost: one user read per account and up to perAccount post reads each. */
-export function maxCost(accounts: number, perAccount: number): number {
-  return accounts * PRICE.user + accounts * perAccount * PRICE.post;
+/** The most a run can cost: up to perAccount post reads each, plus one user read per account in timeline mode. */
+export function maxCost(accounts: number, perAccount: number, mode: "search" | "timeline" = "search"): number {
+  return (mode === "timeline" ? accounts * PRICE.user : 0) + accounts * perAccount * PRICE.post;
 }
 
 export async function importPosts(handles: string[], opts: ImportOptions): Promise<ImportResult> {
@@ -68,6 +76,7 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
   const start = new Date((opts.now ?? new Date()).getTime() - (opts.days ?? 30) * 86400_000).toISOString().replace(/\.\d{3}Z$/, "Z");
   const out: ImportResult = { posts: [], requests: 0, accounts: [], costUsd: 0, stoppedAtBudget: false, outOfCredits: false };
   const budget = opts.budgetUsd ?? 10;
+  const mode = opts.mode ?? "search";
   let users = 0;
   let postsRead = 0;
   const cost = () => users * PRICE.user + postsRead * PRICE.post;
@@ -102,6 +111,58 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
     }
     const acct = { handle, found: false, read: 0, kept: 0 } as ImportResult["accounts"][number];
     out.accounts.push(acct);
+    if (mode === "search") {
+      let next: string | undefined;
+      while (acct.read < per) {
+        const room = Math.floor((budget - cost()) / PRICE.post);
+        if (room < 10) {
+          out.stoppedAtBudget = true;
+          break;
+        }
+        const q = new URLSearchParams({
+          query: `from:${handle} ${SEARCH_FILTER}`,
+          max_results: String(Math.min(500, room, Math.max(10, per - acct.read))),
+          start_time: start,
+          "post.fields": "created_at,note_post",
+        });
+        if (next) q.set("next_token", next);
+        const r = await get(`${X_API}/tweets/search/all?${q}`);
+        if (r.status === 402) {
+          out.outOfCredits = true;
+          break;
+        }
+        if (r.status !== 200) {
+          acct.error = `search failed (HTTP ${r.status}${typeof r.body?.detail === "string" ? `: ${r.body.detail.slice(0, 120)}` : ""})`;
+          break;
+        }
+        acct.found = true;
+        for (const p of Array.isArray(r.body?.data) ? r.body.data : []) {
+          if (acct.read >= per) break;
+          acct.read++;
+          postsRead++;
+          const text = typeof p?.note_post?.text === "string" ? p.note_post.text : p?.text;
+          if (typeof text !== "string" || typeof p?.id !== "string" || !WORTH.test(text)) continue;
+          acct.kept++;
+          out.posts.push({ url: `https://x.com/${handle}/status/${p.id}`, text: text.slice(0, 2000), postedAt: typeof p.created_at === "string" ? p.created_at : undefined });
+        }
+        next = r.body?.meta?.next_token;
+        if (!next) break;
+        await sleep(1100); // full-archive search allows about one request a second
+      }
+      if (out.outOfCredits) {
+        out.accounts.pop();
+        out.nextHandle = handle;
+        log(`X API: out of credits (HTTP 402) at @${handle}. Add credits in the X Developer Console, then run again with --start-at ${handle}.`);
+        break;
+      }
+      log(`@${handle}: ${acct.read} matching posts read, ${acct.kept} with numbers to check${acct.error ? `; ${acct.error}` : ""}`);
+      if (out.stoppedAtBudget) {
+        out.nextHandle = handles[handles.indexOf(handle) + 1];
+        break;
+      }
+      await sleep(1100);
+      continue;
+    }
     const u = await get(`${X_API}/users/by/username/${handle}`);
     if (u.status === 402) {
       // Payment Required: the X developer account is out of credits, so every later call fails the same way.
@@ -177,13 +238,14 @@ if (import.meta.main) {
     return i >= 0 ? args.splice(i, 2)[1] : undefined;
   };
   const outPath = flag("--out") ?? "posts.jsonl";
-  const per = Number(flag("--per-account") ?? 100);
+  const per = Number(flag("--per-account") ?? 50);
   const days = Number(flag("--days") ?? 30);
   const budget = Number(flag("--budget") ?? 10);
+  const mode = (flag("--mode") ?? "search") === "timeline" ? "timeline" : "search";
   const file = args[0];
   const token = process.env.X_BEARER_TOKEN;
   if (!file || !token) {
-    console.error("usage: X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30] [--budget 10] [--start-at handle]");
+    console.error("usage: X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30] [--budget 10] [--start-at handle] [--mode search|timeline]");
     process.exit(2);
   }
   const all = readHandles(readFileSync(file, "utf8"));
@@ -195,8 +257,8 @@ if (import.meta.main) {
   }
   const handles = all.slice(from);
   console.log(`${handles.length} accounts, up to ${per} posts each from the last ${days} days.`);
-  console.log(`At X's listed prices this run costs at most $${maxCost(handles.length, per).toFixed(2)}. It stops at your budget of $${budget.toFixed(2)} (change it with --budget).\n`);
-  const r = await importPosts(handles, { token, perAccount: per, days, budgetUsd: budget, log: (l) => console.log(l) });
+  console.log(`At X's listed prices this run (${mode} mode) costs at most $${maxCost(handles.length, per, mode).toFixed(2)}. It stops at your budget of $${budget.toFixed(2)} (change it with --budget).\n`);
+  const r = await importPosts(handles, { token, perAccount: per, days, budgetUsd: budget, mode, log: (l) => console.log(l) });
   writeFileSync(outPath, r.posts.map((p) => JSON.stringify(p)).join("\n") + (r.posts.length ? "\n" : ""));
   const found = r.accounts.filter((a) => a.found).length;
   console.log(`\n${r.posts.length} posts with numbers from ${found} of ${handles.length} accounts, in ${outPath}. X API requests made: ${r.requests}. X charges about $${r.costUsd.toFixed(2)} for them${r.stoppedAtBudget ? " (stopped at the budget)" : ""}.`);
