@@ -21,6 +21,7 @@ Every check is saved under the X account that posted it, so Receipts can say who
 
 - **Accuracy:** the share of an account's checked numbers that held up. A number that was off at post time but matched CoinGecko a few hours earlier counts as half a miss, because the figure was true, only stale.
 - **Rank:** every checked number counts, from an account's first post. The rank score is the low end of a 90% Wilson interval on accuracy, so 5 of 5 doesn't outrank 95 of 100.
+- **What counts as a miss:** only a number Receipts can tie to a coin and a time, that CoinGecko contradicts. Forecasts and targets ("likely to test $1,000"), levels and ranges, history ("in 2022 Bitcoin fell 64%"), moves from a reference point ("down 30% from the top", "up 50% this year"), stock posts, a move with no timeframe that matches no 24h, 7d or 30d window, and a price five times away from the coin's price (usually another asset with the same ticker) all count as can't-check, never as a miss.
 - **Community Notes:** when X shows a Community Note on one of the account's posts, the extension counts it, and each note lowers the rank score by 0.05. X's public notes data doesn't say who wrote each post, so the extension reads the notes it sees on the page.
 - **Readers' votes:** each card asks "Do these marks look right?" with Agree and Disagree. One vote per browser per post. The share of Agree votes shows next to the score, kept separate from accuracy, so readers can see where people dispute the marks.
 - **Where it shows:** a badge next to the @handle on X, a line on each card, and a leaderboard page (extension popup, "Open the account leaderboard", or `bun run src/leaderboard.ts`).
@@ -127,7 +128,7 @@ Price data: Powered by [CoinGecko API](https://www.coingecko.com/en/api). On-cha
 
 ## Tests
 
-`bun test` runs 59 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the account scores (sample size, older data, Community Notes, votes), rebuilding scores from Solana memos, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies. One more test scores the saved live-run examples in `examples/`.
+`bun test` runs 63 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the account scores (sample size, older data, Community Notes, votes), rebuilding scores from Solana memos, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies. One more test scores the saved live-run examples in `examples/`.
 
 ## First live run (12 Dec 2026)
 

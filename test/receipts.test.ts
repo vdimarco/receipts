@@ -697,3 +697,46 @@ describe("percentages that are not price moves", () => {
     expect(parseClaims("Bitcoin down 4% this week")[0]).toMatchObject({ kind: "change", value: -4, window: "7d" });
   });
 });
+
+describe("Receipts doesn't count a number as a miss when it can't tell what the number means", () => {
+  const fig = (v: number) => ({ label: "x", v, refs: [] });
+  const btc: any = { ref: "BTC", id: "bitcoin", name: "Bitcoin", market: { price: fig(90000), change: { "24h": fig(1), "7d": fig(-3), "30d": fig(-10) } } };
+  test("a move with no timeframe that matches no window is can't-check, not off", async () => {
+    const { verify } = await import("../src/verify.ts");
+    const [c] = parseClaims("Bitcoin is dead right now. It fell 56%.");
+    expect(verify(c, btc, false).status).toBe("unknown");
+    const [d] = parseClaims("$BTC down 10% this month");
+    expect(verify(d, btc, false).status).toBe("checks");
+    const [e] = parseClaims("$BTC down 25% this month");
+    expect(verify(e, btc, false).status).toBe("off");
+  });
+  test("a price five times away from the coin's is another asset, not a miss", async () => {
+    const { verify } = await import("../src/verify.ts");
+    const ant: any = { ref: "ANT", id: "aragon", name: "Aragon", market: { price: fig(0.8) } };
+    const [c] = parseClaims("$ANT at $95");
+    expect(verify(c, ant, false).status).toBe("unknown");
+    const [d] = parseClaims("$BTC at $70,000");
+    expect(verify(d, btc, false).status).toBe("off");
+  });
+  test("forecasts, levels, history and stock posts are not checked", () => {
+    for (const text of [
+      "$BTC likely to go above $200,000 within the next 24 months",
+      "Floors are probably around $3,000 in gold, maybe $30 in silver, and $10,000 in Bitcoin.",
+      "In 2022, the dollar rose more than 8% and Bitcoin fell 64%.",
+      "a range that is $4,000 wide",
+      "Anthropic surges 9% to $127.70 at the open. $ANT is now just less than $1 away from breaking its ALL-TIME HIGH of $128.30.",
+      "$ETH = $2800",
+      "$ETH to $3400+",
+      "I had a friend who bought $ETH at $700 in 2018",
+      "you don't see a 20-30% move above the highs",
+      "I've chosen $ETH and $XRP here because they both made new all time highs within the last 2 years.",
+    ]) {
+      const kinds = parseClaims(text).filter((c) => c.kind !== "vague");
+      expect(kinds.map((c) => [c.kind, c.anchor])).toEqual([]);
+    }
+  });
+  test("plain claims about now still count", () => {
+    expect(parseClaims("Now Bitcoin is at $42k")[0]).toMatchObject({ kind: "price", value: 42000 });
+    expect(parseClaims("$SOL just hit a new ATH")[0]).toMatchObject({ kind: "ath" });
+  });
+});

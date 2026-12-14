@@ -221,6 +221,11 @@ export function verify(c: Claim, t: TokenData | undefined, old: boolean, market?
     case "price": {
       const p = h?.price ?? m?.price;
       if (!p) return v("unknown", `CoinGecko returned no price for ${name}.`);
+      // A price five times off in either direction is almost always about another asset with the same ticker
+      // (a stock, a new token) or not a price at all, so it is not counted against the poster.
+      if (c.cmp === "eq" && (c.value! > p.v * 5 || c.value! < p.v / 5)) {
+        return v("unknown", `The post says ${fmtUsd(c.value!)}, but ${name} on CoinGecko was ${fmtUsd(p.v)} ${when}. That is too far apart to be the same asset, so this was not checked.${stale}`, [p]);
+      }
       const ok = cmpOk(p.v, c.value!, c.cmp, TOL.price);
       return v(ok ? "checks" : "off", `${name} was ${fmtUsd(p.v)} ${when}; the post says ${cmpWord(c.cmp)}${fmtUsd(c.value!)}.${stale}`, [p]);
     }
@@ -238,6 +243,11 @@ export function verify(c: Claim, t: TokenData | undefined, old: boolean, market?
       }
       const shown = tried.map((x) => src[x]!).slice(0, 3);
       const list = tried.map((x) => `${pct(src[x]!.v)} over ${WIN[x]}`).join(", ");
+      // No timeframe written and no window matches: the post may mean a drawdown, a year or a trade,
+      // so Receipts can't tell what period it means and doesn't count it as a miss.
+      if (c.windowAssumed) {
+        return v("unknown", `The post says ${pct(c.value!)} with no timeframe. CoinGecko shows ${list}, so it matches none of these and Receipts can't tell which period the post means.${stale}`, shown);
+      }
       return v("off", `The post says ${pct(c.value!)}${c.windowAssumed ? "" : ` over ${WIN[w]}`}. CoinGecko shows ${list}.${stale}`, shown);
     }
     case "market_cap":

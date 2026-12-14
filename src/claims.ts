@@ -20,6 +20,8 @@ export interface TokenRef {
   ref: string;
   kind: "ticker" | "mint";
   index: number;
+  /** Length of the matched text ("$BTC", "Bitcoin", "BTC"). */
+  len?: number;
 }
 
 export interface Claim {
@@ -73,12 +75,12 @@ const MINT = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
 
 export function findTokens(text: string): TokenRef[] {
   const out: TokenRef[] = [];
-  for (const m of text.matchAll(TICKER)) out.push({ ref: m[1].toUpperCase(), kind: "ticker", index: m.index! });
-  for (const m of text.matchAll(MINT)) out.push({ ref: m[0], kind: "mint", index: m.index! });
+  for (const m of text.matchAll(TICKER)) out.push({ ref: m[1].toUpperCase(), kind: "ticker", index: m.index!, len: m[0].length });
+  for (const m of text.matchAll(MINT)) out.push({ ref: m[0], kind: "mint", index: m.index!, len: m[0].length });
   // A bare upper-case ticker right before a price: "BTC $47,880".
-  for (const m of text.matchAll(BARE)) out.push({ ref: m[1], kind: "ticker", index: m.index! });
-  for (const m of text.matchAll(NAME)) out.push({ ref: COIN_NAMES[m[1].toLowerCase()], kind: "ticker", index: m.index! });
-  for (const m of text.matchAll(MAJOR)) out.push({ ref: m[1], kind: "ticker", index: m.index! });
+  for (const m of text.matchAll(BARE)) out.push({ ref: m[1], kind: "ticker", index: m.index!, len: m[1].length });
+  for (const m of text.matchAll(NAME)) out.push({ ref: COIN_NAMES[m[1].toLowerCase()], kind: "ticker", index: m.index!, len: m[0].length });
+  for (const m of text.matchAll(MAJOR)) out.push({ ref: m[1], kind: "ticker", index: m.index!, len: m[1].length });
   // One token per position: BARE and MAJOR can both find "BTC $47,880".
   const seen = new Set<number>();
   return out.sort((a, b) => a.index - b.index).filter((t) => (seen.has(t.index) ? false : (seen.add(t.index), true)));
@@ -87,8 +89,8 @@ export function findTokens(text: string): TokenRef[] {
 function windowAt(s: string): Window | undefined {
   const t = s.toLowerCase();
   if (/\b(today|24h|24 ?hours?|overnight|in a day|1d|on the day|daily)\b/.test(t)) return "24h";
-  if (/\b(this week|7d|7 ?days?|a week|weekly|1w)\b/.test(t)) return "7d";
-  if (/\b(this month|30d|30 ?days?|a month|monthly|1m)\b/.test(t)) return "30d";
+  if (/\b(this week|last week|past week|7d|7 ?days?|a week|weekly|1w)\b/.test(t)) return "7d";
+  if (/\b(this month|last month|past month|30d|30 ?days?|a month|monthly|1m)\b/.test(t)) return "30d";
   return undefined;
 }
 
@@ -126,12 +128,23 @@ const VAGUE = [
 
 // A percentage measured from a reference point or about another figure is not a price move over a window:
 // "down 30% from the top", "up 50% this year", "dominance up 2%", "inflows up 40%".
-const MOVE_REFERENCE_AFTER = /^\s*(?:(?:from|off|below|above|since|vs\.?|versus|compared)\b|ytd\b|year[- ]to[- ]date|this (?:year|cycle|quarter)\b|in (?:20\d\d|q[1-4])\b|over the (?:past|last)\s+(?:\d+\s+)?(?:years?|months?|quarters?)\b|(?:of|in) (?:the )?(?:supply|holders|dominance)\b|(?:apy|apr|yield|annual(?:ly)?|a year|per year|yoy)\b)/i;
+const MOVE_REFERENCE_AFTER = /^\s*(?:(?:from|off|below|above|since|vs\.?|versus|compared)\b|ytd\b|year[- ]to[- ]date|this (?:year|cycle|quarter)\b|in (?:20\d\d|q[1-4])\b|over the (?:past|last)\s+(?:\d+\s+)?(?:years?|months?|quarters?)\b|(?:of|in) (?:the )?(?:supply|holders|dominance)\b|of (?:their|its|the) value\b|(?:apy|apr|yield|annual(?:ly)?|a year|per year|yoy)\b)/i;
 const MOVE_OTHER_FIGURE_BEFORE = /\b(?:dominance|inflows?|outflows?|flows?|volume|vol|apy|apr|yield|funding|open interest|oi|tvl|supply|fees|revenue|users|addresses|transactions|holders|hash ?rate|staked|staking|etfs?|stablecoins?|odds|probability|chance|allocation|portfolio|position)\b[^.!?\n]{0,24}$/i;
+
+// A sentence that forecasts, plans or looks back is not a claim about the market now:
+// "likely to test $1,000 this cycle", "retest of $41,000", "In 2022 Bitcoin fell 64%", "bought ETH at $700".
+// Receipts would rather call such a number "can't check" than mark a person wrong for it.
+export const FORECAST_OR_HISTORY = /\b(?:targets?|retest|tests?|testing|floors?|ceilings?|bottom(?:s|ed)?|supports?|resistance|ranges?|reclaim|likely|could|would|will|might|may|maybe|potential(?:ly)?|probably|expect(?:s|ed)?|predict(?:s|ion|ions)?|forecast|next|send|back to|rally|bought|sold|entry|realized price|cost basis|average|ago|previous|prior|was|were|had|so far|drawdowns?|correction|if|when|until|once|cycle|years?|since|selling|sell|buying|buy|wanted|want|bear market|bull market|(?:19|20)\d\d)\b/i;
+// A post about shares, not coins: "$META falling 1.29% at the open", "Anthropic IPO".
+const STOCK_POST = /\b(?:shares?|stocks?|ipo|nasdaq|nyse|s&p|opening bell|at the open|open for|wall street|price target|earnings|underwriters?)\b/i;
+const MAJOR_SET = new Set(["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "AVAX", "LINK", "TRX", "DOT", "TON", "HYPE", "SUI"]);
+// Words between a coin and a price that mean the price is about something else: "$4,000 in gold", "range that is $4,000 wide".
+const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:in|of|for|from|to|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away)\b/i;
+const NOT_A_PRICE_AFTER = /^\s*(?:away|price target|target|worth|for every|per\b|wide|range|level|zone|support|resistance|in (?:gold|silver|market value|value|fees|revenue|volume|losses|profits?)\b)/i;
 
 /** True when a percentage next to "up"/"down" is not a price move that a 24h, 7d or 30d change can settle. */
 function notAMove(s: string, start: number, end: number): boolean {
-  return MOVE_REFERENCE_AFTER.test(s.slice(end, end + 40)) || MOVE_OTHER_FIGURE_BEFORE.test(s.slice(Math.max(0, start - 40), start));
+  return MOVE_REFERENCE_AFTER.test(s.slice(end, end + 40)) || MOVE_OTHER_FIGURE_BEFORE.test(s.slice(Math.max(0, start - 40), start)) || FORECAST_OR_HISTORY.test(s);
 }
 
 /** Split into sentences, keeping offsets. */
@@ -206,7 +219,7 @@ export function parseClaims(text: string): Claim[] {
       const wn = windowNear(s, m.index, m.index + m[0].length, w);
       add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (neg ? -1 : 1) * Number(m[2]), window: wn ?? "24h", windowAssumed: !wn, token: tokenFor(idx, sent) });
     }
-    const pctB = /([+\-−])\s?(\d+(?:\.\d+)?)\s*%/g;
+    const pctB = /(?<![\d\w%])([+\-−])\s?(\d+(?:\.\d+)?)\s*%/g;
     while ((m = pctB.exec(s))) {
       const idx = at + m.index;
       if (notAMove(s, m.index, m.index + m[0].length)) {
@@ -223,6 +236,10 @@ export function parseClaims(text: string): Claim[] {
       const idx = at + m.index;
       // "next 100x" is a prediction, not a claim about the past.
       if (/next\s*$/i.test(s.slice(0, m.index))) continue;
+      if (FORECAST_OR_HISTORY.test(s) || notAMove(s, m.index, m.index + m[0].length)) {
+        add({ kind: "vague", raw: m[0], anchor: m[0], index: idx, token: tokenFor(idx, sent) });
+        continue;
+      }
       // "30.5x more holders", "16x trade": a ratio or a hope, not a price move.
       const after = s.slice(m.index + m[0].length, m.index + m[0].length + 24);
       const before = s.slice(Math.max(0, m.index - 16), m.index);
@@ -254,6 +271,12 @@ export function parseClaims(text: string): Claim[] {
       // "ATH incoming" and "ATH soon" are predictions.
       if (/^\s*(incoming|soon|next|loading|coming|is coming|by)\b/i.test(s.slice(m.index + m[0].length))) continue;
       const idx = at + m.index;
+      // "made new all time highs within the last 2 years" looks back; "BTC just hit a new ATH" is about now.
+      const now = /\b(?:just|now|today|again|hits?|hitting|breaks?|breaking|printing|prints|reached|reaches|at)\b/i.test(s);
+      if (!now || FORECAST_OR_HISTORY.test(s) || /\b(?:made|within the last|since|their|its prior)\b/i.test(s)) {
+        add({ kind: "vague", raw: m[0], anchor: m[0], index: idx, token: tokenFor(idx, sent) });
+        continue;
+      }
       add({ kind: "ath", raw: m[0], anchor: m[0], index: idx, token: tokenFor(idx, sent) });
     }
 
@@ -276,6 +299,21 @@ export function parseClaims(text: string): Claim[] {
       const after = s.slice(m.index + m[0].length, m.index + m[0].length + 16);
       // "$46K support | $51.1K resistance": a chart level, not a claim about the price.
       if (/^\s*(support|resistance|level|zone)\b/i.test(after)) continue;
+      // Count a price only when the coin is named just before it ("Bitcoin at $94,000", "$ETH $3,100"),
+      // the sentence is about now, and the number is not about something else.
+      const tokEnd = tok.index + (tok.len ?? tok.ref.length);
+      // A coin named in an earlier line ("$SOL\n $57.76\n…\nHolding above $55") counts from the start of this sentence.
+      const between = tok.index < at + dollarAt ? text.slice(Math.max(tokEnd, at), at + dollarAt) : "";
+      if (
+        tok.index >= at + dollarAt ||
+        between.length > 60 ||
+        NOT_THIS_COIN_BETWEEN.test(between) ||
+        NOT_A_PRICE_AFTER.test(s.slice(m.index + lead + raw.length)) ||
+        FORECAST_OR_HISTORY.test(s)
+      ) {
+        add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });
+        continue;
+      }
       // "SOL: $0" under ETF flows: a price of zero is never a price claim.
       if (value <= 0) continue;
       // "I called buying $HYPE at $14": a past entry, not today's price; data can't date it.
@@ -300,7 +338,23 @@ export function parseClaims(text: string): Claim[] {
       }
     }
   }
+  if (STOCK_POST.test(text)) {
+    for (const c of claims) {
+      if (c.kind === "vague" || (c.token && MAJOR_SET.has(c.token.ref))) continue;
+      c.kind = "vague";
+      delete c.value;
+      delete c.cmp;
+      delete c.window;
+    }
+  }
   markMarketWide(text, claims);
+  for (const c of claims) {
+    if (c.kind === "change" && !c.token && c.scope !== "market") {
+      c.kind = "vague";
+      delete c.value;
+      delete c.window;
+    }
+  }
   return claims.sort((a, b) => a.index - b.index);
 }
 
