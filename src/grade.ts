@@ -9,6 +9,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { check, configFromEnv, type CheckConfig } from "./check.ts";
+import { scoreCounts } from "./verify.ts";
 import { describe, loadStore, MIN_NUMBERS, parseStatusUrl, recordCheck, saveStore, scoreAccounts, type AccountScore, type Store } from "./scores.ts";
 
 export interface PostInput {
@@ -101,15 +102,10 @@ export async function gradePosts(
     try {
       const r = await check({ text: p.text, postedAt, url: p.url }, cfg);
       recordCheck(store, { url: p.url, result: r.result, hash: r.hash, receipt: r.receipt?.signature });
-      const c = r.result.counts;
       line = {
         url: p.url,
         handle: s.handle,
-        held: c.checks,
-        off: c.off,
-        olderData: r.result.verdicts.filter((v) => v.status === "off" && v.olderData).length,
-        unknown: c.unknown,
-        opinion: c.vague,
+        ...scoreCounts(r.result),
         receipt: r.receipt?.signature,
         error: r.receipt?.error ? `receipt not written: ${r.receipt.error}` : undefined,
       };

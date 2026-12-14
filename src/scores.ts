@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { CheckResult } from "./check.ts";
+import { scoreCounts } from "./verify.ts";
 
 /** A checked number needs this many siblings before an account is ranked: one bad post should not sink anyone. */
 export const MIN_NUMBERS = 5;
@@ -93,11 +94,7 @@ export function recordCheck(
     postedAt: r.postedAt,
     checkedAt: (input.now ?? new Date()).toISOString(),
     hash: input.hash,
-    held: r.counts.checks,
-    off: r.counts.off,
-    olderData: r.verdicts.filter((v) => v.status === "off" && v.olderData).length,
-    unknown: r.counts.unknown,
-    opinion: r.counts.vague,
+    ...scoreCounts(r),
     note: prev?.note,
     receipt: input.receipt ?? prev?.receipt,
   };
@@ -177,7 +174,7 @@ export function describe(a: AccountScore): string {
   else parts.push(`@${a.handle}: ${Math.round(a.accuracy! * 100)}% of ${a.numbers} checked numbers held up across ${a.posts} post${a.posts === 1 ? "" : "s"}`);
   if (a.olderData) parts.push(`${a.olderData} used older data`);
   if (a.notes) parts.push(`${a.notes} Community Note${a.notes === 1 ? "" : "s"}`);
-  if (a.communityAgree !== undefined) parts.push(`readers agreed with ${Math.round(a.communityAgree * 100)}% of ${a.agree + a.disagree} votes`);
+  if (a.communityAgree !== undefined) parts.push(`readers agreed with ${Math.round(a.communityAgree * 100)}% of ${a.agree + a.disagree} ${a.agree + a.disagree === 1 ? "vote" : "votes"}`);
   return parts.join(" · ");
 }
 

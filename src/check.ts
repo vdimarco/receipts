@@ -10,7 +10,7 @@ import { Ledger, realDeps, type Deps } from "./ledger.ts";
 import { memoV2, resultHash, writeReceipt, type ReceiptOut } from "./receipt.ts";
 import { parseStatusUrl } from "./scores.ts";
 import { MAINNET_RPC, topHolderShare } from "./solana.ts";
-import { context, findDataTime, MAX_TOKENS, verify, type Status, type TokenData } from "./verify.ts";
+import { context, findDataTime, MAX_TOKENS, scoreCounts, verify, type Status, type TokenData } from "./verify.ts";
 
 export interface CheckInput {
   text: string;
@@ -43,6 +43,8 @@ export interface VerdictOut {
   scope?: "market";
   /** Off at the post time, but the post's figures matched CoinGecko a few hours earlier. */
   olderData?: boolean;
+  /** An older post checked against today's data; shown on the card, not counted in the account's score. */
+  currentData?: boolean;
   anchor: string;
   index: number;
   status: Status;
@@ -153,6 +155,7 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
       token: v.claim.token ? (v.claim.token.kind === "ticker" ? `$${v.claim.token.ref}` : v.claim.token.ref) : undefined,
       scope: v.claim.scope,
       olderData: v.olderData || undefined,
+      currentData: v.currentData || undefined,
       anchor: v.claim.anchor,
       index: v.claim.index,
       status: v.status,
@@ -172,8 +175,8 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
   const checked = counts.checks + counts.off;
   // The memo names the account and its counts, so anyone can rebuild the account scores from the chain.
   const post = parseStatusUrl(input.url);
-  const older = result.verdicts.filter((v) => v.status === "off" && v.olderData).length;
-  const memo = post ? memoV2(hash, post.handle, post.id, counts.checks, counts.off, older) : undefined;
+  const sc = scoreCounts(result);
+  const memo = post ? memoV2(hash, post.handle, post.id, sc.held, sc.off, sc.olderData) : undefined;
   const receipt = cfg.receipt && checked > 0 ? await writeReceipt(hash, { ...cfg.receipt, memo, fetch: cfg.deps?.fetch }) : undefined;
   return { result, receipt, hash, ledger };
 }

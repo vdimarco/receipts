@@ -312,6 +312,37 @@ describe("older data in a post", () => {
     expect(dt!.text).toContain("about 6 hours before the post");
     expect(dt!.figs.every((f) => f.refs.length > 0)).toBe(true);
   });
+  test("an older post checked against today's data is not scored for or against the account", async () => {
+    // The history call fails (rate limited), so the price is compared with today's price instead.
+    const base = fakeFetch();
+    const limited = (async (input: any, init?: any) =>
+      /\/market_chart\/range$/.test(new URL(String(input)).pathname) ? new Response("{}", { status: 429 }) : base(input, init)) as typeof fetch;
+    const url = "https://x.com/acct/status/2131777748506919223";
+    const out = await check({ text: "$WIF $2.00", postedAt: "2026-12-10T15:00:00Z", url }, { cg: {}, deps: { ...deps, fetch: limited } });
+    const v = out.result.verdicts[0];
+    expect(v.status).toBe("checks"); // the card still shows it, with its note
+    expect(v.text).toContain("This is current data");
+    expect(v.currentData).toBe(true);
+    const { scoreCounts } = await import("../src/verify.ts");
+    expect(scoreCounts(out.result)).toMatchObject({ held: 0, off: 0, unknown: 1 });
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    S.recordCheck(st, { url, result: out.result });
+    expect(S.scoreAccounts(st)[0]).toMatchObject({ held: 0, numbers: 0 });
+    // With the history read, the same number is scored.
+    const ok = await check({ text: "$WIF $1.50", postedAt: "2026-12-10T15:00:00Z", url }, { cg: {}, deps });
+    expect(ok.result.verdicts[0].currentData).toBeUndefined();
+    expect(scoreCounts(ok.result).held + scoreCounts(ok.result).off).toBe(1);
+  });
+  test("one reader vote reads as 1 vote", async () => {
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    const url = "https://x.com/acct/status/100001";
+    S.recordCheck(st, { url, result: { version: 1, checkedAt: "", textSha256: "", counts: { checks: 1, off: 0, unknown: 0, vague: 0 }, context: [], sources: [], verdicts: [{ status: "checks" }] } as any });
+    expect(S.recordVote(st, url, "voter-0001", "agree")).toBe(true);
+    expect(S.describe(S.scoreAccounts(st)[0])).toContain("100% of 1 vote");
+    expect(S.describe(S.scoreAccounts(st)[0])).not.toContain("1 votes");
+  });
   test("no note when nothing earlier matches", async () => {
     const { findDataTime } = await import("../src/verify.ts");
     const prices: [number, number][] = Array.from({ length: 200 }, (_, i) => [Date.parse("2026-12-04T00:00:00Z") + i * 3600_000, 50]);

@@ -14,7 +14,7 @@ if (i >= 0) {
     process.exit(2);
   }
   const read = await readChain(wallets, { rpcUrl: process.env.SOLANA_RECEIPT_RPC_URL || undefined });
-  for (const w of read.wallets) console.log(`wallet ${w.address}: ${w.error ? `not read (${w.error})` : `${w.receipts} receipts`}`);
+  for (const w of read.wallets) console.log(`wallet ${w.address}: ${w.error ? `not read (${w.error})` : `${w.receipts} ${w.receipts === 1 ? "receipt" : "receipts"}`}`);
   accounts = scoreAccounts(read.store);
 } else {
   accounts = scoreAccounts(loadStore(process.env.RECEIPTS_DATA || "data/scores.json"));

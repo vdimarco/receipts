@@ -15,6 +15,32 @@ export interface Verdict {
   figs: Fig[];
   /** Off at the post time, but the post's figures matched CoinGecko a few hours earlier. */
   olderData?: boolean;
+  /** An older post checked against today's data because the data at the post time could not be read. */
+  currentData?: boolean;
+}
+
+/** The note on a verdict made from today's data for an older post. */
+export const CURRENT_DATA_NOTE = " This is current data;";
+
+/** Marks a held or off verdict that carries the current-data note. */
+function markCurrent(v: Verdict): Verdict {
+  if ((v.status === "checks" || v.status === "off") && v.text.includes(CURRENT_DATA_NOTE)) v.currentData = true;
+  return v;
+}
+
+/**
+ * The counts an account is scored on. A number checked against today's data for an older post says
+ * nothing about whether the account was right when it posted, so it counts as can't-check, not held or off.
+ */
+export function scoreCounts(r: { counts: Record<Status, number>; verdicts: { status: Status; olderData?: boolean; currentData?: boolean }[] }): { held: number; off: number; olderData: number; unknown: number; opinion: number } {
+  const current = (s: Status) => r.verdicts.filter((v) => v.status === s && v.currentData).length;
+  return {
+    held: r.counts.checks - current("checks"),
+    off: r.counts.off - current("off"),
+    olderData: r.verdicts.filter((v) => v.status === "off" && v.olderData && !v.currentData).length,
+    unknown: r.counts.unknown + current("checks") + current("off"),
+    opinion: r.counts.vague,
+  };
 }
 
 export interface TokenData {
@@ -155,10 +181,10 @@ export function findDataTime(h: History | undefined, claims: Claim[], postedAt: 
 
 /** A claim about the whole crypto market, checked against CoinGecko's global data. */
 export function verifyMarket(c: Claim, g: MarketWide | undefined, old: boolean): Verdict {
-  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => ({ claim: c, status, text, figs });
+  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => markCurrent({ claim: c, status, text, figs });
   if (!g) return v("unknown", "CoinGecko's global market data could not be read, so this was not checked.");
   const when = g.atPost ? "at the time of the post" : "now";
-  const stale = old && !g.atPost ? " This is current data; the total at the post time was not available." : "";
+  const stale = old && !g.atPost ? `${CURRENT_DATA_NOTE} the total at the post time was not available.` : "";
   if (c.kind === "market_cap") {
     const f = g.marketCap;
     if (!f) return v("unknown", "CoinGecko returned no total market cap.");
@@ -177,7 +203,7 @@ export function verifyMarket(c: Claim, g: MarketWide | undefined, old: boolean):
 }
 
 export function verify(c: Claim, t: TokenData | undefined, old: boolean, market?: MarketWide): Verdict {
-  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => ({ claim: c, status, text, figs });
+  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => markCurrent({ claim: c, status, text, figs });
 
   if (c.scope === "market") return verifyMarket(c, market, old);
 
@@ -189,7 +215,7 @@ export function verify(c: Claim, t: TokenData | undefined, old: boolean, market?
   const m = t.market;
   const h = old ? t.history : undefined;
   const when = h ? "at the time of the post" : "now";
-  const stale = old && !h ? " This is current data; the price at the post time was not available." : "";
+  const stale = old && !h ? `${CURRENT_DATA_NOTE} the price at the post time was not available.` : "";
 
   switch (c.kind) {
     case "price": {

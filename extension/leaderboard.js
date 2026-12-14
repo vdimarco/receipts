@@ -21,11 +21,12 @@ function load(source) {
       return;
     }
     const { accounts, wallets } = res.body;
-    const ws = (wallets || []).map((w) => (w.error ? `${w.address.slice(0, 6)}… not read` : w.receipts !== undefined ? `${w.address.slice(0, 6)}… ${w.receipts} receipts` : `${w.address.slice(0, 6)}…`));
+    const n = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
+    const ws = (wallets || []).map((w) => (w.error ? `${w.address.slice(0, 6)}… not read` : w.receipts !== undefined ? `${w.address.slice(0, 6)}… ${n(w.receipts, "receipt")}` : `${w.address.slice(0, 6)}…`));
     status.textContent =
       source === "chain"
-        ? `${accounts.length} accounts from ${ws.length ? ws.join(", ") : "no checker wallets (set SOLANA_KEYPAIR or RECEIPTS_WALLETS)"}.`
-        : `${accounts.length} accounts checked on this computer.`;
+        ? `${n(accounts.length, "account")} from ${ws.length ? ws.join(", ") : "no checker wallets (set SOLANA_KEYPAIR or RECEIPTS_WALLETS)"}.`
+        : `${n(accounts.length, "account")} checked on this computer.`;
     rows.replaceChildren();
     let rank = 0;
     for (const a of accounts) {
