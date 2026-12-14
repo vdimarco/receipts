@@ -1,0 +1,122 @@
+# Major crypto accounts on X, for bulk grading.
+# Taken on 14 Dec 2026 from published lists: flexe.io/blog/crypto-influencers-guide, surgence.io/blog/crypto-influencers, coinbound.io/best-crypto-influencers-on-twitter.
+# Handles are as those lists print them; src/x-import.ts skips any the X API can't find. One handle per line, then | and a name. Lines starting with # are ignored.
+
+# People and analysts
+cz_binance|Changpeng Zhao
+VitalikButerin|Vitalik Buterin
+saylor|Michael Saylor
+justinsuntron|Justin Sun
+brian_armstrong|Brian Armstrong
+AltcoinDaily|Altcoin Daily
+APompliano|Anthony Pompliano
+100trillionUSD|PlanB
+MMCrypto|MMCrypto
+cryptorover|Crypto Rover
+RaoulGMI|Raoul Pal
+PeterLBrandt|Peter Brandt
+danheld|Dan Held
+cobie|Cobie
+coinbureau|Coin Bureau
+tyler|Tyler Winklevoss
+scottmelker|Scott Melker
+ErikVoorhees|Erik Voorhees
+adam3us|Adam Back
+elliotrades|EllioTrades
+CryptoGodJohn|John
+TheCryptoDog|The Crypto Dog
+CryptoCred|Cred
+CryptoMichNL|Michaël van de Poppe
+davidgokhshtein|David Gokhshtein
+CryptoHayes|Arthur Hayes
+aantonop|Andreas Antonopoulos
+rogerkver|Roger Ver
+cameron|Cameron Winklevoss
+IncomeSharks|IncomeSharks
+CryptoKaleo|Kaleo
+inversebrah|smolting
+zhusu|Zhu Su
+CryptoTony__|Crypto Tony
+rektcapital|Rekt Capital
+lopp|Jameson Lopp
+AltcoinPsycho|AP
+IvanOnTech|Ivan on Tech
+novogratz|Mike Novogratz
+punk6529|6529
+CredibleCrypto|CrediBULL Crypto
+CryptoWendyO|Wendy O
+farokh|Farokh
+gavofyork|Gavin Wood
+pranksy|Pranksy
+KoroushAK|Koroush AK
+NickSzabo4|Nick Szabo
+loomdart|loomdart
+gmoneyNFT|gmoney
+TuurDemeester|Tuur Demeester
+Anbessa100|Anbessa
+WhalePanda|WhalePanda
+sassal0x|Anthony Sassano
+RyanSAdams|Ryan Sean Adams
+DegenSpartan|DegenSpartan
+TrustlessState|David Hoffman
+SheldonEvans|Sheldon Evans
+dingalingts|dingaling
+beaniemaxi|Beanie
+0xngmi|0xngmi
+Cryptopathic|path.eth
+ChainLinkGod|Zach Rynes
+0xfoobar|foobar
+DefiIgnas|Ignas
+tayvano_|Tay
+CryptoJebb|Crypto Jebb
+CanteringClark|Clark
+balajis|Balaji Srinivasan
+waleswoosh|Wale Swoosh
+0xSunNFT|0xSun
+Zeneca|Zeneca
+zachxbt|ZachXBT
+benjamincowen|Benjamin Cowen
+SimplyBitcoin|Simply Bitcoin
+jack|Jack Dorsey
+BitcoinPierre|Pierre Rochard
+a1lon9|Alon
+SOLBigBrain|SOL Big Brain
+elonmusk|Elon Musk
+haydenzadams|Hayden Adams
+StaniKulechov|Stani Kulechov
+DeFi_Dad|DeFi Dad
+jessepollak|Jesse Pollak
+CathieDWood|Cathie Wood
+LynAldenContact|Lyn Alden
+PrestonPysh|Preston Pysh
+natbrunell|Natalie Brunell
+laurashin|Laura Shin
+CamiRusso|Camila Russo
+mrjasonchoi|Jason Choi
+santiagoroel|Santiago R Santos
+spencernoon|Spencer Noon
+Missteencrypto|Randi Hipper
+Girlgone_Crypto|Lea Thompson
+intocryptoverse|Into The Cryptoverse
+TySmithHQ|Ty Smith
+Piovincenzo_|Pio
+ToneVays|Tone Vays
+HaileyLennonBTC|Hailey Lennon
+CryptoBrekkie|CryptoBrekkie
+PeterMcCormack|Peter McCormack
+LayahHeilpern|Layah Heilpern
+
+# News, data and on-chain accounts
+WatcherGuru|Watcher.Guru
+BitcoinMagazine|Bitcoin Magazine
+CoinDesk|CoinDesk
+Cointelegraph|Cointelegraph
+whale_alert|Whale Alert
+DocumentingBTC|Documenting Bitcoin
+MessariCrypto|Messari
+lookonchain|Lookonchain
+DefiLlama|DefiLlama
+nansen_ai|Nansen
+DecryptMedia|Decrypt
+DegenerateNews|Degen News
+CoinMarketCap|CoinMarketCap

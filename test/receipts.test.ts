@@ -541,3 +541,51 @@ describe("example leaderboard", () => {
     ]);
   });
 });
+
+// Bulk import through the official X API. Responses below are hand-written, shaped like the documented ones.
+describe("X API import", () => {
+  test("reads handles, skips comments and duplicates", async () => {
+    const { readHandles } = await import("../src/x-import.ts");
+    expect(readHandles("# list\n@alpha|Alpha\nbeta\nALPHA\nnot a handle!\n")).toEqual(["alpha", "beta"]);
+  });
+  test("keeps only posts with something to check, uses long-post text, and builds status links", async () => {
+    const { importPosts } = await import("../src/x-import.ts");
+    const seen: string[] = [];
+    const f = (async (url: any, init: any) => {
+      const u = new URL(String(url));
+      seen.push(u.pathname + u.search);
+      expect(init.headers.authorization).toBe("Bearer t0k");
+      const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s });
+      if (u.pathname === "/2/users/by/username/alpha") return json({ data: { id: "11", username: "Alpha" } });
+      if (u.pathname === "/2/users/by/username/gone") return json({ errors: [{ title: "Not Found Error" }] }, 404);
+      if (u.pathname === "/2/users/11/tweets" && !u.searchParams.get("pagination_token"))
+        return json({ data: [{ id: "101", text: "$SOL $240 today", created_at: "2026-12-12T10:00:00.000Z" }, { id: "102", text: "gm" }], meta: { next_token: "p2" } });
+      if (u.pathname === "/2/users/11/tweets") return json({ data: [{ id: "103", text: "short…", note_post: { text: "BTC up 5% this week, full thread" }, created_at: "2026-12-11T10:00:00.000Z" }], meta: {} });
+      return json({}, 500);
+    }) as typeof fetch;
+    const r = await importPosts(["alpha", "gone"], { token: "t0k", fetch: f, now: NOW, sleep: async () => {} });
+    expect(r.posts).toEqual([
+      { url: "https://x.com/Alpha/status/101", text: "$SOL $240 today", postedAt: "2026-12-12T10:00:00.000Z" },
+      { url: "https://x.com/Alpha/status/103", text: "BTC up 5% this week, full thread", postedAt: "2026-12-11T10:00:00.000Z" },
+    ]);
+    expect(r.accounts.map((a) => [a.handle, a.found, a.read, a.kept])).toEqual([["alpha", true, 3, 2], ["gone", false, 0, 0]]);
+    expect(r.requests).toBe(4);
+    expect(seen[1]).toContain("exclude=replies%2Cretweets");
+    expect(seen[1]).toContain("start_time=2026-11-12T15%3A00%3A00Z");
+  });
+  test("waits on a rate limit and tries again", async () => {
+    const { importPosts } = await import("../src/x-import.ts");
+    let n = 0;
+    const waits: number[] = [];
+    const f = (async (url: any) => {
+      n++;
+      if (n === 1) return new Response("{}", { status: 429, headers: { "x-rate-limit-reset": String(Math.floor(Date.now() / 1000) + 5) } });
+      const u = new URL(String(url));
+      if (u.pathname.startsWith("/2/users/by/")) return new Response(JSON.stringify({ data: { id: "11", username: "alpha" } }));
+      return new Response(JSON.stringify({ data: [], meta: {} }));
+    }) as typeof fetch;
+    const r = await importPosts(["alpha"], { token: "t", fetch: f, sleep: async (ms) => void waits.push(ms) });
+    expect(waits.length).toBe(1);
+    expect(r.accounts[0].found).toBe(true);
+  });
+});
