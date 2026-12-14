@@ -124,6 +124,16 @@ const VAGUE = [
   /\b(?:new\s+)?(?:ATH|all[- ]time high) (?:incoming|soon|loading|next)\b/i,
 ];
 
+// A percentage measured from a reference point or about another figure is not a price move over a window:
+// "down 30% from the top", "up 50% this year", "dominance up 2%", "inflows up 40%".
+const MOVE_REFERENCE_AFTER = /^\s*(?:(?:from|off|below|above|since|vs\.?|versus|compared)\b|ytd\b|year[- ]to[- ]date|this (?:year|cycle|quarter)\b|in (?:20\d\d|q[1-4])\b|over the (?:past|last)\s+(?:\d+\s+)?(?:years?|months?|quarters?)\b|(?:of|in) (?:the )?(?:supply|holders|dominance)\b|(?:apy|apr|yield|annual(?:ly)?|a year|per year|yoy)\b)/i;
+const MOVE_OTHER_FIGURE_BEFORE = /\b(?:dominance|inflows?|outflows?|flows?|volume|vol|apy|apr|yield|funding|open interest|oi|tvl|supply|fees|revenue|users|addresses|transactions|holders|hash ?rate|staked|staking|etfs?|stablecoins?|odds|probability|chance|allocation|portfolio|position)\b[^.!?\n]{0,24}$/i;
+
+/** True when a percentage next to "up"/"down" is not a price move that a 24h, 7d or 30d change can settle. */
+function notAMove(s: string, start: number, end: number): boolean {
+  return MOVE_REFERENCE_AFTER.test(s.slice(end, end + 40)) || MOVE_OTHER_FIGURE_BEFORE.test(s.slice(Math.max(0, start - 40), start));
+}
+
 /** Split into sentences, keeping offsets. */
 function sentences(text: string): { s: string; at: number }[] {
   const out: { s: string; at: number }[] = [];
@@ -189,12 +199,20 @@ export function parseClaims(text: string): Claim[] {
     while ((m = pctA.exec(s))) {
       const neg = /^(down|dumped|fell|dropped|dumping|lost|bled)$/i.test(m[1]);
       const idx = at + m.index;
+      if (notAMove(s, m.index, m.index + m[0].length)) {
+        add({ kind: "vague", raw: m[0], anchor: m[0], index: idx, token: tokenFor(idx, sent) });
+        continue;
+      }
       const wn = windowNear(s, m.index, m.index + m[0].length, w);
       add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (neg ? -1 : 1) * Number(m[2]), window: wn ?? "24h", windowAssumed: !wn, token: tokenFor(idx, sent) });
     }
     const pctB = /([+\-−])\s?(\d+(?:\.\d+)?)\s*%/g;
     while ((m = pctB.exec(s))) {
       const idx = at + m.index;
+      if (notAMove(s, m.index, m.index + m[0].length)) {
+        add({ kind: "vague", raw: m[0], anchor: m[0], index: idx, token: tokenFor(idx, sent) });
+        continue;
+      }
       const wn = windowNear(s, m.index, m.index + m[0].length, w);
       add({ kind: "change", raw: m[0], anchor: m[0], index: idx, value: (m[1] === "+" ? 1 : -1) * Number(m[2]), window: wn ?? "24h", windowAssumed: !wn, token: tokenFor(idx, sent) });
     }

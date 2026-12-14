@@ -677,3 +677,23 @@ describe("grader skips posts with nothing to check", () => {
     expect(calls).toBe(0);
   });
 });
+
+describe("percentages that are not price moves", () => {
+  test("a move from a reference point or about another figure is not checked as a 24h move", () => {
+    for (const text of [
+      "Bitcoin is down 30% from the top.",
+      "ETH up 50% this year",
+      "SOL up 120% YTD",
+      "$BTC dominance is up 2% to 58%",
+      "Bitcoin ETFs saw $500M of inflows, up 40% from last week",
+      "BTC is down 8% since Monday",
+    ]) {
+      const c = parseClaims(text);
+      expect(c.some((x) => x.kind === "change")).toBe(false);
+    }
+  });
+  test("a plain move still counts", () => {
+    expect(parseClaims("$SOL up 6% today")[0]).toMatchObject({ kind: "change", value: 6, window: "24h" });
+    expect(parseClaims("Bitcoin down 4% this week")[0]).toMatchObject({ kind: "change", value: -4, window: "7d" });
+  });
+});
