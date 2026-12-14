@@ -589,3 +589,22 @@ describe("X API import", () => {
     expect(r.accounts[0].found).toBe(true);
   });
 });
+
+describe("X API budget", () => {
+  test("stops before the run could cost more than the budget", async () => {
+    const { importPosts, maxCost } = await import("../src/x-import.ts");
+    expect(maxCost(115, 50)).toBeCloseTo(115 * 0.01 + 115 * 50 * 0.005);
+    const asked: number[] = [];
+    const f = (async (url: any) => {
+      const u = new URL(String(url));
+      if (u.pathname.startsWith("/2/users/by/")) return new Response(JSON.stringify({ data: { id: "1", username: u.pathname.split("/").pop() } }));
+      const n = Number(u.searchParams.get("max_results"));
+      asked.push(n);
+      return new Response(JSON.stringify({ data: Array.from({ length: n }, (_, i) => ({ id: String(1000 + i), text: "$SOL $240" })), meta: {} }));
+    }) as typeof fetch;
+    const r = await importPosts(["a", "b", "c"], { token: "t", fetch: f, perAccount: 100, budgetUsd: 1, sleep: async () => {} });
+    expect(r.costUsd).toBeLessThanOrEqual(1);
+    expect(r.stoppedAtBudget).toBe(true);
+    expect(asked[0]).toBe(100);
+  });
+});

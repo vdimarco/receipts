@@ -1,6 +1,6 @@
 // Pulls recent posts from a list of X accounts through the official X API v2, for bulk grading.
 //
-//   X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30]
+//   X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30] [--budget 10]
 //   bun run src/grade.ts posts.jsonl --report grades.md
 //
 // Uses GET /2/users/by/username/{username} and GET /2/users/{id}/tweets (replies and reposts excluded).
@@ -12,6 +12,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import type { PostInput } from "./grade.ts";
 
 export const X_API = "https://api.x.com/2";
+/** X pay-per-use read prices, per resource returned (docs.x.com/x-api/getting-started/pricing, read 14 Dec 2026). X can change them. */
+export const PRICE = { user: 0.01, post: 0.005 };
 /** The same test the extension uses to decide whether a post is worth checking. */
 export const WORTH = /\$[A-Za-z]|\d\s*%|\d+(?:\.\d+)?x\b|market ?cap|mcap|\bfdv\b|\bATH\b|all[- ]time high|liquidity|volume|top \d+ holders/i;
 
@@ -35,12 +37,23 @@ export interface ImportOptions {
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   log?: (line: string) => void;
+  /** Stop before X charges for this run could pass this many US dollars. Default 10. */
+  budgetUsd?: number;
 }
 
 export interface ImportResult {
   posts: PostInput[];
   requests: number;
   accounts: { handle: string; found: boolean; read: number; kept: number; error?: string }[];
+  /** What X charges for this run, at PRICE: users looked up and posts returned. */
+  costUsd: number;
+  /** True when the run stopped at the budget. */
+  stoppedAtBudget: boolean;
+}
+
+/** The most a run can cost: one user read per account and up to perAccount post reads each. */
+export function maxCost(accounts: number, perAccount: number): number {
+  return accounts * PRICE.user + accounts * perAccount * PRICE.post;
 }
 
 export async function importPosts(handles: string[], opts: ImportOptions): Promise<ImportResult> {
@@ -49,7 +62,11 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
   const log = opts.log ?? (() => {});
   const per = Math.max(5, Math.min(opts.perAccount ?? 100, 3200));
   const start = new Date((opts.now ?? new Date()).getTime() - (opts.days ?? 30) * 86400_000).toISOString().replace(/\.\d{3}Z$/, "Z");
-  const out: ImportResult = { posts: [], requests: 0, accounts: [] };
+  const out: ImportResult = { posts: [], requests: 0, accounts: [], costUsd: 0, stoppedAtBudget: false };
+  const budget = opts.budgetUsd ?? 10;
+  let users = 0;
+  let postsRead = 0;
+  const cost = () => users * PRICE.user + postsRead * PRICE.post;
 
   const get = async (url: string): Promise<{ status: number; body: any }> => {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -73,6 +90,11 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
   };
 
   for (const handle of handles) {
+    if (cost() + PRICE.user + 5 * PRICE.post > budget) {
+      out.stoppedAtBudget = true;
+      log(`stopped at the $${budget} budget before @${handle}`);
+      break;
+    }
     const acct = { handle, found: false, read: 0, kept: 0 } as ImportResult["accounts"][number];
     out.accounts.push(acct);
     const u = await get(`${X_API}/users/by/username/${handle}`);
@@ -83,12 +105,19 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
       continue;
     }
     acct.found = true;
+    users++;
     const id = u.body.data.id;
     const name = typeof u.body.data.username === "string" ? u.body.data.username : handle;
     let next: string | undefined;
     while (acct.read < per) {
+      // Ask only for as many posts as the budget still covers.
+      const room = Math.floor((budget - cost()) / PRICE.post);
+      if (room < 5) {
+        out.stoppedAtBudget = true;
+        break;
+      }
       const q = new URLSearchParams({
-        max_results: String(Math.min(100, Math.max(5, per - acct.read))),
+        max_results: String(Math.min(100, room, Math.max(5, per - acct.read))),
         exclude: "replies,retweets",
         start_time: start,
         "post.fields": "created_at,note_post",
@@ -101,6 +130,7 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
       }
       for (const p of Array.isArray(r.body?.data) ? r.body.data : []) {
         acct.read++;
+        postsRead++;
         const text = typeof p?.note_post?.text === "string" ? p.note_post.text : p?.text;
         if (typeof text !== "string" || typeof p?.id !== "string" || !WORTH.test(text)) continue;
         acct.kept++;
@@ -110,7 +140,9 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
       if (!next) break;
     }
     log(`@${name}: ${acct.read} posts read, ${acct.kept} with numbers to check${acct.error ? `; ${acct.error}` : ""}`);
+    if (out.stoppedAtBudget) break;
   }
+  out.costUsd = Math.round(cost() * 1000) / 1000;
   return out;
 }
 
@@ -123,17 +155,19 @@ if (import.meta.main) {
   const outPath = flag("--out") ?? "posts.jsonl";
   const per = Number(flag("--per-account") ?? 100);
   const days = Number(flag("--days") ?? 30);
+  const budget = Number(flag("--budget") ?? 10);
   const file = args[0];
   const token = process.env.X_BEARER_TOKEN;
   if (!file || !token) {
-    console.error("usage: X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30]");
+    console.error("usage: X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30] [--budget 10]");
     process.exit(2);
   }
   const handles = readHandles(readFileSync(file, "utf8"));
-  console.log(`${handles.length} accounts, up to ${per} posts each from the last ${days} days.\n`);
-  const r = await importPosts(handles, { token, perAccount: per, days, log: (l) => console.log(l) });
+  console.log(`${handles.length} accounts, up to ${per} posts each from the last ${days} days.`);
+  console.log(`At X's listed prices this run costs at most $${maxCost(handles.length, per).toFixed(2)}. It stops at your budget of $${budget.toFixed(2)} (change it with --budget).\n`);
+  const r = await importPosts(handles, { token, perAccount: per, days, budgetUsd: budget, log: (l) => console.log(l) });
   writeFileSync(outPath, r.posts.map((p) => JSON.stringify(p)).join("\n") + (r.posts.length ? "\n" : ""));
   const found = r.accounts.filter((a) => a.found).length;
-  console.log(`\n${r.posts.length} posts with numbers from ${found} of ${handles.length} accounts, in ${outPath}. X API requests made: ${r.requests}.`);
+  console.log(`\n${r.posts.length} posts with numbers from ${found} of ${handles.length} accounts, in ${outPath}. X API requests made: ${r.requests}. X charges about $${r.costUsd.toFixed(2)} for them${r.stoppedAtBudget ? " (stopped at the budget)" : ""}.`);
   console.log(`Next: bun run src/grade.ts ${outPath} --report grades.md`);
 }

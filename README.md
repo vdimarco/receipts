@@ -39,11 +39,11 @@ bun run src/grade.ts posts.txt --report grades.md
 Receipts doesn't scrape X, because X's terms don't allow it. There are three ways in: scroll an account's profile with the extension on (every post it checks is saved), list the posts in a file, or pull them through the official X API:
 
 ```
-X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl --per-account 100 --days 30
+X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl --per-account 100 --days 30 --budget 60
 bun run src/grade.ts posts.jsonl --report grades.md
 ```
 
-`accounts/crypto-kols.txt` lists 115 major crypto accounts on X (people, analysts, news and on-chain data accounts), taken from three published lists named at the top of the file. `x-import.ts` reads each account's recent posts with `GET /2/users/by/username/{username}` and `GET /2/users/{id}/tweets` (replies and reposts left out), keeps the posts with something to check, and prints how many API requests it made. X bills those reads on your developer account. The grader waits half a second between posts with a CoinGecko API key and 8 seconds without one, to stay inside the rate limit.
+`accounts/crypto-kols.txt` lists 115 major crypto accounts on X (people, analysts, news and on-chain data accounts), taken from three published lists named at the top of the file. `x-import.ts` reads each account's recent posts with `GET /2/users/by/username/{username}` and `GET /2/users/{id}/tweets` (replies and reposts left out), keeps the posts with something to check, and prints how many API requests it made. X bills those reads on your developer account: $0.005 for each post returned and $0.010 for each account looked up, per X's pricing page on 14 Dec 2026. A run of 115 accounts at 100 posts each costs at most about $59. The importer prints that ceiling before it starts and stops at a budget, $10 unless you pass `--budget`. The grader waits half a second between posts with a CoinGecko API key and 8 seconds without one, to stay inside the rate limit.
 
 ## How it works
 
@@ -127,7 +127,7 @@ Price data: Powered by [CoinGecko API](https://www.coingecko.com/en/api). On-cha
 
 ## Tests
 
-`bun test` runs 50 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the account scores (sample size, older data, Community Notes, votes), rebuilding scores from Solana memos, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies. One more test scores the saved live-run examples in `examples/`.
+`bun test` runs 51 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the account scores (sample size, older data, Community Notes, votes), rebuilding scores from Solana memos, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies. One more test scores the saved live-run examples in `examples/`.
 
 ## First live run (12 Dec 2026)
 
