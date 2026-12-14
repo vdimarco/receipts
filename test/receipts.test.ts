@@ -4,7 +4,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { createPublicKey, verify as edVerify } from "node:crypto";
-import { parseClaims } from "../src/claims.ts";
+import { findTokens, parseClaims } from "../src/claims.ts";
 import { check } from "../src/check.ts";
 import { b58decode, b58encode, canonical, compactU16, keypairFromSecret, keypairFromSeed, MEMO_PROGRAM, memoTransaction, resultHash } from "../src/receipt.ts";
 import type { Deps } from "../src/ledger.ts";
@@ -645,5 +645,35 @@ describe("X API search mode", () => {
     expect(urls[0].searchParams.get("query")!.length).toBeLessThanOrEqual(1024);
     expect(r.posts.map((p) => p.url)).toEqual(["https://x.com/alice/status/7", "https://x.com/bob/status/7"]);
     expect(r.costUsd).toBeCloseTo(4 * 0.005);
+  });
+});
+
+describe("coin names and bare tickers", () => {
+  test("ties numbers to coins named without a cashtag", () => {
+    const a = parseClaims("Bitcoin is up 12% this month and now trades at $94,000.");
+    expect(a.map((c) => [c.kind, c.token?.ref])).toEqual([["change", "BTC"], ["price", "BTC"]]);
+    expect(parseClaims("Solana market cap just passed $100B")[0]).toMatchObject({ kind: "market_cap", value: 100e9, token: { ref: "SOL" } });
+    expect(parseClaims("ETH up 4% today")[0]).toMatchObject({ kind: "change", value: 4, token: { ref: "ETH" } });
+  });
+  test("lower-case words that are also tickers are not coins", () => {
+    expect(findTokens("link in bio, sol is the sun")).toEqual([]);
+  });
+  test("a purchase price per coin is not a market price claim", () => {
+    const c = parseClaims("Strategy has acquired 10,624 BTC for ~$962.7 million at $90,615 per bitcoin.");
+    expect(c.some((x) => x.kind === "price")).toBe(false);
+  });
+});
+
+describe("grader skips posts with nothing to check", () => {
+  test("no CoinGecko call and no wait for a post without claims", async () => {
+    const { gradePosts } = await import("../src/grade.ts");
+    const { emptyStore } = await import("../src/scores.ts");
+    const waits: number[] = [];
+    let calls = 0;
+    const cfg: any = { cg: { fetch: async () => { calls++; throw new Error("no network in tests"); } }, deps: { fetch: async () => { calls++; throw new Error("no network"); } } };
+    const lines = await gradePosts([{ url: "https://x.com/alice/status/1866000000000000001", text: "gm, great week everyone" }, { url: "https://x.com/alice/status/1866000000000000002", text: "thanks all" }], emptyStore(), cfg, { delayMs: 8000, sleep: async (ms) => void waits.push(ms) });
+    expect(lines.every((l) => l.nothingToCheck)).toBe(true);
+    expect(waits).toEqual([]);
+    expect(calls).toBe(0);
   });
 });

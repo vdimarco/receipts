@@ -60,6 +60,14 @@ export function num(s: string, unit?: string): number {
 // $TICKER: a letter first, so "$50M" is not a ticker.
 const TICKER = /\$([A-Za-z][A-Za-z0-9]{1,9})\b/g;
 const BARE = /\b([A-Z]{2,6})(?=\s+\$\d)/g;
+// Coin names and the big tickers written without "$": "Bitcoin at $94,000", "ETH up 4%".
+// Names match in any case; bare tickers only in capitals, so "link in bio" or "sol" in a sentence are not coins.
+const COIN_NAMES: Record<string, string> = {
+  bitcoin: "BTC", ethereum: "ETH", ether: "ETH", solana: "SOL", ripple: "XRP", dogecoin: "DOGE",
+  cardano: "ADA", chainlink: "LINK", avalanche: "AVAX", polkadot: "DOT", toncoin: "TON",
+};
+const NAME = new RegExp(String.raw`\b(` + Object.keys(COIN_NAMES).join("|") + String.raw`)\b`, "gi");
+const MAJOR = /(?<![$\w])(BTC|ETH|SOL|XRP|BNB|DOGE|ADA|AVAX|LINK|TRX|DOT|TON|HYPE|SUI)\b/g;
 // Base58, 32 to 44 chars: a Solana mint address.
 const MINT = /\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g;
 
@@ -69,7 +77,11 @@ export function findTokens(text: string): TokenRef[] {
   for (const m of text.matchAll(MINT)) out.push({ ref: m[0], kind: "mint", index: m.index! });
   // A bare upper-case ticker right before a price: "BTC $47,880".
   for (const m of text.matchAll(BARE)) out.push({ ref: m[1], kind: "ticker", index: m.index! });
-  return out.sort((a, b) => a.index - b.index);
+  for (const m of text.matchAll(NAME)) out.push({ ref: COIN_NAMES[m[1].toLowerCase()], kind: "ticker", index: m.index! });
+  for (const m of text.matchAll(MAJOR)) out.push({ ref: m[1], kind: "ticker", index: m.index! });
+  // One token per position: BARE and MAJOR can both find "BTC $47,880".
+  const seen = new Set<number>();
+  return out.sort((a, b) => a.index - b.index).filter((t) => (seen.has(t.index) ? false : (seen.add(t.index), true)));
 }
 
 function windowAt(s: string): Window | undefined {
@@ -163,7 +175,7 @@ export function parseClaims(text: string): Claim[] {
       const idx = at + m.index;
       add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp: "eq", token: tokenFor(idx, sent), window: kind === "volume" ? "24h" : undefined });
     }
-    const metricBefore = new RegExp(METRIC_WORDS + String.raw`(?:\s*(?:of|at|is|now|currently|sits|=|:|hit|hits|just|crossed|reached|above|over|below|under))*\s*` + MONEY, "gi");
+    const metricBefore = new RegExp(METRIC_WORDS + String.raw`(?:\s*(?:of|at|is|now|currently|sits|=|:|hit|hits|just|crossed|reached|passed|topped|surpassed|tops|above|over|below|under))*\s*` + MONEY, "gi");
     while ((m = metricBefore.exec(s))) {
       const kind = METRIC[m[1].toLowerCase().replace(/\s+/g, " ")] ?? METRIC[m[1].toLowerCase().replace(/\s/g, "")];
       if (!kind || !/\d/.test(m[0])) continue;
@@ -249,7 +261,8 @@ export function parseClaims(text: string): Claim[] {
       // "SOL: $0" under ETF flows: a price of zero is never a price claim.
       if (value <= 0) continue;
       // "I called buying $HYPE at $14": a past entry, not today's price; data can't date it.
-      if (/\b(called|calling|bought|buying|entry|entered|got in|loaded|accumulated|sold)\b/i.test(pre)) {
+      // "acquired 10,624 BTC at ~$90,615 per bitcoin", "average cost $74,696": a purchase price, not the market price.
+      if (/\b(called|calling|bought|buying|entry|entered|got in|loaded|accumulated|acquired|purchased|sold|average|avg|cost basis)\b/i.test(pre) || /^\s*(per|a|each)\s+(bitcoin|btc|coin|token|eth|ether|share)\b/i.test(after)) {
         add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });
         continue;
       }

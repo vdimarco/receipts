@@ -8,6 +8,7 @@
 // --receipts also writes a Solana receipt per post (needs SOLANA_KEYPAIR).
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { parseClaims } from "./claims.ts";
 import { check, configFromEnv, type CheckConfig } from "./check.ts";
 import { scoreCounts } from "./verify.ts";
 import { describe, loadStore, parseStatusUrl, recordCheck, saveStore, scoreAccounts, type AccountScore, type Store } from "./scores.ts";
@@ -83,6 +84,8 @@ export interface GradeLine {
   opinion: number;
   receipt?: string;
   error?: string;
+  /** True when the post had no claim Receipts can parse; it is not checked, scored or waited on. */
+  nothingToCheck?: boolean;
 }
 
 /** Checks each post in turn and saves it to the store. */
@@ -99,6 +102,13 @@ export async function gradePosts(
     const s = parseStatusUrl(p.url)!;
     const postedAt = p.postedAt ?? postedFromId(s.id);
     let line: GradeLine;
+    // A post with nothing to check needs no CoinGecko call, so it is not scored and the grader doesn't wait after it.
+    if (parseClaims(p.text).length === 0) {
+      line = { url: p.url, handle: s.handle, held: 0, off: 0, olderData: 0, unknown: 0, opinion: 0, nothingToCheck: true };
+      out.push(line);
+      opts.onPost?.(line, i);
+      continue;
+    }
     try {
       const r = await check({ text: p.text, postedAt, url: p.url }, cfg);
       recordCheck(store, { url: p.url, result: r.result, hash: r.hash, receipt: r.receipt?.signature });
@@ -172,7 +182,7 @@ if (import.meta.main) {
     delayMs,
     onPost: (l, i) => {
       saveStore(dataPath, store);
-      console.log(`${String(i + 1).padStart(4)}  @${l.handle.padEnd(16)} ✓${l.held} ✗${l.off}${l.olderData ? ` (${l.olderData} older data)` : ""} ?${l.unknown} ~${l.opinion}${l.error ? `  ${l.error}` : ""}`);
+      console.log(`${String(i + 1).padStart(4)}  @${l.handle.padEnd(16)} ✓${l.held} ✗${l.off}${l.olderData ? ` (${l.olderData} older data)` : ""} ?${l.unknown} ~${l.opinion}${l.nothingToCheck ? "  nothing to check" : ""}${l.error ? `  ${l.error}` : ""}`);
     },
   });
   const graded = new Set(lines.map((l) => l.handle.toLowerCase()));
