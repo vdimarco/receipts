@@ -81,10 +81,14 @@ bun test
 
 Both write the result and the call ledger to `out/`.
 
+To see the account rankings: with the server running, browse crypto posts on X, then open the extension popup and click **Open the account leaderboard**, or run `bun run src/leaderboard.ts`. To grade a list of posts at once, see [Grading many accounts at once](#grading-many-accounts-at-once).
+
 ### Solana receipts (optional)
 
 ```bash
-bun run src/keygen.ts         # makes receipts.keypair.json and asks the devnet faucet for 1 SOL
+bun run src/keygen.ts         # makes receipts.keypair.json and prints its address
+# The devnet RPC faucet often refuses; if keygen says "airdrop failed", get 1 devnet SOL for that
+# address at https://faucet.solana.com (pick Devnet).
 # then set SOLANA_KEYPAIR=receipts.keypair.json in .env
 ```
 
