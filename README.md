@@ -43,7 +43,7 @@ X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.
 bun run src/grade.ts posts.jsonl --report grades.md
 ```
 
-`accounts/crypto-kols.txt` lists 115 major crypto accounts on X (people, analysts, news and on-chain data accounts), taken from three published lists named at the top of the file. `x-import.ts` reads each account's recent posts with `GET /2/users/by/username/{username}` and `GET /2/users/{id}/tweets` (replies and reposts left out), keeps the posts with something to check, and prints how many API requests it made. X bills those reads on your developer account. With a CoinGecko API key the grader runs about two posts a second; without one, one post every 8 seconds.
+`accounts/crypto-kols.txt` lists 115 major crypto accounts on X (people, analysts, news and on-chain data accounts), taken from three published lists named at the top of the file. `x-import.ts` reads each account's recent posts with `GET /2/users/by/username/{username}` and `GET /2/users/{id}/tweets` (replies and reposts left out), keeps the posts with something to check, and prints how many API requests it made. X bills those reads on your developer account. The grader waits half a second between posts with a CoinGecko API key and 8 seconds without one, to stay inside the rate limit.
 
 ## How it works
 
