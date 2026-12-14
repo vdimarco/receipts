@@ -6,8 +6,8 @@ import { dirname } from "node:path";
 import type { CheckResult } from "./check.ts";
 import { scoreCounts } from "./verify.ts";
 
-/** A checked number needs this many siblings before an account is ranked: one bad post should not sink anyone. */
-export const MIN_NUMBERS = 5;
+/** Every checked number counts: an account is ranked from its first one. Small samples rank low through the Wilson bound, not a cutoff. */
+export const MIN_NUMBERS = 1;
 /** A number that matched CoinGecko a few hours before the post counts as this much of a miss. */
 export const OLDER_DATA_WEIGHT = 0.5;
 /** Each Community Note shown on one of the account's posts lowers the rank score by this much. */
@@ -170,7 +170,6 @@ export function scoreFor(store: Store, handle: string): AccountScore | undefined
 export function describe(a: AccountScore): string {
   const parts: string[] = [];
   if (!a.numbers) parts.push(`@${a.handle}: no checked numbers yet`);
-  else if (!a.ranked) parts.push(`@${a.handle}: ${a.held} of ${a.numbers} checked numbers held up, not enough to rank yet (needs ${MIN_NUMBERS})`);
   else parts.push(`@${a.handle}: ${Math.round(a.accuracy! * 100)}% of ${a.numbers} checked numbers held up across ${a.posts} post${a.posts === 1 ? "" : "s"}`);
   if (a.olderData) parts.push(`${a.olderData} used older data`);
   if (a.notes) parts.push(`${a.notes} Community Note${a.notes === 1 ? "" : "s"}`);

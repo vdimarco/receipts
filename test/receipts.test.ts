@@ -365,7 +365,7 @@ describe("account scores", () => {
     expect(parseStatusUrl("https://x.com/i/status/123456")).toBeUndefined();
     expect(parseStatusUrl("https://evil.example/x.com/a/status/123456")).toBeUndefined();
   });
-  test("an account is ranked only after 5 checked numbers, and a small sample can't rank high", async () => {
+  test("every checked number counts, and a small sample ranks below a large one", async () => {
     const S = await import("../src/scores.ts");
     const st = S.emptyStore();
     S.recordCheck(st, { url: "https://x.com/careful/status/100001", result: result(20, 1) });
@@ -375,8 +375,9 @@ describe("account scores", () => {
     expect([a.handle, b.handle, c.handle]).toEqual(["careful", "lucky", "new"]);
     expect(b.accuracy).toBe(1);
     expect(a.rankScore!).toBeGreaterThan(b.rankScore!); // 20 of 21 beats 5 of 5
-    expect(c.ranked).toBe(false);
-    expect(S.describe(c)).toContain("not enough to rank yet");
+    expect(c.ranked).toBe(true);
+    expect(b.rankScore!).toBeGreaterThan(c.rankScore!); // 5 of 5 beats 2 of 2
+    expect(S.describe(c)).toContain("100% of 2 checked numbers");
   });
   test("checking a post again replaces it instead of counting it twice", async () => {
     const S = await import("../src/scores.ts");
@@ -534,9 +535,9 @@ describe("example leaderboard", () => {
     const rows = scoreAccounts(store).map((a) => [a.handle, a.held, a.numbers, a.olderData, a.ranked]);
     expect(rows).toEqual([
       ["ScarlettMetaX", 22, 22, 0, true],
+      ["pranaycrypto", 2, 2, 0, true],
       ["DustsCapital", 5, 11, 6, true],
-      ["Havochl_", 1, 2, 0, false],
-      ["pranaycrypto", 2, 2, 0, false],
+      ["Havochl_", 1, 2, 0, true],
     ]);
   });
 });

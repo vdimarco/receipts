@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { check, configFromEnv, type CheckConfig } from "./check.ts";
 import { scoreCounts } from "./verify.ts";
-import { describe, loadStore, MIN_NUMBERS, parseStatusUrl, recordCheck, saveStore, scoreAccounts, type AccountScore, type Store } from "./scores.ts";
+import { describe, loadStore, parseStatusUrl, recordCheck, saveStore, scoreAccounts, type AccountScore, type Store } from "./scores.ts";
 
 export interface PostInput {
   url: string;
@@ -137,7 +137,7 @@ export function reportMarkdown(accounts: AccountScore[], lines: GradeLine[], whe
     `|---|---|---|---|---|---|---|---|`,
     ...rows,
     ``,
-    `How to read this: an account is ranked once it has ${MIN_NUMBERS} checked numbers. Accuracy counts a number that matched CoinGecko a few hours before the post as half a miss. Rank score is the low end of a 90% interval on accuracy, minus 0.05 per Community Note, so a handful of lucky posts can't rank high. Opinion and numbers that can't be checked don't count either way. The grade covers only the posts listed here, not everything the account has posted.`,
+    `How to read this: every checked number counts. Accuracy counts a number that matched CoinGecko a few hours before the post as half a miss. Rank score is the low end of a 90% interval on accuracy, minus 0.05 per Community Note, so 2 of 2 ranks below 22 of 22. Opinion and numbers that can't be checked don't count either way. The grade covers only the posts listed here, not everything the account has posted.`,
     ...(failed.length ? [``, `${failed.length} post${failed.length === 1 ? "" : "s"} had a problem: ${failed.map((l) => `${l.url} (${l.error})`).join("; ")}`] : []),
     ``,
   ].join("\n");

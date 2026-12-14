@@ -20,7 +20,7 @@ Built for the Long Tail hackathon (CoinGecko API and Superteam, AI Agents track)
 Every check is saved under the X account that posted it, so Receipts can say whose numbers hold up.
 
 - **Accuracy:** the share of an account's checked numbers that held up. A number that was off at post time but matched CoinGecko a few hours earlier counts as half a miss, because the figure was true, only stale.
-- **Rank:** an account is ranked once it has 5 checked numbers, so one post can't make or break it. The rank score is the low end of a 90% Wilson interval on accuracy, so 5 of 5 doesn't outrank 95 of 100.
+- **Rank:** every checked number counts, from an account's first post. The rank score is the low end of a 90% Wilson interval on accuracy, so 5 of 5 doesn't outrank 95 of 100.
 - **Community Notes:** when X shows a Community Note on one of the account's posts, the extension counts it, and each note lowers the rank score by 0.05. X's public notes data doesn't say who wrote each post, so the extension reads the notes it sees on the page.
 - **Readers' votes:** each card asks "Do these marks look right?" with Agree and Disagree. One vote per browser per post. The share of Agree votes shows next to the score, kept separate from accuracy, so readers can see where people dispute the marks.
 - **Where it shows:** a badge next to the @handle on X, a line on each card, and a leaderboard page (extension popup, "Open the account leaderboard", or `bun run src/leaderboard.ts`).
@@ -138,11 +138,11 @@ Account scores from those four posts, one post each, scored with `bun run src/ex
 | Rank | Account | Numbers that held up | Accuracy | Rank score | Older data |
 |---|---|---|---|---|---|
 | 1 | [@ScarlettMetaX](https://x.com/ScarlettMetaX) | 22 of 22 | 100% | 89% | 0 |
-| 2 | [@DustsCapital](https://x.com/DustsCapital) | 5 of 11 | 63% | 35% | 6 |
-| – | [@Havochl_](https://x.com/Havochl_) | 1 of 2 | 50% | not ranked, under 5 numbers | 0 |
-| – | [@pranaycrypto](https://x.com/pranaycrypto) | 2 of 2 | 100% | not ranked, under 5 numbers | 0 |
+| 2 | [@pranaycrypto](https://x.com/pranaycrypto) | 2 of 2 | 100% | 42% | 0 |
+| 3 | [@DustsCapital](https://x.com/DustsCapital) | 5 of 11 | 63% | 35% | 6 |
+| 4 | [@Havochl_](https://x.com/Havochl_) | 1 of 2 | 50% | 12% | 0 |
 
-@DustsCapital's six moves matched CoinGecko from 6 to 9 hours before the post, so each counts as half a miss. One post per account is a small sample, and the rank score says so: 22 of 22 gives 89%, not 100%.
+@DustsCapital's six moves matched CoinGecko from 6 to 9 hours before the post, so each counts as half a miss. Every checked number counts. One post per account is a small sample, and the rank score says so: 22 of 22 gives 89% and 2 of 2 gives 42%.
 
 ![Receipts on a post: a market-cap claim checks out, with its source](docs/screenshots/havochl.png)
 ![Receipts on a daily briefing: prices check out, the moves are off](docs/screenshots/dusts.png)

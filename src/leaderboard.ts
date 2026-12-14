@@ -2,7 +2,7 @@
 //   bun run src/leaderboard.ts                       from this machine's saved checks (data/scores.json)
 //   bun run src/leaderboard.ts --chain <wallet,...>  from Receipts memos on Solana devnet, checked by those wallets
 import { readChain } from "./chain.ts";
-import { loadStore, MIN_NUMBERS, scoreAccounts, type AccountScore } from "./scores.ts";
+import { loadStore, scoreAccounts, type AccountScore } from "./scores.ts";
 
 const args = process.argv.slice(2);
 const i = args.indexOf("--chain");
@@ -30,4 +30,4 @@ for (const a of accounts) {
   );
 }
 if (!accounts.length) console.log("  (no checked posts yet)");
-console.log(`\nRanked once an account has ${MIN_NUMBERS} checked numbers. Rank score is the low end of a 90% interval on accuracy, minus 0.05 per Community Note.`);
+console.log(`\nEvery checked number counts. Rank score is the low end of a 90% interval on accuracy, so a small sample ranks lower, minus 0.05 per Community Note.`);

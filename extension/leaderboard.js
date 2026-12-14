@@ -39,7 +39,6 @@ function load(source) {
       link.rel = "noopener";
       link.textContent = `@${a.handle}`;
       who.append(link);
-      if (!a.ranked) who.append(document.createTextNode(" (not enough checks yet)"));
       tr.append(who);
       tr.append(td(`${a.held} of ${a.numbers}`, "n"));
       tr.append(td(pct(a.accuracy), `n ${a.accuracy >= 0.8 ? "good" : a.accuracy < 0.5 ? "bad" : ""}`));
