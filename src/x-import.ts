@@ -1,6 +1,6 @@
 // Pulls recent posts from a list of X accounts through the official X API v2, for bulk grading.
 //
-//   X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30] [--budget 10]
+//   X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30] [--budget 10] [--start-at handle]
 //   bun run src/grade.ts posts.jsonl --report grades.md
 //
 // Uses GET /2/users/by/username/{username} and GET /2/users/{id}/tweets (replies and reposts excluded).
@@ -49,6 +49,10 @@ export interface ImportResult {
   costUsd: number;
   /** True when the run stopped at the budget. */
   stoppedAtBudget: boolean;
+  /** True when X answered HTTP 402: the developer account has no credits left. */
+  outOfCredits: boolean;
+  /** The first account not read, to pass as --start-at on the next run. */
+  nextHandle?: string;
 }
 
 /** The most a run can cost: one user read per account and up to perAccount post reads each. */
@@ -62,7 +66,7 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
   const log = opts.log ?? (() => {});
   const per = Math.max(5, Math.min(opts.perAccount ?? 100, 3200));
   const start = new Date((opts.now ?? new Date()).getTime() - (opts.days ?? 30) * 86400_000).toISOString().replace(/\.\d{3}Z$/, "Z");
-  const out: ImportResult = { posts: [], requests: 0, accounts: [], costUsd: 0, stoppedAtBudget: false };
+  const out: ImportResult = { posts: [], requests: 0, accounts: [], costUsd: 0, stoppedAtBudget: false, outOfCredits: false };
   const budget = opts.budgetUsd ?? 10;
   let users = 0;
   let postsRead = 0;
@@ -92,12 +96,21 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
   for (const handle of handles) {
     if (cost() + PRICE.user + 5 * PRICE.post > budget) {
       out.stoppedAtBudget = true;
+      out.nextHandle = handle;
       log(`stopped at the $${budget} budget before @${handle}`);
       break;
     }
     const acct = { handle, found: false, read: 0, kept: 0 } as ImportResult["accounts"][number];
     out.accounts.push(acct);
     const u = await get(`${X_API}/users/by/username/${handle}`);
+    if (u.status === 402) {
+      // Payment Required: the X developer account is out of credits, so every later call fails the same way.
+      out.accounts.pop();
+      out.outOfCredits = true;
+      out.nextHandle = handle;
+      log(`X API: out of credits (HTTP 402) before @${handle}. Add credits in the X Developer Console, then run again with --start-at ${handle}.`);
+      break;
+    }
     if (u.status !== 200 || typeof u.body?.data?.id !== "string") {
       acct.error = u.status === 401 || u.status === 403 ? `X API refused (HTTP ${u.status})` : `not found (HTTP ${u.status})`;
       log(`@${handle}: ${acct.error}`);
@@ -124,6 +137,11 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
       });
       if (next) q.set("pagination_token", next);
       const r = await get(`${X_API}/users/${id}/tweets?${q}`);
+      if (r.status === 402) {
+        out.outOfCredits = true;
+        acct.error = "out of credits (HTTP 402) partway through";
+        break;
+      }
       if (r.status !== 200) {
         acct.error = `timeline not read (HTTP ${r.status})`;
         break;
@@ -140,6 +158,12 @@ export async function importPosts(handles: string[], opts: ImportOptions): Promi
       if (!next) break;
     }
     log(`@${name}: ${acct.read} posts read, ${acct.kept} with numbers to check${acct.error ? `; ${acct.error}` : ""}`);
+    if (out.outOfCredits) {
+      // Read this account again on the next run, since its posts may be cut short.
+      out.nextHandle = handle;
+      log(`X API: out of credits (HTTP 402) during @${handle}. Add credits in the X Developer Console, then run again with --start-at ${handle}.`);
+      break;
+    }
     if (out.stoppedAtBudget) break;
   }
   out.costUsd = Math.round(cost() * 1000) / 1000;
@@ -159,15 +183,23 @@ if (import.meta.main) {
   const file = args[0];
   const token = process.env.X_BEARER_TOKEN;
   if (!file || !token) {
-    console.error("usage: X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30] [--budget 10]");
+    console.error("usage: X_BEARER_TOKEN=... bun run src/x-import.ts accounts/crypto-kols.txt --out posts.jsonl [--per-account 100] [--days 30] [--budget 10] [--start-at handle]");
     process.exit(2);
   }
-  const handles = readHandles(readFileSync(file, "utf8"));
+  const all = readHandles(readFileSync(file, "utf8"));
+  const startAt = flag("--start-at")?.replace(/^@/, "").toLowerCase();
+  const from = startAt ? all.findIndex((h) => h.toLowerCase() === startAt) : 0;
+  if (from < 0) {
+    console.error(`--start-at: @${startAt} is not in ${file}`);
+    process.exit(2);
+  }
+  const handles = all.slice(from);
   console.log(`${handles.length} accounts, up to ${per} posts each from the last ${days} days.`);
   console.log(`At X's listed prices this run costs at most $${maxCost(handles.length, per).toFixed(2)}. It stops at your budget of $${budget.toFixed(2)} (change it with --budget).\n`);
   const r = await importPosts(handles, { token, perAccount: per, days, budgetUsd: budget, log: (l) => console.log(l) });
   writeFileSync(outPath, r.posts.map((p) => JSON.stringify(p)).join("\n") + (r.posts.length ? "\n" : ""));
   const found = r.accounts.filter((a) => a.found).length;
   console.log(`\n${r.posts.length} posts with numbers from ${found} of ${handles.length} accounts, in ${outPath}. X API requests made: ${r.requests}. X charges about $${r.costUsd.toFixed(2)} for them${r.stoppedAtBudget ? " (stopped at the budget)" : ""}.`);
+  if (r.nextHandle) console.log(`Stopped before @${r.nextHandle}. To read the rest, run again with --start-at ${r.nextHandle} --out another file, then join the files with cat.`);
   console.log(`Next: bun run src/grade.ts ${outPath} --report grades.md`);
 }

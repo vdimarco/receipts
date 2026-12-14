@@ -608,3 +608,23 @@ describe("X API budget", () => {
     expect(asked[0]).toBe(100);
   });
 });
+
+describe("X API out of credits", () => {
+  test("stops at HTTP 402 and names the account to start at next", async () => {
+    const { importPosts } = await import("../src/x-import.ts");
+    let calls = 0;
+    const f = (async (url: any) => {
+      calls++;
+      const u = new URL(String(url));
+      if (u.pathname.endsWith("/username/b")) return new Response(JSON.stringify({ title: "CreditsDepleted" }), { status: 402 });
+      if (u.pathname.startsWith("/2/users/by/")) return new Response(JSON.stringify({ data: { id: "1", username: "a" } }));
+      return new Response(JSON.stringify({ data: [{ id: "10", text: "$SOL $240" }], meta: {} }));
+    }) as typeof fetch;
+    const r = await importPosts(["a", "b", "c"], { token: "t", fetch: f, perAccount: 5, budgetUsd: 5, sleep: async () => {} });
+    expect(r.outOfCredits).toBe(true);
+    expect(r.nextHandle).toBe("b");
+    expect(r.posts.length).toBe(1);
+    expect(r.accounts.map((a) => a.handle)).toEqual(["a"]);
+    expect(calls).toBe(3);
+  });
+});
