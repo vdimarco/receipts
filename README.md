@@ -28,6 +28,16 @@ Every check is saved under the X account that posted it, so Receipts can say who
 
 Scores are saved to `data/scores.json` (kept out of git). Code: `src/scores.ts` and `src/chain.ts`.
 
+### Grading many accounts at once
+
+```
+bun run src/grade.ts posts.txt --report grades.md
+```
+
+`posts.txt` lists posts as a status link on its own line followed by the post's text, or as JSON Lines (`{"url": ..., "text": ...}`). Each post is checked at the time it went out (read from its status ID), saved under its account, and the accounts are ranked in `grades.md`, with the method written under the table. `--receipts` also writes a Solana receipt per post. Without a CoinGecko key it waits 8 seconds between posts to stay inside the public API's rate limit; with a key, half a second.
+
+Receipts doesn't collect posts from X by itself, because X's terms don't allow automated scraping. The two ways in: scroll an account's profile with the extension on (every post it checks is saved), or list the posts in a file.
+
 ## How it works
 
 1. The content script finds posts on X that mention a cashtag, a percent move, a market cap and so on. It sends the post text and its timestamp to a small local server.
@@ -106,7 +116,7 @@ Price data: Powered by [CoinGecko API](https://www.coingecko.com/en/api). On-cha
 
 ## Tests
 
-`bun test` runs 41 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the account scores (sample size, older data, Community Notes, votes), rebuilding scores from Solana memos, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies.
+`bun test` runs 44 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the account scores (sample size, older data, Community Notes, votes), rebuilding scores from Solana memos, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies.
 
 ## First live run (12 Dec 2026)
 

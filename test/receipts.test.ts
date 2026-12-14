@@ -451,3 +451,45 @@ describe("account scores on Solana", () => {
     expect(receipt?.memo).toMatch(/^receipts:v2:[0-9a-f]{64}:wifguy:123456789:1:0:0$/);
   });
 });
+
+// Batch grading of known accounts. Post texts below are hand-written.
+describe("batch grader", () => {
+  test("reads plain 'link, then text' files and JSON Lines; skips posts without a status link", async () => {
+    const { parsePosts } = await import("../src/grade.ts");
+    const plain = parsePosts(
+      "https://x.com/alpha/status/2131777748506919223\n$WIF up 38% today\nmore text\n\nhttps://x.com/beta/status/2131777748506919224?s=20\n$BONK $0.00002\nhttps://x.com/alpha/status/2131777748506919223\n$WIF up 38% today\n",
+    );
+    expect(plain.posts.map((p) => p.url)).toEqual(["https://x.com/alpha/status/2131777748506919223", "https://x.com/beta/status/2131777748506919224"]);
+    expect(plain.posts[0].text).toBe("$WIF up 38% today\nmore text");
+    expect(plain.skipped).toBe(1);
+    const jsonl = parsePosts('{"url":"https://x.com/alpha/status/123456789","text":"$SOL $240"}\n{"url":"https://example.com/x","text":"$SOL $240"}\n');
+    expect(jsonl.posts.length).toBe(1);
+    expect(jsonl.skipped).toBe(1);
+  });
+  test("a post's time comes from its status ID", async () => {
+    const { postedFromId } = await import("../src/grade.ts");
+    // 2131777748506919223 >> 22 = 508245717405 ms after 2010-11-04T01:42:54.657Z
+    expect(postedFromId("2131777748506919223")).toBe(new Date(Number((2131777748506919223n >> 22n) + 1288834974657n)).toISOString());
+    expect(postedFromId("12")).toBeUndefined();
+  });
+  test("grades each post, saves it under its account and writes a report that states the method", async () => {
+    const { gradePosts, reportMarkdown } = await import("../src/grade.ts");
+    const S = await import("../src/scores.ts");
+    const store = S.emptyStore();
+    const posts = [
+      { url: "https://x.com/alpha/status/100001", text: "$WIF up 38% today. $WIF market cap $2B", postedAt: NOW.toISOString() },
+      { url: "https://x.com/alpha/status/100002", text: "$SOL $240 and $BONK $0.00002", postedAt: NOW.toISOString() },
+      { url: "https://x.com/beta/status/100003", text: "$WIF up 90% today", postedAt: NOW.toISOString() },
+    ];
+    const slept: number[] = [];
+    const lines = await gradePosts(posts, store, { cg: {}, deps }, { delayMs: 10, sleep: async (ms) => void slept.push(ms) });
+    expect(slept).toEqual([10, 10]);
+    expect(lines.map((l) => [l.handle, l.held, l.off])).toEqual([["alpha", 2, 0], ["alpha", 2, 0], ["beta", 0, 1]]);
+    const accounts = S.scoreAccounts(store);
+    expect(accounts[0].handle).toBe("alpha");
+    expect(accounts[0].numbers).toBe(4);
+    const md = reportMarkdown(accounts, lines, NOW);
+    expect(md).toContain("[@alpha](https://x.com/alpha)");
+    expect(md).toContain("only the posts listed here");
+  });
+});
