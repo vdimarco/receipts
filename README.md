@@ -152,6 +152,28 @@ Account scores from those four posts, one post each, scored with `bun run src/ex
 
 @DustsCapital's six moves matched CoinGecko from 6 to 9 hours before the post, so each counts as half a miss. Every checked number counts. One post per account is a small sample, and the rank score says so: 22 of 22 gives 89% and 2 of 2 gives 42%.
 
+### Grading 37 major crypto accounts
+
+On 14 Dec 2026 Receipts graded the recent posts of major crypto accounts on X. The accounts came from three published lists of crypto influencers (in `accounts/crypto-kols.txt`), and the posts came through the official X API: whole timelines for 21 accounts, then a search for posts that mention a coin for 67 more. It found 614 posts with numbers. In 177 of them, from 37 accounts, Receipts found 328 claims about coins and the market:
+
+- **285 (87%)** were forecasts, targets, history or opinion, which market data can't confirm or deny.
+- **24** couldn't be tied to a coin and a time.
+- **19** were checked against CoinGecko data at the time of the post: **18 held up and 1 was off.** The miss was [@rektcapital](https://x.com/rektcapital) on 5 Dec: "Now Bitcoin is at $42k".
+
+So most numbers from big crypto accounts are calls and charts, not statements of fact, and the few statements of fact mostly hold up. The top of the table, from [examples/kol-grades.md](examples/kol-grades.md):
+
+| Rank | Account | Numbers that held up | Rank score |
+|---|---|---|---|
+| 1 | [@CryptoWendyO](https://x.com/CryptoWendyO) | 3 of 3 | 53% |
+| 2 | [@DefiIgnas](https://x.com/DefiIgnas) | 3 of 3 | 53% |
+| 3 | [@cryptorover](https://x.com/cryptorover) | 2 of 2 | 42% |
+| 4 | [@TrustlessState](https://x.com/TrustlessState) | 2 of 2 | 42% |
+| 5 | [@waleswoosh](https://x.com/waleswoosh) | 2 of 2 | 42% |
+
+Each account has only a few checked numbers, so the rank scores stay low until more posts are graded. The posts are in `examples/kol-posts.jsonl` and the per-post counts in `examples/kol-results.json`.
+
+The first grading runs marked far more numbers as off. Reading those misses one by one showed they were Receipts' mistakes, not the posters': "down 30% from the top" read as a 24-hour move, "$4,000 in gold" read as a Bitcoin price, $ANT and $META (Anthropic and Meta shares) read as crypto tokens, and "likely to test $1,000 this cycle" read as a price. Those now count as can't-check. Two known errors remain in this run: one held number from @IncomeSharks is about the $SPY fund, and one from @saylor ("Bitcoin fell 32%") was a one-year figure that Receipts matched to a shorter move.
+
 ![Receipts on a post: a market-cap claim checks out, with its source](docs/screenshots/havochl.png)
 ![Receipts on a daily briefing: prices check out, the moves are off](docs/screenshots/dusts.png)
 ![Receipts on a market update with ten coins](docs/screenshots/scarlett.png)
