@@ -524,3 +524,19 @@ describe("batch grader", () => {
     expect(md).toContain("only the posts listed here");
   });
 });
+
+// The live-run examples, scored offline from their saved CoinGecko responses.
+describe("example leaderboard", () => {
+  test("scores the four live-run accounts the same way every time", async () => {
+    const { exampleStore } = await import("../src/example-scores.ts");
+    const { scoreAccounts } = await import("../src/scores.ts");
+    const { store } = exampleStore();
+    const rows = scoreAccounts(store).map((a) => [a.handle, a.held, a.numbers, a.olderData, a.ranked]);
+    expect(rows).toEqual([
+      ["ScarlettMetaX", 22, 22, 0, true],
+      ["DustsCapital", 5, 11, 6, true],
+      ["Havochl_", 1, 2, 0, false],
+      ["pranaycrypto", 2, 2, 0, false],
+    ]);
+  });
+});

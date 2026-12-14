@@ -120,7 +120,7 @@ Price data: Powered by [CoinGecko API](https://www.coingecko.com/en/api). On-cha
 
 ## Tests
 
-`bun test` runs 44 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the account scores (sample size, older data, Community Notes, votes), rebuilding scores from Solana memos, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies.
+`bun test` runs 47 tests offline against hand-written fixtures shaped like the documented responses (they are not live data). They cover the claim parser, each verdict path, the post-time history path, the total market cap check, the account scores (sample size, older data, Community Notes, votes), rebuilding scores from Solana memos, the holder share, that the API key never reaches the ledger or the result, and the receipt: base58, compact-u16, the transaction layout and that the signature verifies. One more test scores the saved live-run examples in `examples/`.
 
 ## First live run (12 Dec 2026)
 
@@ -132,6 +132,17 @@ Four real posts from X, checked with the public CoinGecko API (no key) at the ti
 | [@DustsCapital](https://x.com/DustsCapital/status/2131777748506919223) | prices check out; all six 24h and 7d moves are off against CoinGecko; market-wide totals can't be checked |
 | [@ScarlettMetaX](https://x.com/ScarlettMetaX/status/2131798493178036552) | all 22 coin prices and moves check out; market-wide totals can't be checked |
 | [@pranaycrypto](https://x.com/pranaycrypto/status/2131719150292640004) | both prices check out; "called for buying at $14" is a past entry, marked opinion |
+
+Account scores from those four posts, one post each, scored with `bun run src/example-scores.ts` from the saved CoinGecko responses (no network, same result every run; also in [examples/leaderboard.md](examples/leaderboard.md)):
+
+| Rank | Account | Numbers that held up | Accuracy | Rank score | Older data |
+|---|---|---|---|---|---|
+| 1 | [@ScarlettMetaX](https://x.com/ScarlettMetaX) | 22 of 22 | 100% | 89% | 0 |
+| 2 | [@DustsCapital](https://x.com/DustsCapital) | 5 of 11 | 63% | 35% | 6 |
+| – | [@Havochl_](https://x.com/Havochl_) | 1 of 2 | 50% | not ranked, under 5 numbers | 0 |
+| – | [@pranaycrypto](https://x.com/pranaycrypto) | 2 of 2 | 100% | not ranked, under 5 numbers | 0 |
+
+@DustsCapital's six moves matched CoinGecko from 6 to 9 hours before the post, so each counts as half a miss. One post per account is a small sample, and the rank score says so: 22 of 22 gives 89%, not 100%.
 
 ![Receipts on a post: a market-cap claim checks out, with its source](docs/screenshots/havochl.png)
 ![Receipts on a daily briefing: prices check out, the moves are off](docs/screenshots/dusts.png)
