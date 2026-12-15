@@ -1,10 +1,12 @@
 # Receipts
 
-**203 of 1,439 numbers fell outside tolerance (14.1%)** across **1,141 distinct checked posts** on X. The other 1,236 matched CoinGecko within the stated margins. Of the checked posts, 955 passed every check and 186 had at least one miss.
+**536 accounts tracked · 1,918 posts scanned · 1,141 posts checked · 41 accounts ranked**
 
 Receipts is a Chrome extension that checks prices, moves and market caps as you scroll. Focus a number to see the claim, the market reading and when it was recorded.
 
-[Watch the narrated demo](https://youtu.be/8_1ihCKioQ4) · [Try Receipts](https://receipts-blush.vercel.app) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) · [Replay offline](DEMO.md) · [Run locally](#run-it)
+Of 1,439 numbers checked against CoinGecko, **203 fell outside tolerance (14.1%)** and 1,236 held up. Across the checked posts, 955 passed every check and 186 had at least one miss.
+
+[Watch the narrated demo](https://youtu.be/sW6LCJ6bQN8) · [Try Receipts](https://receipts-blush.vercel.app) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) · [Replay offline](DEMO.md) · [Run locally](#run-it)
 
 ## One post, two market caps
 
@@ -20,11 +22,17 @@ Open `site/index.html` offline or run `bun run demo` with [Bun 1.4+](https://bun
 
 ## What the leaderboard measures
 
-The December 15, 2026 snapshot covers **1,918 collected posts**. Of 536 listed accounts, 483 have posts and 441 have at least one checked number. **41 accounts ranked**, including [27 with at least 100,000 followers](https://receipts-blush.vercel.app/leaderboard.html?record=major). Follower counts only control that filter.
+The December 15, 2026 snapshot combines the [watchlist](accounts/crypto-kols.txt) with accounts found through searches and saved posts. The watchlist keeps 53 accounts visible even though we collected no posts from them. Of the 536 tracked accounts, 483 have posts and 441 have at least one checked post. **41 reached ten distinct checked posts** and earned a rank, including [27 with at least 100,000 followers](https://receipts-blush.vercel.app/leaderboard.html?record=major). Follower counts only control that filter.
 
 Open the [leaderboard](https://receipts-blush.vercel.app/leaderboard.html) or `site/leaderboard.html`. Search for an account, expand it and choose **View figures** on a price report. The date links to the post on X. Select up to three accounts to compare. On mobile, tap **Filters** to change the view. **Export CSV** includes all matching accounts across pages. Sorting and filtering preserve the overall ranks.
 
 **How to read a miss.** The [December 15 searches](docs/PILOT.md) targeted price reports. We used the latest hourly CoinGecko sample at or before publication, at most two hours old. A price can cross a threshold between readings. A miss measures the gap from that snapshot. The 14.1% rate applies to this sample alone. For [65 archived posts](examples/supplement-counts.json), the saved screen name is the only author evidence.
+
+### Download the evidence
+
+The [post ledger](site/posts.csv) links to all 1,918 distinct X posts and gives the verdict counts for each. Join it to the [itemized comparisons](site/figures.csv) on `post_url`. For 1,122 posts the 1,385 rows give the claimed value, observation, unit, UTC timestamp and result. Four more posts link to saved receipts with 37 figures. The remaining 15 posts retain verdict counts for 17 figures. Those 15 use the rules in force when recorded. The current checker requires explicit time windows for changes.
+
+A directional comparison can pass within tolerance even when the reading is on the other side of the threshold. This happened in 357 of 984 itemized directional comparisons. Look for `margin_only=1` in the CSV. See [the sampling and export notes](docs/PILOT.md#downloadable-evidence) for details.
 
 ## Account scores
 
@@ -46,7 +54,7 @@ Scores default to `data/scores.json`. Set `RECEIPTS_DATA` to change the path. **
 
 ## Did the prediction come true?
 
-Of five dated calls, **one hit, three missed and one remained open** at 16:00 UTC on December 15, 2026. Open [@CryptoXDElon’s forecast](https://receipts-blush.vercel.app/forecasts.html#post-2086718408121299318) or `site/forecasts.html`. Bitcoin started at $65,248.67. The first hourly reading below the $60,000 target was $59,402.03 on November 20.
+We ran 5,809 hourly checks across five dated calls. **One hit, three missed and one remained open** at 16:00 UTC on December 15, 2026. Open [@CryptoXDElon’s forecast](https://receipts-blush.vercel.app/forecasts.html#post-2086718408121299318) or `site/forecasts.html`. Bitcoin started at $65,248.67. The first hourly reading below the $60,000 target was $59,402.03 on November 20.
 
 In the extension, select **Check forecast** on a supported dated USD target. Each click requests at most one CoinGecko chart. Select **Update forecast** to revisit an open call. Live checks cover up to 89 elapsed days. The [saved forecasts](docs/FORECASTS.md) can cover longer periods. Hourly samples can miss brief crossings. [Forecast results](docs/EXTENSION-FORECASTS.md) stay separate from rankings, signed receipts and Solana memos.
 
@@ -161,7 +169,7 @@ Set `RECEIPTS_WALLETS` to a comma-separated list to include other wallets. Run `
 
 ## Tests and limitations
 
-`bun test` runs offline fixtures and loopback API checks. `bun run build:leaderboard` rebuilds the public snapshot. `bun run src/example-scores.ts` refreshes the saved Markdown reports offline. The browser smoke test uses the unpacked extension with simulated X markup and market responses in an isolated Chromium profile. See [test setup](AGENTS.md) and the [audit and scaling plan](docs/AUDIT.md).
+`bun test` runs offline fixtures and loopback API checks. `bun run build:leaderboard` rebuilds the public snapshot. `bun run src/example-scores.ts` refreshes the saved Markdown reports offline. The browser smoke test uses the unpacked extension with simulated X markup and market responses in an isolated Chromium profile. See [test setup](AGENTS.md).
 
 The screenshots below use the unpacked extension in logged-out Chromium. Live markup can change. Unusual wording can escape the parser entirely. ETF flows, open interest and Fear & Greed remain outside the checker’s scope.
 
@@ -183,4 +191,4 @@ The screenshots below use the unpacked extension in logged-out Chromium. Live ma
 
 ![A past entry marked as opinion](docs/screenshots/pranay.png)
 
-Built for the Long Tail hackathon by CoinGecko API and Superteam, AI Agents track. Work on Receipts began December 12, 2026. `src/fig.ts` and `src/ledger.ts` came from my December 2 Treasury Watch build during the same hackathon.
+Built for the Long Tail hackathon by CoinGecko API and Superteam, AI Agents track. Work on Receipts began December 12, 2026. We built the Chrome extension, claim detection and verification, account rankings, Solana receipts and forecast replay for this entry. `src/fig.ts` and `src/ledger.ts` came from my December 2 Treasury Watch build during the same hackathon.

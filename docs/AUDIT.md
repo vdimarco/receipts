@@ -1,4 +1,6 @@
-# Receipts review and scaling plan
+# Receipts engineering review and scaling plan
+
+This engineering review records decisions at the commit below. See the [current results](../README.md#what-the-leaderboard-measures) and [evidence](PILOT.md#downloadable-evidence) for the published snapshot.
 
 15 December 2026 · baseline [70bdc64](https://github.com/vdimarco/receipts/commit/70bdc64417917a0008c411480515a3fbc029bd27)
 

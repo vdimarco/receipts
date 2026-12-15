@@ -6,7 +6,7 @@
   <title>Receipts · Check crypto claims on X</title>
   <meta name="description" content="A Chrome extension that checks prices, moves and market caps in posts on X against CoinGecko. Inspect the data behind each mark.">
   <meta property="og:title" content="Receipts · Check crypto claims on X">
-  <meta property="og:description" content="Across 1,141 posts, 203 figures fell outside tolerance. Compare 41 ranked accounts and see which price forecasts came true.">
+  <meta property="og:description" content="536 accounts tracked. 1,918 posts scanned. 1,141 posts checked. 41 accounts ranked. Explore the evidence behind each number.">
   <meta property="og:image" content="https://receipts-blush.vercel.app/media/poster.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#090d0e">
@@ -47,7 +47,7 @@
     <header class="hero">
       <div>
         <h1>Check crypto<br>claims on X<br><span>as you scroll.</span></h1>
-        <p>Of <strong>1,141 posts</strong> we checked, <strong>186</strong> had at least one number outside tolerance. Our Chrome extension shows the CoinGecko evidence under each post.</p>
+        <p>Our Chrome extension checks prices, moves and market caps against CoinGecko, right under each post.</p>
         <div class="actions">
           <a class="watch" href="#demo">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M3 2a1 1 0 0 1 1.5-.9l14 8a1 1 0 0 1 0 1.8l-14 8A1 1 0 0 1 3 18Z"/></svg>
@@ -92,19 +92,26 @@
           </div>
         </article>
       </div>
+      <ul class="coverage" aria-label="Coverage on 15 December 2026">
+        <li><strong>536</strong> accounts tracked</li>
+        <li><strong>1,918</strong> posts scanned</li>
+        <li><strong>1,141</strong> posts checked</li>
+        <li><strong>41</strong> accounts ranked</li>
+      </ul>
     </header>
 
     <section id="results" class="snapshot" aria-label="Results as of 15 December 2026">
       <div>
-        <p class="micro">At publication · 15 Dec 2026</p>
+        <p class="micro">15 Dec 2026 · Powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a></p>
         <h2>1,439 numbers checked</h2>
         <div class="breakdown">
           <div class="bar" aria-hidden="true"></div>
           <span><strong>1,236</strong> within tolerance</span>
           <span><strong>203</strong> outside (14.1%)</span>
         </div>
+        <p class="post-result">In <strong>955 posts</strong>, every checked number held up. In <strong>186 posts</strong>, at least one fell outside tolerance.</p>
         <div class="explore">
-          <a href="leaderboard.html?record=ranked">Compare 41 ranked accounts <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+          <a href="leaderboard.html?record=ranked">Compare ranked accounts <svg aria-hidden="true"><use href="#chevron"/></svg></a>
           <a href="leaderboard.html?record=major">27 with 100K+ followers <svg aria-hidden="true"><use href="#chevron"/></svg></a>
         </div>
       </div>
@@ -112,6 +119,7 @@
         <p class="micro">Forecast made · 10 Aug 2026</p>
         <h2>Did Bitcoin fall below $60,000?</h2>
         <p>Yes. Bitcoin stood at <strong>$65,248.67</strong> just before the call. The first hourly reading below the target came on November 20 at <strong>$59,402.03</strong>.</p>
+        <p class="post-result">Across five dated calls and 5,809 hourly checks, one hit, three missed and one remained open. Forecasts never affect account rankings.</p>
         <div class="explore">
           <a href="forecasts.html#post-2086718408121299318">Inspect the Bitcoin forecast <svg aria-hidden="true"><use href="#chevron"/></svg></a>
         </div>
@@ -124,7 +132,8 @@
         <p>Hover or focus a highlighted price, move or market cap on X. Open the sources below the post to trace the comparison back to CoinGecko.</p>
         <details class="transcript">
           <summary>Demo highlights</summary>
-          <p>We checked 1,439 figures across 1,141 posts on X. Of those figures, 203 fell outside tolerance. See the <a href="leaderboard.html?record=ranked">41 ranked accounts</a> and inspect any account’s evidence.</p>
+          <p>We tracked 536 accounts, scanned 1,918 posts and checked 1,141 of them against CoinGecko. Each of the <a href="leaderboard.html?record=ranked">41 ranked accounts</a> had at least 10 checked posts.</p>
+          <p>Across 1,439 figures, 203 fell outside tolerance. Those misses came from 186 posts. The other 955 checked posts were clean.</p>
           <p>At 09:21 UTC, <a href="media/havochl.png">one post</a> put Solana’s market cap at $34B and Hyperliquid’s at $18B. CoinGecko’s last readings at 09:00 put Solana within tolerance and Hyperliquid $3.75B below the claim.</p>
           <p>Of five <a href="forecasts.html">dated forecasts</a>, one hit, three missed and one remained open on December 15. The first hourly reading below the $60,000 Bitcoin target was $59,402.03 on November 20. A prediction without a deadline stays unscored. Forecasts never affect account rankings.</p>
         </details>
@@ -140,9 +149,16 @@
     <section class="split" id="how">
       <div>
         <h2>How checks work</h2>
-        <p>Receipts finds claims with pattern matching and checks the numbers with arithmetic. When the data is missing or ambiguous, it leaves the claim unscored.</p>
+        <p>As you scroll, Receipts finds numbers, identifies the asset and looks up the market data for that time. It skips claims without enough evidence.</p>
+        <p class="sample">We sampled posts from <strong>483</strong> of the <strong>536</strong> accounts we track. We checked at least one number for <strong>441</strong> accounts. The <strong>41</strong> with 10 or more checked posts qualified for a rank.</p>
       </div>
       <div class="faq">
+        <details>
+          <summary>Download the evidence</summary>
+          <p>Start with the <a href="posts.csv" download>1,918 posts (CSV)</a>. Each row links to X and lists the outcome. The <a href="figures.csv" download>1,385 comparisons (CSV)</a> include the claim, CoinGecko reading and timestamp for 1,122 posts.</p>
+          <p>Four more posts link to receipts covering 37 figures. For 15 posts we have counts only, covering 17 figures. Together these total 1,439 comparisons across 1,141 checked posts.</p>
+          <p>Price reports are overrepresented. A miss means the available reading fell outside tolerance. Brief moves can happen between readings.</p>
+        </details>
         <details>
           <summary>Which numbers count?</summary>
           <p>Prices must be within 5%. For claims above or below a threshold, the checker allows a 1% margin. For moves with a stated window, the tolerance is 25% of the claim or a fixed number of percentage points, whichever is larger. The floors are 1.5 points for 24 hours, 3 for 7 days and 5 for 30 days. Token market cap, FDV, volume and liquidity use 15%.</p>
@@ -151,14 +167,14 @@
         </details>
         <details>
           <summary>How do account records work?</summary>
-          <p>Each post with at least one checked number counts once. A single miss makes the post unclean. Stale figures count as misses. After ten checked posts, the score uses the lower end of a 90% Wilson interval on the share of clean posts. Larger samples earn more points at the same clean rate.</p>
+          <p>Each post with at least one checked number counts once. A post is clean when all of its checked numbers fall within tolerance. Stale figures count as misses. After ten checked posts, the score uses the lower end of a 90% Wilson interval on the share of clean posts. Larger samples earn more points at the same clean rate.</p>
           <p>In <a href="media/dusts.png">one briefing</a>, five prices held up and six moves missed. All eleven numbers count as one checked post. Votes and Community Notes don’t change the score. Records cover only the posts checked. <a href="forecasts.html">Price forecasts</a> are checked separately against later observations.</p>
         </details>
         <details id="solana">
           <summary>What does a Solana receipt prove?</summary>
           <p>With a wallet configured, Receipts can submit a hash to Solana. A confirmed memo lets you compare a saved result to that hash. It can’t establish that the claim or comparison was correct.</p>
           <p>Account memos make the handle, post ID and counts public. The Solana view reads up to 1,000 recent transactions per configured wallet.</p>
-          <a href="https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet">First devnet receipt <svg aria-hidden="true"><use href="#external"/></svg></a>
+          <a href="https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet">View the $57.76 SOL devnet receipt <svg aria-hidden="true"><use href="#external"/></svg></a>
         </details>
       </div>
     </section>
@@ -180,7 +196,7 @@
         </div>
         <div id="offline">
           <code>bun run demo</code>
-          <p>Replay one check with saved CoinGecko data. No API key, X login or wallet needed.</p>
+          <p>Replay the rankings, dated forecasts and two market cap checks offline. No API key, X login or wallet needed.</p>
           <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
         <div id="chrome">

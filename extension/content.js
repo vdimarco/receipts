@@ -315,6 +315,27 @@
     paint();
   }
 
+  // Credit the data behind the visible figures. A token lookup alone doesn't
+  // make CoinGecko the source of a holder count returned by Solana RPC.
+  function providerCredits(bar, { result, forecasts }) {
+    const used = new Set([...result.verdicts, ...result.context].flatMap(item => item.sources));
+    const market = result.sources.filter(s => used.has(s.id) && /^https:\/\/(?:pro-)?api\.coingecko\.com\/api\/v3\//.test(s.url));
+    if (!market.length && !forecasts?.some(hint => !hint.unavailable)) return;
+    const credits = el("div", "rcpt-credits");
+    const add = (label, url) => {
+      const link = el("a", "", label);
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      credits.append(link);
+    };
+    add("Powered by CoinGecko API", "https://www.coingecko.com/en/api");
+    if (market.some(s => s.url.includes("/api/v3/onchain/"))) {
+      add("On-chain data by GeckoTerminal", "https://www.geckoterminal.com/");
+    }
+    bar.append(credits);
+  }
+
   function render(textEl, body, r) {
     const { result, receipt } = body;
     const sources = new Map(result.sources.map((s) => [s.id, s]));
@@ -354,6 +375,7 @@
     if (body.previousKept) bar.append(el("div", "rcpt-row", "Data was incomplete. The account record keeps the previous check."));
     if (r && result.verdicts.length) accountRows(bar, r);
     for (const hint of body.forecasts ?? []) forecastRow(bar, r, hint);
+    providerCredits(bar, body);
     bar.addEventListener("click", (e) => e.stopPropagation());
     textEl.after(bar);
   }

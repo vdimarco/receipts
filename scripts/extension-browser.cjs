@@ -77,6 +77,9 @@ async function main() {
     await feed.goto("https://x.com/child/status/555555");
     await feed.locator(".rcpt-account").nth(1).waitFor();
     assert.equal(await feed.locator(".rcpt-checks").count(), 2);
+    const credits = feed.locator(".rcpt-bar .rcpt-credits a");
+    assert.equal(await credits.count(), 2);
+    assert.equal(await credits.first().getAttribute("href"), "https://www.coingecko.com/en/api");
     const lines = await feed.locator(".rcpt-account").allTextContents();
     assert.match(lines[0], /@first/);
     assert.match(lines[1], /@second/);
@@ -156,8 +159,24 @@ async function main() {
     await site.emulateMedia({ reducedMotion: "reduce" });
     await site.goto(pathToFileURL("site/index.html").href);
     assert.equal(await site.title(), "Receipts · Check crypto claims on X");
-    await capture(site, "landing", 1536, 1024);
-    await capture(site, "landing-mobile", 375, 812);
+    const coverage = site.locator(".coverage li");
+    const labels = await coverage.allTextContents();
+    const sample = await site.locator("#how .sample strong").allTextContents();
+    await site.evaluate(() => document.fonts.ready);
+    for (const [name, width, height] of [
+      ["landing", 1536, 1024], ["landing-wide", 1536, 768], ["landing-laptop", 1280, 720],
+      ["landing-tablet", 768, 1024], ["landing-small", 320, 568], ["landing-mobile", 375, 812],
+    ]) {
+      await capture(site, name, width, height);
+      const boxes = await coverage.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+      assert.equal(boxes.length, 4);
+      for (const box of boxes) {
+        assert(box.width > 0 && box.height > 0 && box.left >= 0 && box.top >= 0 &&
+          box.right <= width && box.bottom <= height, name + " coverage " + JSON.stringify(box));
+      }
+      assert.equal(new Set(boxes.map(b => b.top)).size, width <= 640 ? 2 : 1);
+      assert.equal(new Set(boxes.map(b => b.left)).size, width <= 640 ? 2 : 4);
+    }
     await site.locator('blockquote a[href="#sol"]').press("Enter");
     await site.locator("#sol[open] p").filter({ hasText: /0\.9% above/ }).waitFor();
     await site.locator('blockquote a[href="#hype"]').click();
@@ -180,12 +199,12 @@ async function main() {
     assert.equal(await video.locator('track[kind="captions"]').getAttribute("src"), "media/receipts-demo.vtt");
     await site.getByText("Demo highlights", { exact: true }).click();
     assert(await site.getByText(/without a deadline/).isVisible());
-    assert(await site.getByText(/1,439 figures across 1,141 posts/).isVisible());
+    assert(await site.getByText(/tracked 536 accounts, scanned 1,918 posts and checked 1,141/).isVisible());
     assert(await site.locator("#demo").getByRole("link", { name: "41 ranked accounts" }).isVisible());
     await site.getByText("Demo highlights", { exact: true }).click();
     await site.getByRole("link", { name: /Explore the checks/ }).click();
     const snapshot = await site.locator("#results").textContent();
-    const postCounts = await site.locator(".hero strong").allTextContents();
+    const postCounts = await site.locator("#results .post-result strong").allTextContents();
     for (const width of [1280, 390, 320]) {
       await site.setViewportSize({ width, height: 844 });
       await site.locator("#results").evaluate(section => section.scrollIntoView());
@@ -216,11 +235,15 @@ async function main() {
     const within = records.reduce((n, a) => n + a.held, 0);
     const major = ranked.filter(a => a.reach?.followers >= 100_000);
     const withMisses = records.reduce((n, a) => n + a.checked - a.clean, 0);
-    assert.deepEqual(postCounts, [count(totals.checked) + " posts", count(withMisses)]);
+    assert.deepEqual(labels, [
+      count(totals.listed) + " accounts tracked", count(totals.posts) + " posts scanned",
+      count(totals.checked) + " posts checked", count(totals.ranked) + " accounts ranked",
+    ]);
+    assert.deepEqual(sample, [totals.sampled, totals.listed, records.filter(a => a.checked > 0).length, totals.ranked].map(count));
+    assert.deepEqual(postCounts, [totals.checked - withMisses, withMisses].map(n => count(n) + " posts"));
     assert(snapshot.includes(count(within + outside) + " numbers checked"));
     assert(snapshot.includes(count(within) + " within tolerance"));
     assert(snapshot.includes(count(outside) + " outside (" + (outside / totals.numbers * 100).toFixed(1) + "%)"));
-    assert(snapshot.includes(count(ranked.length) + " ranked accounts"));
     assert(snapshot.includes(count(major.length) + " with 100K+ followers"));
     assert.match(await site.locator("#sources").textContent(), /65 archived posts.*saved handle alone/);
     assert.equal(totals.listed, records.length);
@@ -361,6 +384,10 @@ async function main() {
     const entries = site.locator("#forecasts details");
     assert.equal(await entries.count(), archive.rows.length);
     assert.equal(await site.locator("#period time").getAttribute("datetime"), archive.asOf);
+    const dated = archive.rows.filter(item => item.deadline);
+    const checks = dated.reduce((sum, item) => sum + item.sampleCount, 0);
+    assert.equal(await site.locator("#period span").textContent(),
+      count(checks) + " hourly checks across " + count(dated.length) + " dated calls");
     await capture(site, "forecasts-mobile", 320, 844);
     const hit = archive.rows.find(item => item.status === "hit");
     const expanded = entries.filter({ hasText: "@" + hit.handle });
@@ -404,6 +431,20 @@ async function main() {
     await site.getByRole("link", { name: "Inspect the Bitcoin forecast" }).click();
     await site.locator("#post-" + hit.id + "[open] .readings").waitFor();
     assert.match(await expanded.innerText(), /59,402\.03/);
+    // A shared forecast must reopen even when a previous filter hid the row.
+    const shared = site.url();
+    await site.getByRole("button", { name: /Misses$/ }).click();
+    assert.equal(await site.evaluate(() => location.hash), "");
+    await find.fill("unknown-account");
+    assert.equal(await entries.count(), 0);
+    await site.evaluate(hash => { location.hash = hash; }, new URL(shared).hash);
+    await expanded.locator(".readings").waitFor();
+    assert.equal(await find.inputValue(), "");
+    assert.equal(await entries.count(), archive.rows.length);
+    assert.equal(await site.locator("#forecasts details[open]").count(), 1);
+    assert.equal(await site.evaluate(() => location.href), shared);
+    await find.fill("@" + hit.handle);
+    assert.equal(await site.evaluate(() => location.hash), "");
     await nav.getByRole("link", { name: "Leaderboard" }).click();
     await site.locator("#board .account").first().waitFor();
     assert.deepEqual(requests, []);

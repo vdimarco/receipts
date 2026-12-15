@@ -22,6 +22,8 @@
 .rcpt-bar .rcpt-row { margin-top: 4px; }
 .rcpt-dim { opacity: 0.7; }
 .rcpt-bar a { color: #1d9bf0; text-decoration: none; }
+.rcpt-credits { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+.rcpt-credits a { color: inherit; text-decoration: underline; text-underline-offset: 3px; font-size: 12px; }
 .rcpt-bar details { margin-top: 6px; }
 .rcpt-bar summary { cursor: pointer; opacity: 0.7; font-size: 12px; }
 .rcpt-bar li { font-family: ui-monospace, Menlo, monospace; font-size: 11px; word-break: break-all; opacity: 0.75; }

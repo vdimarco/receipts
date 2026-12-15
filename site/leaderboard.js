@@ -120,6 +120,9 @@
       const stamp = c.at.slice(0, 10) === post.date ? time(c.at) : c.at.slice(0, 10) + " " + time(c.at);
       line.append(el("span", "Claimed " + direction + amount(c.value) + (c.shorthand ? " (USD assumed)" : "")),
         el("span", "Observed " + amount(c.actual) + " at " + stamp));
+      if (c.match && ((c.cmp === "gte" && c.actual < c.value) || (c.cmp === "lte" && c.actual > c.value))) {
+        line.append(el("small", "Passed within tolerance. This reading did not cross the stated threshold."));
+      }
       if (c.reviewed) line.append(el("small", "Claim identified during review"));
       details.append(line);
     }
@@ -176,6 +179,7 @@
           outcome.append(el("p", kind + " · Author based on the saved handle only"));
         }
         if (p.checks?.length) outcome.append(figures(p));
+        else if (archive && numbers(p) && !p.receipt) outcome.append(el("p", "Saved counts only · No itemized reading available"));
         row.append(source, outcome);
         if (p.receipt) row.append(link("Saved receipt", "https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/examples/" + p.receipt + ".result.json"));
         list.append(row);

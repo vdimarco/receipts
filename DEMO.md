@@ -1,8 +1,10 @@
 # Receipts walkthrough
 
-**203 of 1,439 numbers fell outside tolerance (14.1%)** across **1,141 distinct checked posts** on X. Of those posts, 955 passed every check and 186 had at least one miss.
+**536 accounts tracked · 1,918 posts scanned · 1,141 posts checked · 41 accounts ranked**
 
-[Watch the narrated demo](https://youtu.be/8_1ihCKioQ4) · [Open Receipts](https://receipts-blush.vercel.app) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html)
+Receipts compared 1,439 numbers on X with CoinGecko. **203 fell outside tolerance (14.1%)** and 1,236 held up. Of the checked posts, 955 passed every check and 186 had at least one miss.
+
+[Watch the narrated demo](https://youtu.be/sW6LCJ6bQN8) · [Open Receipts](https://receipts-blush.vercel.app) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html)
 
 ## 1. Inspect a miss
 
@@ -18,7 +20,7 @@ That gives the account one checked post with one miss. Each post counts once, ho
 
 ## 2. Compare records
 
-Open **Leaderboard**. Of **1,918 collected posts**, 1,141 had a number Receipts could check. **41 accounts** reached ten distinct checked posts. The [100K+ followers view](https://receipts-blush.vercel.app/leaderboard.html?record=major) contains **27** of them. Follower counts never affect the [score](README.md#account-scores).
+Open **Leaderboard**. The 536 tracked accounts include 53 on the [watchlist](accounts/crypto-kols.txt) with no posts in this sample. Of the 483 accounts with posts, 441 have at least one check. **41 accounts** qualified for a rank with at least ten distinct checked posts. The [100K+ followers view](https://receipts-blush.vercel.app/leaderboard.html?record=major) contains **27** of them. Follower counts never affect the [score](README.md#account-scores).
 
 1. Search for `@WatcherGuru`. Expand the row, choose **With misses** and open **View figures** on [December 14](https://x.com/WatcherGuru/status/2132606462535016766). The post reported ETH below $1,400 at 22:39 UTC. The 22:00 snapshot showed $1,423.70, outside the 1% threshold margin.
 2. Select that account for comparison. Search for `@CoinDesk`, select it and choose **Compare**. In this sample, @CoinDesk had 12 clean posts out of 12. @WatcherGuru had seven out of 13.

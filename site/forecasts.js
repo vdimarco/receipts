@@ -135,6 +135,13 @@
   }
 
   const rows = report.rows;
+  const dated = rows.filter(row => row.deadline);
+  if (dated.length && dated.every(row => Number.isSafeInteger(row.sampleCount) && row.sampleCount >= 0)) {
+    const checks = dated.reduce((total, row) => total + row.sampleCount, 0);
+    const label = checks.toLocaleString() + (checks === 1 ? " hourly check" : " hourly checks") +
+      " across " + dated.length.toLocaleString() + (dated.length === 1 ? " dated call" : " dated calls");
+    id("period").append(" · ", el("span", label));
+  }
   const search = id("search");
   const controls = new Map();
   let selected = "all";
@@ -146,7 +153,7 @@
     button.setAttribute("aria-controls", "forecasts");
     button.addEventListener("click", () => {
       selected = key;
-      render();
+      applyFilters();
     });
     controls.set(key, button);
     id("outcomes").append(button);
@@ -167,20 +174,34 @@
     note(entries.length ? "" : "No forecasts match these filters. Reset to see the full archive.");
   }
 
-  search.addEventListener("input", render);
+  const postHash = /^#post-\d+$/;
+  function applyFilters() {
+    // A filtered view can hide the linked call. Don't share a stale fragment.
+    if (postHash.test(location.hash)) history.replaceState(history.state, "", location.href.split("#")[0]);
+    render();
+  }
+  function clearFilters() {
+    selected = "all";
+    search.value = "";
+  }
+  search.addEventListener("input", applyFilters);
   id("filters").addEventListener("submit", event => event.preventDefault());
   id("filters").addEventListener("reset", event => {
     event.preventDefault();
-    selected = "all";
-    search.value = "";
-    render();
+    clearFilters();
+    applyFilters();
     search.focus();
   });
   id("archive").hidden = false;
   render();
   function openLinkedForecast() {
-    if (!/^#post-\d+$/.test(location.hash)) return;
-    const item = id(location.hash.slice(1));
+    if (!postHash.test(location.hash)) return;
+    const target = location.hash.slice(1);
+    if (!id(target) && rows.some(row => "post-" + row.id === target)) {
+      clearFilters();
+      render();
+    }
+    const item = id(target);
     if (!item) return;
     for (const row of id("forecasts").children) row.open = row === item;
     item.scrollIntoView({ block: "start" });

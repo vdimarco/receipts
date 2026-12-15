@@ -14,11 +14,17 @@ function leaderboardLines(): string[] {
   const { accounts, minimum } = leaderboardSnapshot();
   const total = (key: "checked" | "held" | "off" | "clean") => accounts.reduce((sum, account) => sum + account[key], 0);
   const count = (n: number) => n.toLocaleString("en-US");
+  const posts = accounts.flatMap(a => a.evidence);
+  const withPosts = accounts.filter(a => a.evidence.length > 0).length;
+  const withChecks = accounts.filter(a => a.checked > 0).length;
   const ranked = accounts.filter(a => a.rank !== undefined).sort((a, b) => a.rank! - b.rank!);
+  assert.equal(new Set(posts.map(p => p.key)).size, posts.length, "Duplicate post in leaderboard");
+  assert.equal(posts.filter(p => p.held || p.off).length, total("checked"), "Checked posts disagree with leaderboard totals");
   return [
     "Receipts · Current leaderboard",
-    `${count(total("checked"))} checked posts · ${count(total("held") + total("off"))} comparisons · ${count(total("off"))} outside tolerance`,
-    `${count(total("clean"))} clean posts · ${ranked.length} ranked accounts · ${minimum} checked posts required to rank`,
+    `${count(accounts.length)} accounts tracked · ${count(posts.length)} posts scanned · ${count(total("checked"))} posts checked · ${count(ranked.length)} accounts ranked`,
+    `${count(withPosts)} accounts with posts · ${count(withChecks)} with checks · ${minimum} checked posts required to rank`,
+    `${count(total("held") + total("off"))} comparisons · ${count(total("off"))} outside tolerance · ${count(total("clean"))} clean posts`,
     "Each post counts once. A clean post passes every checked comparison.",
     ...ranked.slice(0, 2).map(a => `#${a.rank} @${a.handle} · ${a.clean}/${a.checked} clean posts · ${(100 * a.score!).toFixed(1)} points`),
   ];
@@ -33,6 +39,8 @@ async function forecastLines(): Promise<string[]> {
     `Price forecasts · Separate from rankings · ${asOf}`,
     `${dated.length} dated forecasts · ${hits} hit${hits === 1 ? "" : "s"} · ${misses} miss${misses === 1 ? "" : "es"} · ${outcomes("pending")} pending`,
   ];
+  const samples = dated.reduce((n, row) => n + (row.sampleCount ?? 0), 0);
+  lines.push(samples.toLocaleString("en-US") + " hourly checks across the dated forecasts");
   const hit = dated.find(row => row.status === "hit");
   if (hit) {
     const first = hit.observations.find(point => point.role === "hit");

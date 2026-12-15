@@ -2,6 +2,14 @@
 
 [Open the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) and expand an account. Choose **View figures** to compare the claim with the observation. The date links to the original X post. The [100K+ view](https://receipts-blush.vercel.app/leaderboard.html?record=major) includes 27 ranked accounts with 369 checked posts and 443 numerical comparisons between them. The filter keeps each account’s rank across the full sample. Follower counts never change a score.
 
+## Downloadable evidence
+
+Download [posts.csv](../site/posts.csv) and [figures.csv](../site/figures.csv) or rebuild both with `bun run build:leaderboard`. Use `post_url` to connect the two files. The figures table covers 1,385 comparisons on 1,122 posts. Four linked receipt files add 37 figures. The remaining 17 figures are saved counts on 15 posts. No missing observations were inferred. Of 1,918 posts, 777 have no scored figures. The snapshot keeps each original verdict, including seven posts for which the current checker would abstain because the change window was implicit.
+
+Prices and market caps are in USD. Changes use percent over the stated window. The `direction` column uses `eq` for a quoted value, `gte` for a lower bound and `lte` for an upper bound. The flag `within_tolerance` records the verdict. In 357 of 984 directional comparisons, the result passed within the allowed margin without the reading itself crossing the threshold. The `margin_only` flag marks these cases. The `reviewed` flag denotes claims identified during review and `usd_assumed` marks shorthand. Price data powered by [CoinGecko API](https://www.coingecko.com/en/api).
+
+The 536 tracked accounts include the 115-handle watchlist, search results and saved posts. Of those, 483 have posts and 441 have checks. Two of the 41 ranked accounts rely entirely on archived attribution by saved screen name. Of the 616 checked posts from ranked accounts, 525 passed every comparison. Their 808 figures include 708 within tolerance and 100 outside it.
+
 ## What changed
 
 | Sample | Distinct posts | Checked posts | Numbers checked | Held | Missed |

@@ -1,6 +1,7 @@
 // The published snapshot reads only the checked-in examples and roster. Local
 // score exports use an explicit path and a separate, ignored output directory.
 import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { publicCsv } from "./publish-csv.ts";
 import { join } from "node:path";
 import { EXAMPLES, exampleStore } from "../src/example-scores.ts";
 import { parsePosts } from "../src/grade.ts";
@@ -213,6 +214,11 @@ if (import.meta.main) {
       "inter.woff2", "space-grotesk.woff2", "inter-LICENSE.txt", "space-grotesk-LICENSE.txt"]) {
       copyFileSync(join("site", name), join(dir, name));
     }
+  }
+  if (snapshot.archive) {
+    const { posts, figures } = publicCsv(snapshot);
+    writeFileSync(join(dir, "posts.csv"), posts);
+    writeFileSync(join(dir, "figures.csv"), figures);
   }
   const { archive, minimum, accounts } = snapshot;
   const rows = accounts.map(a => "  " + JSON.stringify(a)).join(",\n");
