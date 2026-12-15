@@ -188,8 +188,8 @@ async function main() {
     assert.equal(await site.locator("#offline > code").textContent(), "bun run demo");
     await site.getByRole("link", { name: "Leaderboard", exact: true }).click();
     await site.locator("#board .account").first().waitFor();
-    const records = await site.evaluate(() => leaderboardData.accounts.map(({ handle, checked, clean, rank, score }) =>
-      ({ handle, checked, clean, rank, score })));
+    const records = await site.evaluate(() => leaderboardData.accounts.map(({ handle, group, checked, clean, rank, score, reach }) =>
+      ({ handle, group, checked, clean, rank, score, reach })));
     const ranked = records.filter(a => a.rank);
     const totals = await site.locator(".stats dd").evaluateAll(items =>
       Object.fromEntries(items.map(item => [item.id, Number(item.textContent.replace(/\D/g, ""))])));
@@ -211,9 +211,46 @@ async function main() {
         .map(row => row.getBoundingClientRect()).filter(r => r.top >= 0 && r.bottom <= innerHeight).map(r => r.height));
       assert(visible.length >= 3 && visible.every(h => h >= 44 && h <= 100), width + "px row heights: " + visible);
     }
+    const major = ranked.filter(a => a.reach?.followers >= 100_000);
+    const shortcut = site.locator("#intro a");
+    assert.equal(await shortcut.isVisible(), !!major.length);
+    if (major.length) {
+      await shortcut.click();
+      await site.locator("#board .account").first().waitFor();
+      assert.equal(new URL(site.url()).searchParams.get("record"), "major");
+      assert.equal(await site.locator("#status").inputValue(), "major");
+      assert((await site.locator("#count").textContent()).endsWith(" of " + major.length));
+      await capture(site, "leaderboard-major", 390, 844);
+      const file = site.waitForEvent("download");
+      await site.locator("#export").click();
+      const content = require("node:fs").readFileSync(await (await file).path(), "utf8").trim().split(/\r?\n/);
+      assert.equal(content.length, major.length + 1);
+      assert(content.shift().endsWith(",followers,followers_as_of"));
+      for (const line of content) {
+        const [handle, rank, , , checked, ...fields] = line.split(",");
+        const member = major.find(a => a.handle === handle);
+        assert(member && Number(rank) === member.rank && Number(checked) === member.checked);
+        assert.equal(Number(fields.at(-2)), member.reach.followers);
+        assert.equal(fields.at(-1), member.reach.asOf);
+      }
+      const sample = major.find(a => a.reach.source === "TopKOLs") ?? major[0];
+      await site.locator("#search").fill("@" + sample.handle);
+      const result = site.locator(".account").filter({ has: site.getByText("@" + sample.handle, { exact: true }) });
+      assert.equal(await result.locator(".progress strong").textContent(), "#" + sample.rank + " · " + (sample.score * 100).toFixed(1) + " pts");
+      await result.locator("button").press("Enter");
+      const proof = site.locator(".reach");
+      assert.equal(await proof.locator("a").first().getAttribute("href"), sample.reach.url);
+      assert((await proof.textContent()).includes(sample.reach.followers.toLocaleString("en-US") + " followers"));
+      assert.equal(await proof.locator("time").getAttribute("datetime"), sample.reach.asOf);
+      if (sample.reach.source === "TopKOLs") assert.match(await proof.textContent(), /Data: TopKOLs, https:\/\/topkols\.com/);
+      assert(await site.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await shortcut.click();
+      await site.locator("#board .account").first().waitFor();
+      assert.equal(await site.locator("#status").inputValue(), "all");
+    }
     await refine.click();
     await site.locator("#status").selectOption("publishers");
-    assert.equal(await site.locator("#count").textContent(), "1–12 of 25");
+    assert((await site.locator("#count").textContent()).endsWith(" of " + ranked.filter(a => a.group !== "Market feeds").length));
     assert.equal(await site.locator(".account").filter({ hasText: "Market feed" }).count(), 0);
     await site.locator("#status").selectOption("ranked");
     assert((await site.locator("#count").textContent()).endsWith(" of " + ranked.length));

@@ -16,7 +16,7 @@ Receipts marks prices, moves and market caps while you read X. Hover or focus a 
 
 The 14 Dec 2026 study found 328 claims in 177 posts from 37 accounts. The original checker graded 19 numbers across 17 posts, including two known false matches. No account had more than three checked posts, so none qualify for a rank. See [the archived study](examples/kol-grades.md).
 
-The [live leaderboard](https://receipts-blush.vercel.app/leaderboard.html) ranks 25 publishers and commentators plus two market feeds. The combined sample covers 436 checked posts and 627 numerical comparisons. The [December 15 pilot](docs/PILOT.md) targeted market headlines and used historical CoinGecko observations. Expand an account to see the post links and pilot figures, compare up to three accounts or export the filtered table.
+The [live leaderboard](https://receipts-blush.vercel.app/leaderboard.html?record=major) has 26 ranked X accounts with at least 100,000 followers each. The full board ranks 36 accounts and covers 624 checked posts with 854 numerical comparisons. The [December 15 searches](docs/PILOT.md) targeted market headlines and used historical CoinGecko observations. Expand an account to inspect the post links and figures, compare up to three accounts or export the filtered table.
 
 **How the checker uses CoinGecko**
 

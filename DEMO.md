@@ -40,7 +40,7 @@ Search for `@DefiIgnas`, select **Compare**, then search for `@ScarlettMetaX` an
 
 Reset the filters, choose **With misses** and sort by **Most misses**. Expand `@DustsCapital` to see how many misses matched earlier data and follow the saved receipt. Export the filtered CSV to inspect the counts offline.
 
-The [expanded board](docs/PILOT.md) covers 157 listed accounts. Of the 27 ranked accounts, 25 are publishers or commentators and two are market feeds. The **Ranked without feeds** filter keeps the overall ranks visible.
+Open [Ranked · 100K+ followers](https://receipts-blush.vercel.app/leaderboard.html?record=major) to explore 26 accounts with a combined 353 checked posts. The [expanded board](docs/PILOT.md) ranks 36 of 175 listed accounts. Followers only determine who appears in this view. Overall ranks stay fixed.
 
 ## Optional live extension
 

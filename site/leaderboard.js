@@ -25,9 +25,12 @@
   const pct = a => numbers(a) ? Math.round(100 * accuracy(a)) + "%" : "–";
   const ratio = (n, d) => d ? n + "/" + d : "–";
   const points = a => a.rank ? (a.score * 100).toFixed(1) + " pts" : "Unranked";
+  const isMajor = a => !!a.rank && a.reach?.followers >= 100_000;
+  const majorCount = archive ? accounts.filter(isMajor).length : 0;
   const statuses = {
     all: ["All accounts", () => true],
     ranked: ["Ranked", a => !!a.rank],
+    ...(majorCount ? { major: ["Ranked · 100K+ followers", isMajor] } : {}),
     ...(archive ? { publishers: ["Ranked without feeds", a => !!a.rank && a.group !== "Market feeds"] } : {}),
     qualifying: ["Building a record", a => !a.rank && a.checked > 0],
     misses: ["With misses", a => a.off > 0],
@@ -61,8 +64,28 @@
   }
   id("period").textContent = archive ? "Snapshot · 15 Dec 2026" : "Saved checks · Offline report";
   const intro = (ranked ? "" : "No account has qualified yet. ") +
-    "Ranking requires " + minimum + " checked posts. Open an account to see its evidence.";
-  id("intro").textContent = intro;
+    "Ranking requires " + minimum + " checked posts." + (majorCount ? "" : " Open an account to see its evidence.");
+  const views = {
+    ...(archive ? { publishers: "Market feeds hidden. Overall ranks shown." } : {}),
+    ...(majorCount ? { major: majorCount + " with 100K+ followers · Overall ranks" } : {}),
+  };
+  function showView(record) {
+    const description = id("intro");
+    description.textContent = views[record] ?? intro;
+    if (majorCount) {
+      const inMajorView = record === "major";
+      const shortcut = el("a", inMajorView ? "View all " + accounts.length + " accounts →"
+        : majorCount + " ranked with 100K+ followers →");
+      shortcut.href = inMajorView ? "leaderboard.html" : "?record=major";
+      description.append(" ", shortcut);
+    }
+    if (archive && location.protocol.startsWith("http")) {
+      const url = new URL(location.href);
+      if (Object.hasOwn(views, record)) url.searchParams.set("record", record);
+      else url.searchParams.delete("record");
+      if (url.href !== location.href) history.replaceState(null, "", url);
+    }
+  }
   id("rule").textContent = "After " + minimum + " distinct checked posts, the score is the lower end of a 90% Wilson interval on the share of clean posts, out of 100. Equal displayed scores share a rank. Filtering and sorting preserve ranks across the whole sample.";
   function openMethod() { if (location.hash === "#method") id("method").open = true; }
   window.addEventListener("hashchange", openMethod);
@@ -107,6 +130,20 @@
     const profile = el("div", undefined, "profile");
     profile.append(link("@" + a.handle, "https://x.com/" + a.handle), el("span", a.group));
     cell.append(profile);
+    if (archive && a.reach) {
+      const { followers, source, asOf, url } = a.reach;
+      const audience = el("p", undefined, "reach");
+      const date = el("time", asOf);
+      date.dateTime = asOf;
+      const credit = source === "TopKOLs" ? "" : " · " + source;
+      audience.append(link(followers.toLocaleString("en-US") + " followers" + credit, url), " · ", date);
+      if (source === "TopKOLs") {
+        const attribution = el("small", "Data: TopKOLs, ");
+        attribution.append(link("https://topkols.com", "https://topkols.com"));
+        audience.append(attribution);
+      }
+      cell.append(audience);
+    }
     if (!a.evidence.length) {
       cell.append(el("p", "On the watchlist. No posts were collected for this account."));
       return;
@@ -165,6 +202,7 @@
     }
   }
   const accountsByHandle = new Map(accounts.map(a => [a.handle, a]));
+  const shortCount = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 });
   function addRow(a) {
     const row = el("tr", undefined, "account");
     const header = el("th");
@@ -176,11 +214,16 @@
     toggle.setAttribute("aria-controls", detail.id);
     toggle.setAttribute("aria-expanded", "false");
     toggle.append(el("strong", "@" + a.handle));
-    if (a.group === "Market feeds") toggle.append(el("small", "Market feed"));
+    const audience = id("status").value === "major" && a.reach
+      ? shortCount.format(a.reach.followers) + " followers" : "";
+    if (audience) toggle.append(el("small", audience));
+    else if (a.group === "Market feeds") toggle.append(el("small", "Market feed"));
     else if (a.name && a.name !== a.handle) toggle.append(el("small", a.name));
     const summary = a.checked ? ratio(a.clean, a.checked) + " clean posts" :
       (a.evidence.length ? a.evidence.length + (a.evidence.length === 1 ? " post" : " posts") : "Watchlist");
-    toggle.append(el("span", (a.group === "Market feeds" ? "Feed · " : "") + summary, "compactMeta"));
+    const meta = audience ? ratio(a.clean, a.checked) + " clean · " + audience
+      : (a.group === "Market feeds" ? "Feed · " : "") + summary;
+    toggle.append(el("span", meta, "compactMeta"));
     toggle.onclick = () => {
       detail.hidden = !detail.hidden;
       toggle.setAttribute("aria-expanded", String(!detail.hidden));
@@ -256,18 +299,7 @@
   refine.onclick = () => refine.setAttribute("aria-expanded", String(refine.getAttribute("aria-expanded") !== "true"));
   function refresh() {
     const changed = [...id("filterOptions").querySelectorAll("select")].filter(select => select.selectedIndex > 0).length;
-    if (archive) {
-      const withoutFeeds = id("status").value === "publishers";
-      id("intro").textContent = withoutFeeds
-        ? "Showing ranked publishers and commentators. Ranks include two market feeds hidden here."
-        : intro;
-      if (location.protocol.startsWith("http")) {
-        const url = new URL(location.href);
-        if (withoutFeeds) url.searchParams.set("record", "publishers");
-        else url.searchParams.delete("record");
-        if (url.href !== location.href) history.replaceState(null, "", url);
-      }
-    }
+    showView(id("status").value);
     refine.firstChild.textContent = changed ? "Filters (" + changed + ") " : "Filters ";
     const query = id("search").value.trim().replace(/^@/, "").toLowerCase();
     const group = id("group").value;
@@ -311,10 +343,10 @@
   };
   id("export").onclick = () => {
     // Keep the numeric columns unformatted and omit free text from spreadsheet cells.
-    const rows = [["handle","rank","points","posts","checked_posts","clean_posts","held","off","accuracy_pct","stale","unverified","opinion_or_history"]];
+    const rows = [["handle","rank","points","posts","checked_posts","clean_posts","held","off","accuracy_pct","stale","unverified","opinion_or_history","followers","followers_as_of"]];
     for (const a of matches) rows.push([a.handle, a.rank, a.rank ? (a.score * 100).toFixed(1) : "",
       a.evidence.length, a.checked, a.clean, a.held, a.off, numbers(a) ? (100 * accuracy(a)).toFixed(2) : "",
-      a.olderData, a.unknown, a.opinion]);
+      a.olderData, a.unknown, a.opinion, a.reach?.followers, a.reach?.asOf]);
     const file = new Blob([rows.map(row => row.join(",")).join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
     const href = URL.createObjectURL(file);
     const anchor = el("a");
@@ -323,6 +355,7 @@
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
-  if (archive && new URLSearchParams(location.search).get("record") === "publishers") id("status").value = "publishers";
+  const requested = new URLSearchParams(location.search).get("record");
+  if (Object.hasOwn(views, requested)) id("status").value = requested;
   refresh();
 })();

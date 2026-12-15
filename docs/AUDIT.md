@@ -87,7 +87,7 @@ Playwright checked the local site in two Chromium builds across 29 viewport widt
 
 ### December 15 pilot
 
-The [pilot audit](PILOT.md) records the additional 563 posts, review decisions and limitations of the historical observations. The combined board has 27 ranked accounts and preserves the ten-post threshold. The compact mobile view keeps rank, score and clean-post counts visible. Expanding a row restores the other metrics and the underlying post links.
+The [pilot audit](PILOT.md) covers both additional batches, review decisions and limitations of the historical observations. The combined board has 36 ranked accounts and preserves the ten-post threshold. On December 15, 26 ranked accounts had at least 100,000 followers each. The compact mobile view keeps rank, score and clean-post counts visible. Expanding a row restores the other metrics and the underlying post links.
 
 ### Expanded leaderboard before the pilot
 
