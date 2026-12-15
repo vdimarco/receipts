@@ -9,12 +9,6 @@
   <link rel="icon" href="brand.svg">
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="leaderboard.css">
-  <style>
-    /* A private report only includes the leaderboard files. */
-    #study[hidden] + a { display: none; }
-    nav.wrap { flex-wrap: wrap; row-gap: 10px; }
-    @media (max-width: 400px) { #study { display: none; } }
-  </style>
   <script defer src="leaderboard-data.js"></script>
   <script defer src="leaderboard.js"></script>
 </head>
@@ -22,8 +16,7 @@
   <nav class="wrap" aria-label="Main">
     <a class="brand" id="home" href="https://github.com/vdimarco/receipts/tree/codex/long-tail-2026"><img src="brand.svg" alt="" width="31" height="31">Receipts</a>
     <a href="#method" id="explain">How it works</a>
-    <a href="index.html#results" id="study" hidden>Original study</a>
-    <a href="forecasts.html">Forecasts</a>
+    <a href="forecasts.html" id="forecasts" hidden>Forecasts</a>
   </nav>
   <main class="wrap">
     <header>
@@ -39,7 +32,7 @@
         <div><dt>Ranked<span> accounts</span></dt><dd id="ranked"></dd></div>
       </dl>
     </header>
-    <noscript>This interactive table requires JavaScript. <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/examples/kol-grades.md">Read the original study</a>.</noscript>
+    <noscript>Enable JavaScript to search the leaderboard and compare account records.</noscript>
     <form id="filters" role="search" aria-label="Filter accounts">
       <label><span>Find an account</span><input type="search" id="search" placeholder="Name or @handle" autocomplete="off" spellcheck="false"></label>
       <button type="button" id="refine" aria-expanded="false" aria-controls="filterOptions">Filters <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h5m4 0h9M3 16h10m4 0h4"/><circle cx="10" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg></button>
@@ -86,12 +79,10 @@
       <p>A clean 22-number briefing counts as one post. Ten clean posts out of ten score 78.7 points. Fifty out of fifty score 94.9. Both samples have perfect records, but the larger one provides more evidence.</p>
       <p>Opinions, forecasts, unverified claims, votes and Community Notes cannot change the score. The selection of posts may be uneven. This board describes only the sample, and says nothing about forecasting ability.</p>
       <div id="sources" hidden>
-        <p>The <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/accounts/crypto-kols.txt">watchlist</a> has 115 handles. The study collected 614 posts from 55 of them. A separate set of <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/examples/leaderboard.md">four saved receipts</a> adds four more accounts. An account without posts has no data in this archive.</p>
-        <p>The December 15 pilot added 563 posts from 50 accounts. Searches targeted market reports from the previous 30 days, then price headlines going back up to 330 days. A follow-up added 220 distinct posts from 24 accounts. Hermes helped find posts. Only the original X posts and historical market observations supplied evidence for these checks.</p>
-        <p>We added 452 checked posts from X Radar and X Search and 65 from a saved archive of public X posts. The archive identifies authors by saved handles alone. Both samples favor price reports. The 100K+ filter shows 27 of 41 ranked accounts with a recorded audience of that size. Follower counts come from X on December 15, 2026. They determine eligibility for this filter only. Everyone keeps their overall rank.</p>
-        <p>Open <b>View figures</b> to inspect a price check. The latest <a href="https://www.coingecko.com/">CoinGecko</a> observation at or before the post can be up to two hours old. It can miss brief price crossings. A miss means the sampled figure differed beyond tolerance. It does not establish that a post was false.</p>
-        <p>Prices use a 5% tolerance. Thresholds allow a 1% margin and market caps allow 15%. Some claims were identified during review, including BTC prices quoted in thousands with USD assumed. <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/docs/PILOT.md">Pilot method and sources</a></p>
-        <p>The expanded board uses the original per-post counts with two documented false matches removed. The $SPY fund price and one-year Bitcoin move appear as exclusions in their post histories. Other historical verdicts have not been rechecked. A listing does not confirm a person’s identity.</p>
+        <p>Searches on X favored price reports. For <strong>65 archived posts</strong>, attribution relies on the saved handle alone. A listing does not confirm the author’s identity.</p>
+        <p>The 100K+ filter uses follower counts recorded on December 15, 2026. Audience size has no effect on rank.</p>
+        <p>Open <b>View figures</b> to inspect a price check. The last <a href="https://www.coingecko.com/">CoinGecko</a> reading at or before the post can be up to two hours old. It can miss brief price crossings. A miss means the figure fell outside tolerance. It does not establish that a post was false.</p>
+        <p>Prices use a 5% tolerance. Thresholds allow a 1% margin and market caps allow 15%. Some checks rely on manual review, including Bitcoin prices quoted in thousands with USD assumed. Two false matches, a fund price and a one-year return, are excluded from the totals and marked in the post histories.</p>
       </div>
     </details>
     <dialog id="comparison" aria-labelledby="dialogTitle">

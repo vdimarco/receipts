@@ -3,10 +3,46 @@ import { strict as assert } from "node:assert";
 import { join } from "node:path";
 import { check, type CheckResult } from "../src/check.ts";
 import { EXAMPLES } from "../src/example-scores.ts";
+import { fmtUsd } from "../src/fig.ts";
 import type { CallRecord } from "../src/ledger.ts";
-import { loadStore, MIN_POSTS, scoreAccounts, wilsonLower } from "../src/scores.ts";
+import { replayForecasts } from "./build-forecasts.ts";
+import { leaderboardSnapshot } from "./build-leaderboard.ts";
 
 const examples = join(import.meta.dir, "../examples");
+
+function leaderboardLines(): string[] {
+  const { accounts, minimum } = leaderboardSnapshot();
+  const total = (key: "checked" | "held" | "off" | "clean") => accounts.reduce((sum, account) => sum + account[key], 0);
+  const count = (n: number) => n.toLocaleString("en-US");
+  const ranked = accounts.filter(a => a.rank !== undefined).sort((a, b) => a.rank! - b.rank!);
+  return [
+    "Receipts · Current leaderboard",
+    `${count(total("checked"))} checked posts · ${count(total("held") + total("off"))} comparisons · ${count(total("off"))} outside tolerance`,
+    `${count(total("clean"))} clean posts · ${ranked.length} ranked accounts · ${minimum} checked posts required to rank`,
+    "Each post counts once. A clean post passes every checked comparison.",
+    ...ranked.slice(0, 2).map(a => `#${a.rank} @${a.handle} · ${a.clean}/${a.checked} clean posts · ${(100 * a.score!).toFixed(1)} points`),
+  ];
+}
+
+async function forecastLines(): Promise<string[]> {
+  const { asOf, rows } = replayForecasts(await Bun.file(join(examples, "forecast-observations.json")).json());
+  const dated = rows.filter(row => row.deadline !== null);
+  const outcomes = (status: "hit" | "miss" | "pending") => dated.filter(row => row.status === status).length;
+  const hits = outcomes("hit"), misses = outcomes("miss");
+  const lines = [
+    `Price forecasts · Separate from rankings · ${asOf}`,
+    `${dated.length} dated forecasts · ${hits} hit${hits === 1 ? "" : "s"} · ${misses} miss${misses === 1 ? "" : "es"} · ${outcomes("pending")} pending`,
+  ];
+  const hit = dated.find(row => row.status === "hit");
+  if (hit) {
+    const first = hit.observations.find(point => point.role === "hit");
+    assert(first, "Missing price observation for a resolved forecast");
+    const op = hit.direction === "down" ? hit.strict ? "<" : "≤" : hit.strict ? ">" : "≥";
+    lines.push(`@${hit.handle} · ${hit.asset} ${op} ${fmtUsd(hit.target)} by ${hit.deadline!.slice(0, 10)} UTC`,
+      `First observed hit · ${fmtUsd(first.price)} at ${first.at} · ${hit.postUrl}`);
+  }
+  return lines;
+}
 
 export async function demo(): Promise<string> {
   const saved: CheckResult = await Bun.file(join(examples, "havochl.result.json")).json();
@@ -33,6 +69,8 @@ export async function demo(): Promise<string> {
   assert.deepEqual(claims(result), claims(saved), "Replay disagrees with the archived verdicts");
   assert.deepEqual(result.counts, { checks: 1, off: 1, unknown: 0, vague: 1 });
   const lines = [
+    ...leaderboardLines(), "",
+    ...await forecastLines(), "",
     "Receipts · Offline replay of saved CoinGecko data",
     `@Havochl_ · ${saved.postedAt} · ${result.url}`,
     "Reconstructed claims from examples/havochl.result.json",
@@ -41,7 +79,7 @@ export async function demo(): Promise<string> {
   const trace: string[] = [];
   for (const v of result.verdicts) {
     if (v.status === "vague") {
-      lines.push(`~ ${v.token} target ${v.anchor} · Forecast excluded from scoring`);
+      lines.push(`~ ${v.token} target ${v.anchor} · Forecast excluded from scoring (no deadline)`);
       continue;
     }
     const label = v.status === "checks" ? "✓ Held" : "✗ Off";
@@ -55,20 +93,7 @@ export async function demo(): Promise<string> {
     }
   }
 
-  const accounts = scoreAccounts(loadStore(join(examples, "kol-results.json")));
-  const posts = accounts.reduce((n, a) => n + a.checkedPosts, 0);
-  const numbers = accounts.reduce((n, a) => n + a.numbers, 0);
-  const most = Math.max(...accounts.map(a => a.checkedPosts));
-  const ranked = accounts.filter(a => a.ranked).length;
-  const perfect = (n: number) => `${n}/${n} clean posts → ${(100 * wilsonLower(n, n)).toFixed(1)} points`;
-  return [
-    ...lines, "", "Historical requests · examples/havochl.calls.json", ...trace,
-    "", "Archived study · examples/kol-results.json",
-    `${accounts.length} accounts · ${posts} checked posts · ${numbers} checked numbers · ${ranked} ranked`,
-    `The largest sample was ${most} checked posts. Ranking requires ${MIN_POSTS}. Each post counts once.`,
-    "", "Fictional comparison · More evidence at the same clean rate",
-    `${perfect(10)}  |  ${perfect(50)}`,
-  ].join("\n");
+  return [...lines, "", "Historical requests · examples/havochl.calls.json", ...trace].join("\n");
 }
 
 if (import.meta.main) console.log(await demo());

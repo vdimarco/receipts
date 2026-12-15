@@ -6,7 +6,7 @@
   <title>Receipts · Check crypto claims on X</title>
   <meta name="description" content="A Chrome extension that checks prices, moves and market caps in posts on X against CoinGecko. Inspect the data behind each mark.">
   <meta property="og:title" content="Receipts · Check crypto claims on X">
-  <meta property="og:description" content="Explore 1,141 checked posts and see which price predictions came true. Watch the one-minute demo or open a receipt.">
+  <meta property="og:description" content="Across 1,141 posts, 203 figures fell outside tolerance. Compare 41 ranked accounts and see which price forecasts came true.">
   <meta property="og:image" content="https://receipts-blush.vercel.app/media/poster.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#090d0e">
@@ -27,8 +27,6 @@
     }
   </style>
   <script defer src="site.js"></script>
-  <script defer src="study-data.js"></script>
-  <script defer src="study.js"></script>
 </head>
 <body id="top">
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -49,7 +47,7 @@
     <header class="hero">
       <div>
         <h1>Check crypto<br>claims on X<br><span>as you scroll.</span></h1>
-        <p>A Chrome extension that checks prices, moves and market caps against CoinGecko, right under each post. Revisit dated predictions to see how they turned out.</p>
+        <p>Of <strong>1,141 posts</strong> we checked, <strong>186</strong> had at least one number outside tolerance. Our Chrome extension shows the CoinGecko evidence under each post.</p>
         <div class="actions">
           <a class="watch" href="#demo">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M3 2a1 1 0 0 1 1.5-.9l14 8a1 1 0 0 1 0 1.8l-14 8A1 1 0 0 1 3 18Z"/></svg>
@@ -96,31 +94,39 @@
       </div>
     </header>
 
-    <section class="snapshot" aria-label="15 December 2026 snapshot">
+    <section id="results" class="snapshot" aria-label="Results as of 15 December 2026">
       <div>
-        <p class="micro">At publication · 15 Dec 2026 snapshot</p>
-        <h3>1,141 posts checked</h3>
-        <p>We compared 1,439 figures with <a href="https://www.coingecko.com/">CoinGecko</a> data. Each post counts once, even when it quotes several prices.</p>
-        <a href="leaderboard.html">Inspect the rankings <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+        <p class="micro">At publication · 15 Dec 2026</p>
+        <h2>1,439 numbers checked</h2>
+        <div class="breakdown">
+          <div class="bar" aria-hidden="true"></div>
+          <span><strong>1,236</strong> within tolerance</span>
+          <span><strong>203</strong> outside (14.1%)</span>
+        </div>
+        <div class="explore">
+          <a href="leaderboard.html?record=ranked">Compare 41 ranked accounts <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+          <a href="leaderboard.html?record=major">27 with 100K+ followers <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+        </div>
       </div>
       <div>
-        <p class="micro">In hindsight · 15 Dec 2026, 16:00 UTC</p>
-        <h3>Did Bitcoin fall below $60,000?</h3>
-        <p>It did. After the prediction, the first hourly reading below the target was $59,402.03 on November 20.</p>
-        <a href="forecasts.html#post-2086718408121299318">Inspect the Bitcoin forecast <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+        <p class="micro">Forecast made · 10 Aug 2026</p>
+        <h2>Did Bitcoin fall below $60,000?</h2>
+        <p>Yes. Bitcoin stood at <strong>$65,248.67</strong> just before the call. The first hourly reading below the target came on November 20 at <strong>$59,402.03</strong>.</p>
+        <div class="explore">
+          <a href="forecasts.html#post-2086718408121299318">Inspect the Bitcoin forecast <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+        </div>
       </div>
     </section>
 
     <section class="split" id="demo">
       <div>
         <h2>See it in your feed.</h2>
-        <p>Hover or focus a highlighted number on X to see the comparison. Open the sources below the post to trace it back to CoinGecko.</p>
+        <p>Hover or focus a highlighted price, move or market cap on X. Open the sources below the post to trace the comparison back to CoinGecko.</p>
         <details class="transcript">
-          <summary>Read the demo</summary>
-          <p>In <a href="media/havochl.png">one post</a>, the $34B Solana market cap checks out. The $18B Hyperliquid claim misses. The $1,000 HYPE target has no deadline. Receipts checks <a href="forecasts.html">dated predictions</a> separately.</p>
-          <p>The post appeared at 09:21 UTC. The most recent CoinGecko observations available before it were from 09:00. Each mark links to the source behind the comparison.</p>
-          <p>In the first study, 17 posts had checkable numbers. No account qualified for a rank. Even @DefiIgnas, with three clean posts, needed seven more checked posts.</p>
-          <p>With an optional Solana memo, you can tell whether a saved result has changed. We’ve since checked 1,141 posts. Run <code>bun run demo</code> to replay the first example offline.</p>
+          <summary>Demo highlights</summary>
+          <p>We checked 1,439 figures across 1,141 posts on X. Of those figures, 203 fell outside tolerance. See the <a href="leaderboard.html?record=ranked">41 ranked accounts</a> and inspect any account’s evidence.</p>
+          <p>At 09:21 UTC, <a href="media/havochl.png">one post</a> put Solana’s market cap at $34B and Hyperliquid’s at $18B. CoinGecko’s last readings at 09:00 put Solana within tolerance and Hyperliquid $3.75B below the claim.</p>
+          <p>Of five <a href="forecasts.html">dated forecasts</a>, one hit, three missed and one remained open on December 15. The first hourly reading below the $60,000 Bitcoin target was $59,402.03 on November 20. A prediction without a deadline stays unscored. Forecasts never affect account rankings.</p>
         </details>
       </div>
       <video width="1280" height="720" poster="media/poster.jpg" controls preload="none" playsinline aria-label="Receipts on X, one-minute narrated demo">
@@ -129,48 +135,6 @@
         <track kind="captions" src="media/receipts-demo.vtt" srclang="en" label="English">
         <a href="media/receipts-demo.mp4">Download the demo</a>
       </video>
-    </section>
-
-    <section id="results">
-      <p class="micro">Archived study · 14 Dec 2026</p>
-      <h2>19 of 328 claims got a verdict.</h2>
-      <p>Receipts scanned 614 posts on X. Most claims were opinions, forecasts or references to the past.</p>
-      <div class="counts">
-        <div><strong>285</strong>Opinion, forecast or history</div>
-        <div><strong>24</strong>Unverified</div>
-        <div><strong>18</strong>Marked as held</div>
-        <div><strong>1</strong>Marked as off</div>
-      </div>
-      <div class="chart" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div class="study">
-        <div>
-          <h3>41 accounts now ranked</h3>
-          <p>Each ranked account has at least ten checked posts. On December 15, 27 of them had 100,000 or more followers.</p>
-          <p>Expand an account to inspect the posts. A post is clean when all its checked numbers held up.</p>
-          <p class="note">These original counts include two false matches, a fund price and a one-year return. Both cases are now covered by tests.</p>
-          <a class="full-board" href="leaderboard.html?record=major">See the 27 accounts with 100K+ followers <svg aria-hidden="true"><use href="#chevron"/></svg></a>
-          <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/examples/kol-results.json">Original records <svg aria-hidden="true"><use href="#external"/></svg></a>
-        </div>
-        <div class="records" id="records" hidden>
-          <div class="filter">
-            <label for="find">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-              <input type="search" id="find" aria-label="Explore the 37 accounts" placeholder="Find an account" autocomplete="off" spellcheck="false" maxlength="16">
-            </label>
-            <span>37 accounts</span>
-          </div>
-          <table aria-label="Archived checks by account">
-            <thead><tr><th>Account</th><th>Clean posts</th><th>Numbers held</th></tr></thead>
-            <tbody id="entries"></tbody>
-          </table>
-          <div class="pages">
-            <span id="count" role="status"></span>
-            <button id="prev"><svg aria-hidden="true"><use href="#chevron"/></svg> Previous</button>
-            <button id="next">Next <svg aria-hidden="true"><use href="#chevron"/></svg></button>
-          </div>
-        </div>
-        <noscript><a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/examples/kol-grades.md">Open the account report</a></noscript>
-      </div>
     </section>
 
     <section class="split" id="how">

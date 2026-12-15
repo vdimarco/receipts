@@ -1,6 +1,6 @@
 main { padding-bottom: 60px; }
 .selection[hidden], #pager[hidden] { display: none; }
-nav { border-bottom: 1px solid var(--rule); }
+nav { flex-wrap: wrap; row-gap: 10px; border-bottom: 1px solid var(--rule); }
 header { padding-top: clamp(32px, 4vw, 60px); }
 h1 { font-size: clamp(2.55rem, 5.1vw, 4.65rem); }
 #intro { font-size: clamp(1rem, 1.25vw, 1.2rem); }
@@ -127,7 +127,6 @@ h3 { font-size: 1.12rem; letter-spacing: -.025em; color: var(--mint); overflow-w
   .pages { font-size: .9rem; }
 }
 @media (max-width: 360px) {
-  #study { display: none; }
   .stats { grid-template-columns: 1fr 1fr; }
   .utilities { font-size: .76rem; }
   .stats div:nth-child(odd) { padding-left: 0; border: 0; }

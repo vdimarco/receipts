@@ -60,13 +60,13 @@
   for (const [key, value] of Object.entries(stats)) id(key).textContent = value.toLocaleString();
   if (archive) {
     id("home").href = "index.html";
-    id("study").hidden = id("sources").hidden = false;
+    id("forecasts").hidden = id("sources").hidden = false;
   }
   id("period").textContent = archive ? "Snapshot · 15 Dec 2026" : "Saved checks · Offline report";
   const intro = (ranked ? "" : "No account has qualified yet. ") +
     "Ranking requires " + minimum + " checked posts." + (majorCount ? "" : " Open an account to see its evidence.");
   const views = {
-    ...(archive ? { publishers: "Market feeds hidden. Overall ranks shown." } : {}),
+    ...(archive ? { ranked: intro, publishers: "Market feeds hidden. Overall ranks shown." } : {}),
     ...(majorCount ? { major: majorCount + " with 100K+ followers · Overall ranks" } : {}),
   };
   function showView(record) {

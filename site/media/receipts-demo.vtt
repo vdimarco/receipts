@@ -1,70 +1,76 @@
 WEBVTT
 
-00:00.160 --> 00:02.450
-One post. Two market caps.
+00:00.380 --> 00:02.970
+One in seven numbers we checked was off.
 
-00:02.570 --> 00:04.440
-One’s off by billions.
+00:03.180 --> 00:05.220
+That’s 203 misses
 
-00:04.640 --> 00:05.930
-Hover over Solana.
+00:05.240 --> 00:08.730
+across 1,141 posts on X.
 
-00:06.010 --> 00:07.830
-Receipts checks CoinGecko,
+00:09.460 --> 00:11.910
+Receipts checks crypto claims
 
-00:07.880 --> 00:11.470
-and that $34 billion figure
-is within one percent.
+00:11.930 --> 00:13.990
+against CoinGecko as you scroll.
 
-00:11.750 --> 00:12.970
+00:14.640 --> 00:15.890
+Take this post.
+
+00:16.080 --> 00:17.620
+Solana’s market cap?
+
+00:17.730 --> 00:19.360
+$34 billion.
+
+00:19.820 --> 00:21.610
+That’s within one percent.
+
+00:21.970 --> 00:23.340
 But look at HYPE.
 
-00:13.190 --> 00:15.250
+00:23.540 --> 00:25.270
 The post says $18 billion.
 
-00:15.430 --> 00:18.260
-CoinGecko shows $14.25 billion.
+00:25.690 --> 00:27.660
+The last reading before publication?
 
-00:18.940 --> 00:21.830
-That $1,000 target? No deadline.
+00:27.950 --> 00:29.650
+Fourteen and a quarter.
 
-00:22.050 --> 00:24.330
-We check dated predictions separately.
+00:29.910 --> 00:32.940
+A gap of $3.75 billion.
 
-00:25.000 --> 00:26.370
-Timing matters.
+00:33.430 --> 00:36.320
+41 accounts qualified for the leaderboard.
 
-00:26.750 --> 00:28.920
-The post went up at 9:21.
+00:36.590 --> 00:38.990
+Open any record to see the evidence.
 
-00:29.260 --> 00:33.330
-Receipts uses the last CoinGecko
-reading before that, at nine.
+00:39.530 --> 00:41.570
+Predictions get a separate test.
 
-00:33.860 --> 00:36.830
-In our first study, we checked 17 posts.
+00:41.930 --> 00:44.430
+Would Bitcoin fall below $60,000?
 
-00:37.100 --> 00:39.160
-Nobody qualified for a ranking.
+00:44.890 --> 00:46.990
+On November 20th, it did.
 
-00:39.770 --> 00:41.630
-Three clean posts are a start.
+00:47.350 --> 00:48.980
+Of five dated calls,
 
-00:41.990 --> 00:44.320
-You need 10 checked posts to rank.
+00:49.000 --> 00:50.740
+one hit, three missed,
 
-00:45.020 --> 00:47.670
-Save a fingerprint of the result on Solana.
+00:50.810 --> 00:52.320
+and one was still open.
 
-00:48.000 --> 00:50.870
-If the record changes,
-the hashes won’t match.
+00:52.730 --> 00:55.520
+You can even verify a saved result on Solana.
 
-00:52.170 --> 00:54.720
-We’ve now checked over 1,000 posts.
+00:55.810 --> 00:56.980
+Pick a post.
 
-00:55.530 --> 00:57.030
-To replay this one offline,
-
-00:57.240 --> 00:59.250
-type bun run demo.
+00:57.020 --> 00:58.580
+Check the receipts.

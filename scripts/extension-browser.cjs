@@ -177,36 +177,26 @@ async function main() {
       const player = document.querySelector("video");
       return !player.seeking && player.currentTime >= 45 && player.readyState >= 2;
     });
+    assert.equal(await video.locator('track[kind="captions"]').getAttribute("src"), "media/receipts-demo.vtt");
+    await site.getByText("Demo highlights", { exact: true }).click();
+    assert(await site.getByText(/without a deadline/).isVisible());
+    assert(await site.getByText(/1,439 figures across 1,141 posts/).isVisible());
+    assert(await site.locator("#demo").getByRole("link", { name: "41 ranked accounts" }).isVisible());
+    await site.getByText("Demo highlights", { exact: true }).click();
     await site.getByRole("link", { name: /Explore the checks/ }).click();
-    await site.locator("#records").waitFor();
-    assert.equal(await site.locator("#count").textContent(), "1–5 of 37");
-    await site.locator("#next").click();
-    assert.equal(await site.locator("#count").textContent(), "6–10 of 37");
-    await site.locator("#prev").click();
-    await site.locator("#records").scrollIntoViewIfNeeded();
-    await capture(site, "archive", 1280, 900);
-    const search = site.getByLabel("Explore the 37 accounts");
-    await search.fill("@defiignas");
-    const account = site.getByRole("button", { name: "@DefiIgnas" });
-    await account.press("Enter");
-    const links = site.locator("#record-DefiIgnas a");
-    assert.equal(await links.count(), 3);
-    assert.equal(await links.first().getAttribute("href"), "https://x.com/DefiIgnas/status/2128416674290475495");
-    for (const width of [390, 320]) {
+    const snapshot = await site.locator("#results").textContent();
+    const postCounts = await site.locator(".hero strong").allTextContents();
+    for (const width of [1280, 390, 320]) {
       await site.setViewportSize({ width, height: 844 });
-      await site.locator("#records").scrollIntoViewIfNeeded();
-      await capture(site, "archive-" + width, width, 844);
+      await site.locator("#results").evaluate(section => section.scrollIntoView());
+      await capture(site, "snapshot-" + width, width, 844);
     }
-    await account.click();
-    assert.equal(await links.first().isVisible(), false);
-    await search.fill("balajis");
-    await site.getByRole("button", { name: "@balajis" }).click();
-    await site.getByText(/No checked numbers/).waitFor();
-    await search.fill("nomatchzz");
-    assert.equal(await site.locator("#count").textContent(), "No matches");
-    assert(await site.locator("#next").isDisabled());
-    await search.clear();
-    assert.equal(await site.locator("#count").textContent(), "1–5 of 37");
+    for (const filter of ["ranked", "major"]) {
+      await site.locator('#results a[href="leaderboard.html?record=' + filter + '"]').click();
+      await site.locator("#board .account").first().waitFor();
+      assert.equal(await site.locator("#status").inputValue(), filter);
+      await site.locator("#home").click();
+    }
     await site.getByRole("link", { name: "Set up", exact: true }).click();
     await site.locator("#offline").waitFor();
     await site.getByRole("button", { name: "Chrome extension" }).click();
@@ -216,11 +206,23 @@ async function main() {
     assert.equal(await site.locator("#offline > code").textContent(), "bun run demo");
     await site.getByRole("link", { name: "Leaderboard", exact: true }).click();
     await site.locator("#board .account").first().waitFor();
-    const records = await site.evaluate(() => leaderboardData.accounts.map(({ handle, group, checked, clean, rank, score, reach }) =>
-      ({ handle, group, checked, clean, rank, score, reach })));
+    const records = await site.evaluate(() => leaderboardData.accounts.map(({ handle, group, checked, clean, rank, score, reach, held, off }) =>
+      ({ handle, group, checked, clean, rank, score, reach, held, off })));
     const ranked = records.filter(a => a.rank);
     const totals = await site.locator(".stats dd").evaluateAll(items =>
       Object.fromEntries(items.map(item => [item.id, Number(item.textContent.replace(/\D/g, ""))])));
+    const count = n => n.toLocaleString("en-US");
+    const outside = records.reduce((n, a) => n + a.off, 0);
+    const within = records.reduce((n, a) => n + a.held, 0);
+    const major = ranked.filter(a => a.reach?.followers >= 100_000);
+    const withMisses = records.reduce((n, a) => n + a.checked - a.clean, 0);
+    assert.deepEqual(postCounts, [count(totals.checked) + " posts", count(withMisses)]);
+    assert(snapshot.includes(count(within + outside) + " numbers checked"));
+    assert(snapshot.includes(count(within) + " within tolerance"));
+    assert(snapshot.includes(count(outside) + " outside (" + (outside / totals.numbers * 100).toFixed(1) + "%)"));
+    assert(snapshot.includes(count(ranked.length) + " ranked accounts"));
+    assert(snapshot.includes(count(major.length) + " with 100K+ followers"));
+    assert.match(await site.locator("#sources").textContent(), /65 archived posts.*saved handle alone/);
     assert.equal(totals.listed, records.length);
     assert.equal(totals.ranked, ranked.length);
     assert(totals.listed > 119 && totals.sampled > 59 && totals.ranked >= 25);
@@ -229,6 +231,15 @@ async function main() {
     assert.equal(await site.locator(".selection").isVisible(), false);
     await site.evaluate(() => scrollTo(0, 0));
     await capture(site, "leaderboard", 1440, 1000);
+    const topAccount = site.locator("#board .account button").first();
+    await topAccount.click();
+    assert.equal(await site.locator(".history li a:first-child").count(), 5);
+    await site.locator("#board").evaluate(table => table.scrollIntoView());
+    await capture(site, "leaderboard-expanded", 1440, 1000);
+    await site.locator(".history .figures summary").first().click();
+    await capture(site, "leaderboard-observations", 1440, 1000);
+    await topAccount.click();
+    await site.evaluate(() => scrollTo(0, 0));
     const refine = site.locator("#refine");
     assert(await refine.isHidden() && await site.locator("#status").isVisible());
     for (const width of [320, 390]) {
@@ -239,7 +250,6 @@ async function main() {
         .map(row => row.getBoundingClientRect()).filter(r => r.top >= 0 && r.bottom <= innerHeight).map(r => r.height));
       assert(visible.length >= 3 && visible.every(h => h >= 44 && h <= 100), width + "px row heights: " + visible);
     }
-    const major = ranked.filter(a => a.reach?.followers >= 100_000);
     const shortcut = site.locator("#intro a");
     assert.equal(await shortcut.isVisible(), !!major.length);
     if (major.length) {
@@ -398,7 +408,7 @@ async function main() {
     await site.locator("#board .account").first().waitFor();
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts, receipt details, video, offline study, setup, comparison, CSV, leaderboard filters, opt-in forecast checks and the forecast archive.");
+    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts, receipt details, video, current results, setup, comparison, CSV, leaderboard filters, opt-in forecast checks and the forecast archive.");
   } finally {
     await browser.close();
   }
