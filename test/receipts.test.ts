@@ -341,6 +341,32 @@ describe("total market cap", () => {
     expect(c.find((x) => x.anchor === "+0.9%")?.scope).toBeUndefined();
     expect(c.find((x) => x.anchor === "+0.9%")?.token?.ref).toBe("SOL");
   });
+  test("market cap crossings retain their units, direction and scope", () => {
+    for (const apostrophe of ["’", "'"]) {
+      const text = `Bitcoin${apostrophe}s market cap officially falls below $1 trillion.`;
+      const claims = parseClaims(text);
+      expect(claims).toHaveLength(1);
+      expect(claims[0]).toMatchObject({ kind: "market_cap", cmp: "lte", value: 1e12, token: { ref: "BTC" } });
+      expect(text.slice(claims[0].index)).toStartWith(claims[0].anchor);
+    }
+    const both = parseClaims("Bitcoin rises above $50,000 and officially reclaims the $1 trillion market cap threshold.");
+    expect(both).toHaveLength(2);
+    expect(both[0]).toMatchObject({ kind: "price", cmp: "gte", value: 50_000, token: { ref: "BTC" } });
+    expect(both[1]).toMatchObject({ kind: "market_cap", cmp: "gte", value: 1e12, token: { ref: "BTC" } });
+    const [total] = parseClaims("$BTC news: Total crypto market cap officially falls below $1 trillion.");
+    expect(total).toMatchObject({ kind: "market_cap", scope: "market", cmp: "lte", value: 1e12 });
+    expect(total.token).toBeUndefined();
+    expect(parseClaims("Bitcoin has a $1 trillion market cap.")[0]?.cmp).toBe("eq");
+  });
+  test("hypothetical caps and unrelated trillion-dollar figures never become a price or cap verdict", () => {
+    for (const text of [
+      "If Bitcoin’s market cap officially falls below $1 trillion, watch ETH.",
+      "What are the odds Bitcoin reclaims the $1 trillion market cap threshold?",
+      "Bitcoin's market cap falls below $1 trillion tomorrow?",
+      "Bitcoin's market cap officially falls below $1 trillion in 2023.",
+      "Bitcoin sees $1 trillion in transfers.",
+    ]) expect(parseClaims(text).filter(c => c.kind !== "vague")).toEqual([]);
+  });
   test("a token's own market cap stays the token's", () => {
     const c = parseClaims("$WIF market cap $2B");
     expect(c[0].scope).toBeUndefined();

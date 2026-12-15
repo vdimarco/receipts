@@ -15,9 +15,11 @@ type Check = {
 type Post = { key: string; postedAt: string; held: number; off: number; checks?: Check[] };
 
 // This replays the arithmetic against the saved observations, without fetching new quotes.
-test("pilot verdicts reproduce from pre-publication observations and only distinct checks earn ranks", () => {
-  const pilot: { accounts: { handle: string; posts: Post[] }[] } =
-    JSON.parse(readFileSync("examples/pilot-counts.json", "utf8"));
+test("both batches reproduce from pre-publication observations and only distinct checks earn ranks", () => {
+  const batches: { accounts: { handle: string; posts: Post[] }[] }[] = [
+    JSON.parse(readFileSync("examples/pilot-counts.json", "utf8")),
+    JSON.parse(readFileSync("examples/expansion-counts.json", "utf8")),
+  ];
   const expected = new Map<string, string>();
   for (const account of leaderboardSnapshot(undefined, false).accounts) {
     for (const post of account.evidence) {
@@ -25,7 +27,7 @@ test("pilot verdicts reproduce from pre-publication observations and only distin
     }
   }
   const previous = expected.size;
-  for (const { handle, posts } of pilot.accounts) {
+  for (const { handle, posts } of batches.flatMap(batch => batch.accounts)) {
     for (const post of posts) {
       const id = handle + "/" + post.key;
       const time = Date.parse(post.postedAt);
@@ -68,7 +70,8 @@ test("pilot verdicts reproduce from pre-publication observations and only distin
   }
   expect(expected.size).toBeGreaterThan(previous);
   expect(MIN_POSTS).toBeGreaterThanOrEqual(10);
-  for (const account of leaderboardSnapshot().accounts) {
+  const { accounts } = leaderboardSnapshot();
+  for (const account of accounts) {
     const eligible = account.evidence.filter(p => p.held || p.off);
     for (const post of eligible) {
       expect(expected.get(post.key), post.key).toBe(account.handle.toLowerCase());
@@ -78,4 +81,6 @@ test("pilot verdicts reproduce from pre-publication observations and only distin
     expect(account.rank !== undefined, account.handle).toBe(eligible.length >= MIN_POSTS);
   }
   expect(expected.size).toBe(0);
+  const major = accounts.filter(a => a.rank && a.reach && a.reach.followers >= 100_000);
+  expect(new Set(major.map(a => a.handle.toLowerCase())).size).toBeGreaterThanOrEqual(25);
 });

@@ -1,6 +1,6 @@
 # December 15 leaderboard pilot
 
-[Open the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) and expand an account. Choose **View figures** to compare the claim with the observation. The date links to the original X post. **Ranked without feeds** isolates the 25 publishers and commentators while preserving their ranks across all 27 qualifying accounts.
+[Open the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) and expand an account. Choose **View figures** to compare the claim with the observation. The date links to the original X post. The [100K+ view](https://receipts-blush.vercel.app/leaderboard.html?record=major) includes 26 ranked accounts with 353 checked posts and 425 numerical comparisons between them. The filter keeps each account’s rank across the full sample. Follower counts never change a score.
 
 ## What changed
 
@@ -8,13 +8,25 @@
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Prior board, with two documented exclusions | 618 | 19 | 54 | 46 | 8 |
 | Added by this pilot | 563 | 417 | 573 | 506 | 67 |
-| Combined | 1,181 | 436 | 627 | 552 | 75 |
+| Added by the follow-up | 220 | 188 | 227 | 187 | 40 |
+| Combined | 1,401 | 624 | 854 | 739 | 115 |
 
-The combined snapshot lists 157 accounts. Of these, 102 have posts, 54 have checked figures and 27 meet the ten-post minimum. Two are market feeds. Publishers include specialist outlets of varying sizes. Audience size plays no role in eligibility or scoring. Twenty-six accounts qualify on the new evidence alone. @cryptorover has nine new checked posts and one from the prior board.
+The combined snapshot lists 175 accounts. Of these, 121 have posts, 73 have checked figures and 36 meet the ten-post minimum. Two are market feeds. The board had 27 ranked accounts after the first pilot.
 
-## Sampling and cost
+## Finding accounts with 100,000 followers
 
-The initial 12-account search targeted market reports over 30 days. It yielded 103 posts. We used the remaining budget to search for publishers reporting price levels, especially Bitcoin and Ethereum, over windows of up to 330 days. Searches excluded replies and reposts. The new sample spans January 29 through December 15, 2026.
+The follow-up combined three [Hermes X searches](https://hermesagent.com/docs/user-guide/features/x-search), [TopKOLs](https://topkols.com/rankings/highest-engagement/size/large), [TwitterScore](https://twitterscore.io/topScored/) and targeted X searches for market reports. Direct [X profile lookups](https://docs.x.com/x-api/users/get-users-by-usernames) supplied the follower counts. The [December 15 snapshot](../examples/board-reach.json) shows 62 matching profiles, including all 36 ranked accounts. The counts may have changed since then. An absent count means unknown.
+
+- Hermes returned 64 distinct X status citations through subscription access. We matched 23 to previously collected posts and retrieved the remaining 41 by ID. We checked all 64 author IDs against X. The summaries supplied no scoring evidence.
+- Direct searches returned 206 posts. Together with the 41 additional lookups this produced 247 distinct posts, including 27 already on the board. We kept 220 new posts from 24 accounts, dated January 20 through December 15, 2026.
+- The follow-up checked 216 prices, nine moves and two market caps. Review covered additional explicit USD prices, duplicate updates, forecasts, examples and threshold direction. Thirty-six comparisons are flagged as reviewed. We replayed each comparison against the saved CoinGecko observations. We verified X author IDs for all 353 checked posts in the 100K+ view, including three earlier posts retrieved again for attribution.
+- Seventeen previously ranked accounts cleared the audience threshold. Nine more qualified in this round. The new [comparison file](../examples/expansion-counts.json) preserves the additional public status IDs and numerical evidence.
+
+At [X’s listed rates](https://docs.x.com/x-api/getting-started/pricing), 97 profile reads at $0.01 and 250 post reads at $0.005 total **$2.22** before any billing adjustments. This estimate excludes the existing Grok subscription. Rebuilding or opening the site makes no paid API requests.
+
+## Original pilot
+
+The initial 12-account search targeted market reports over 30 days. It yielded 103 posts. We used the remaining budget to search for publishers reporting price levels, especially Bitcoin and Ethereum, over windows of up to 330 days. Searches excluded replies and reposts. The first sample spans January 29 through December 15, 2026.
 
 X returned 595 results in total. At [X’s published price](https://docs.x.com/x-api/getting-started/pricing) of $0.005 per post, that is an estimated $2.975 before any billing adjustments. This is a read estimate, not an invoice. Removing 31 repeated IDs and one post already in the archive left 563 new posts from 50 accounts. Repeated reports of the same update were also excluded from scoring during review.
 
@@ -22,10 +34,10 @@ The samples differ by author, search terms and time period. Price bulletins are 
 
 ## How checks work
 
-- The pilot checked 549 prices, 20 explicit 24-hour moves and four market caps. Missing evidence, predictions and unrelated numbers contribute no verdict.
-- Review identified or corrected 82 comparisons, including asset references, threshold direction and shorthand. These carry a `reviewed` flag. Five Bitcoin figures quoted in thousands assume USD and carry a `shorthand` flag. Four of them contribute to @zerohedge’s ten checked posts. All comparisons use the same [verdict code](../src/verify.ts).
+- The first pilot checked 549 prices, 20 explicit 24-hour moves and four market caps. Missing evidence, predictions and unrelated numbers contribute no verdict.
+- In the first pilot, review identified or corrected 82 comparisons, including asset references, threshold direction and shorthand. These carry a `reviewed` flag. Five Bitcoin figures quoted in thousands assume USD and carry a `shorthand` flag. Four of them contribute to @zerohedge’s ten checked posts. All comparisons use the same [verdict code](../src/verify.ts).
 - The reference comes from [CoinGecko](https://www.coingecko.com/) market charts in USD. Use the latest observation at or before publication, at most two hours old. A price can briefly cross a level between observations. A miss indicates a difference beyond the tolerance and does not establish that the author was wrong at the instant of posting.
-- Prices allow 5% deviation, market caps 15% and directional price thresholds a 1% margin. A 24-hour move must have the right direction and match within the larger of 1.5 percentage points or 25% of the claimed move.
+- Prices allow 5% deviation, market caps 15% and directional price thresholds a 1% margin. A move must have the right direction and match within the larger of 25% of the claimed move or the window tolerance (1.5 percentage points over 24 hours and three points over seven days).
 - A post counts once if it has at least one checked number. It is clean only when every checked number holds. After ten distinct checked posts, the [score](../README.md#account-scores) is the lower end of a 90% Wilson interval on the clean-post share, expressed as points out of 100. Equal scores at one decimal place share rank.
 
 ## Reproduce the arithmetic offline

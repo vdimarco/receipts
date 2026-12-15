@@ -258,7 +258,16 @@ export function parseClaims(text: string): Claim[] {
       const kind = METRIC[m[3].toLowerCase().replace(/\s+/g, " ")] ?? METRIC[m[3].toLowerCase().replace(/\s/g, "")];
       if (!kind) continue;
       const idx = at + m.index;
-      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp: "eq", token: tokenFor(idx, sent), window: kind === "volume" ? volumeWindow(s, m.index, metricAfter.lastIndex) : undefined });
+      const reclaimed = kind === "market_cap" && /\breclaims\s+the\s+$/i.test(s.slice(0, m.index)) &&
+        /^\s+threshold\b/i.test(s.slice(metricAfter.lastIndex));
+      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp: reclaimed ? "gte" : "eq", token: tokenFor(idx, sent), window: kind === "volume" ? volumeWindow(s, m.index, metricAfter.lastIndex) : undefined });
+    }
+    // Read a reported cap crossing as a threshold, keeping the unit with the figure.
+    const capCrossing = new RegExp(String.raw`\bmarket ?cap\s+(?:officially\s+)?(falls\s+below|rises\s+above)\s+(?=\$)` + MONEY, "gi");
+    while ((m = capCrossing.exec(s))) {
+      const idx = at + m.index;
+      add({ kind: "market_cap", raw: m[0], anchor: m[0], index: idx, value: num(m[2], m[3]),
+        cmp: /below/i.test(m[1]) ? "lte" : "gte", token: tokenFor(idx, sent) });
     }
     const metricBefore = new RegExp(METRIC_WORDS + String.raw`(?:\s*(?:of|at|is|now|currently|sits|=|:|hit|hits|just|crossed|reached|passed|topped|surpassed|tops|above|over|below|under))*\s*` + MONEY, "gi");
     while ((m = metricBefore.exec(s))) {
@@ -344,7 +353,7 @@ export function parseClaims(text: string): Claim[] {
     }
 
     // Price: "$SOL at $250", "$JUP broke $1.20", "$BONK $0.00003".
-    const price = /(?:\b(at|hit|hits|reached|is|trading at|above|over|below|under|broke|flipped|to)\s+|^|\s)\$(\d+(?:,\d{3})*(?:\.\d+)?)(k)?\b(?![\d.,]*\d)(?!\s*(?:k|m|mm|b|bn|t|million|billion|thousand)?\s*(?:market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)\b)(?!\s*(?:m|mm|b|bn|t|million|billion)\b)/gi;
+    const price = /(?:\b(at|hit|hits|reached|is|trading at|above|over|below|under|broke|flipped|to)\s+|^|\s)\$(\d+(?:,\d{3})*(?:\.\d+)?)(k)?\b(?![\d.,]*\d)(?!\s*(?:k|m|mm|b|bn|t|million|billion|thousand)?\s*(?:market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)\b)(?!\s*(?:m|mm|b|bn|t|million|billion|trillion)\b)/gi;
     while ((m = price.exec(s))) {
       const lead = m[0].match(/^\s*/)![0].length;
       const idx = at + m.index + lead;
@@ -394,9 +403,10 @@ export function parseClaims(text: string): Claim[] {
     }
 
     // Apply the same forecast and historical context to every claim kind in this sentence.
-    if (FORECAST_OR_HISTORY.test(s)) {
+    const forecast = FORECAST_OR_HISTORY.test(s);
+    if (forecast || NONSPOT_PRICE.test(s)) {
       for (const c of claims.slice(first)) {
-        if (!spotHeadline(c, text, at)) asVague(c);
+        if (forecast ? !spotHeadline(c, text, at) : c.kind === "market_cap") asVague(c);
       }
     }
     for (const re of VAGUE) {
