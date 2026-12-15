@@ -4,7 +4,7 @@ A Chrome extension that checks the numbers in crypto posts on X against CoinGeck
 
 [Hackathon walkthrough](DEMO.md) · [Landing page](https://receipts-blush.vercel.app) · [Run locally](#run-it) · [Account records](#account-scores) · [Audit and scaling plan](docs/AUDIT.md)
 
-**Try it offline.** Open `site/index.html` to watch the demo. Select **Leaderboard** to explore 119 listed accounts and compare records, or **Explore the checks** for the original 37-account study. With [Bun](https://bun.sh) 1.4+, run `bun run demo` to replay a saved CoinGecko check. See why one market cap held up, one missed and a forecast was excluded. No API key, X login or wallet required.
+**Try it offline.** Open `site/index.html` to watch the demo. Select **Leaderboard** to explore 157 listed accounts, compare 27 ranked records and inspect the figures behind them, or **Explore the checks** for the original 37-account study. With [Bun](https://bun.sh) 1.4+, run `bun run demo` to replay a saved CoinGecko check. See why one market cap held up, one missed and a forecast was excluded. No API key, X login or wallet required.
 
 "$WIF up 40% today. Market cap just hit $3B. Whales are accumulating." Receipts marks each claim in the post:
 
@@ -46,10 +46,12 @@ Open `site/leaderboard.html` after unpacking the project. Search by name or hand
 
 | Coverage | What the expanded archive contains |
 |---|---|
-| Listed | 115 watchlist handles and 4 additional receipt examples |
-| Sampled | 59 accounts with 618 distinct posts. The other 60 have no collected posts. |
-| Checked | 14 accounts with 19 checked posts. 46 numbers held up and 8 missed, including 4 that matched earlier data. |
-| Ranked | None. The largest sample is 3 checked posts. |
+| Listed | 157 accounts across the watchlist, saved receipts and December 15 pilot |
+| Sampled | 102 accounts with 1,181 distinct posts. The other 55 have no collected posts. |
+| Checked | 54 accounts with 436 checked posts. Of 627 numbers, 552 held up and 75 missed. |
+| Ranked | 25 publishers and commentators plus two market feeds have at least ten distinct checked posts each. |
+
+[Open the live board](https://receipts-blush.vercel.app/leaderboard.html). On mobile, tap **Filters** to change the view or tap an account for its post history. **View figures** shows the claim, observed value and time for a pilot check. The [pilot method](docs/PILOT.md) explains the targeted sampling, manual review, USD assumptions and limitations of hourly observations.
 
 The expanded board removes the two documented false matches from the study counts, then includes the four separately archived receipts. It marks those exclusions in the post histories. Other historical checks have not been repeated. The original study and saved results remain intact. An account without a verdict has no accuracy percentage.
 
