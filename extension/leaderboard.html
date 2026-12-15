@@ -1,45 +1,62 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <title>Receipts · account leaderboard</title>
-    <style>
-      :root { color-scheme: light dark; }
-      body { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 980px; margin: 32px auto; padding: 0 16px; }
-      h1 { font-size: 22px; margin: 0 0 4px; }
-      .dim { opacity: 0.7; }
-      .tabs { margin: 16px 0; display: flex; gap: 8px; }
-      .tabs button { font: inherit; padding: 4px 14px; border-radius: 999px; border: 1px solid rgba(139, 152, 165, 0.5); background: transparent; color: inherit; cursor: pointer; }
-      .tabs button.on { background: rgba(29, 155, 240, 0.15); border-color: #1d9bf0; }
-      table { width: 100%; border-collapse: collapse; }
-      th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid rgba(139, 152, 165, 0.25); }
-      th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; }
-      td.n { text-align: right; font-variant-numeric: tabular-nums; }
-      th.n { text-align: right; }
-      .good { color: #00ba7c; } .bad { color: #f4212e; }
-      a { color: #1d9bf0; text-decoration: none; }
-      #note { margin-top: 18px; font-size: 13px; }
-    </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Account records · Receipts</title>
+    <link rel="stylesheet" href="records.css">
+    <link rel="icon" href="brand.svg">
   </head>
   <body>
-    <h1>Receipts leaderboard</h1>
-    <div class="dim">How often each account's numbers held up against CoinGecko, from the posts Receipts has checked.</div>
-    <div class="tabs">
-      <button type="button" id="local" class="on">This computer's checks</button>
-      <button type="button" id="chain">Receipts on Solana</button>
-    </div>
-    <div id="status" class="dim">Loading…</div>
-    <table id="table" hidden>
-      <thead>
-        <tr><th>Rank</th><th>Account</th><th class="n">Held up</th><th class="n">Accuracy</th><th class="n">Rank score</th><th class="n">Older data</th><th class="n">Community Notes</th><th class="n">Readers agree</th></tr>
-      </thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <div id="note" class="dim">
-      Every checked number counts. Accuracy counts a number that matched CoinGecko a few hours before the post as half a miss.
-      Rank score is the low end of a 90% interval on accuracy, so 2 of 2 ranks below 22 of 22, minus 0.05 for each Community Note X showed on the account's posts.
-      Readers agree is the share of Agree votes on the marks Receipts drew on that account's posts.
-    </div>
+    <header>
+      <div class="brand"><img src="brand.svg" alt="" width="28" height="28">Receipts</div>
+      <button id="refresh" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M2 12a10 10 0 0 1 18-6l2 3m0-7v7h-7M22 12a10 10 0 0 1-18 6l-2-3m0 7v-7h7"/>
+        </svg> Refresh
+      </button>
+    </header>
+    <main>
+      <h1>Account records</h1>
+      <div class="intro">
+        <span>Accounts need <span id="minimum">10</span> checked posts to rank. Each post counts once.</span>
+        <button id="explain" aria-controls="method" aria-expanded="false">How ranking works <span class="arrow"></span></button>
+      </div>
+      <div id="method" hidden>
+        <p>A <strong>checked post</strong> has at least one number we could verify or contradict. It’s <strong>clean</strong> when all its checked numbers held up. A stale figure still counts as a miss. We leave out forecasts and claims we couldn’t check.</p>
+        <p>The bars show progress toward eligibility. Once eligible, accounts are ordered by a conservative estimate of their clean post rate (the lower end of a 90% Wilson interval). More evidence makes a difference. At the same clean rate of 100%, 10 posts score 78.7 points and 50 score 94.9 out of 100.</p>
+        <p>Equal displayed scores share a rank. Votes and Community Notes have no effect. These records describe the posts in this sample. They can’t tell you who predicts the market best.</p>
+      </div>
+      <dl id="summary">
+        <div><dt>Accounts</dt><dd id="accounts">–</dd></div>
+        <div><dt>Checked posts</dt><dd id="checkedPosts">–</dd></div>
+        <div><dt>Checked numbers</dt><dd id="numbers">–</dd></div>
+        <div><dt>Ranked</dt><dd id="ranked">–</dd></div>
+      </dl>
+      <div class="toolbar">
+        <div role="group" aria-label="Data source">
+          <button id="local" aria-pressed="true">This computer</button>
+          <button id="chain" aria-pressed="false">Solana</button>
+        </div>
+        <label class="search">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 6 6"/></svg>
+          <input type="search" id="query" placeholder="Find an account" aria-label="Find an account" maxlength="16" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <p id="wallets" hidden></p>
+      <p id="status" role="status">Loading records…</p>
+      <table hidden aria-label="Account records">
+        <thead>
+          <tr><th>Rank</th><th>Account</th><th>Clean posts</th><th>Numbers held</th><th id="scoreTitle">Rank score</th><th><span class="sr-only">View record</span></th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <nav aria-label="Pages" hidden>
+        <span id="page" aria-live="polite"></span>
+        <button id="prev">Previous</button>
+        <button id="next">Next</button>
+      </nav>
+    </main>
     <script src="leaderboard.js"></script>
   </body>
 </html>

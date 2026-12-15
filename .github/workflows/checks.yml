@@ -1,0 +1,21 @@
+name: Receipts checks
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun test
+      - run: bun run src/example-scores.ts && git diff --exit-code -- examples/
+      - run: for file in extension/*.js; do node --check "$file" || exit 1; done
+      - run: npm install --no-save --package-lock=false --ignore-scripts typescript@7.0.2 @types/bun@1.4.5 playwright@1.49.1
+      - run: bun run typecheck
+      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - run: bun run test:browser

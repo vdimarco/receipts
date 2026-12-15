@@ -1,0 +1,23 @@
+# Working on Receipts
+
+Use Bun 1.4+ at the repo root. There are no runtime package dependencies. `bun run start` binds the extension API to 127.0.0.1 on port 8787. Serve the landing page from `site/` with a static file server supporting byte ranges to test seeking.
+
+## Checks
+
+- `bun test` uses offline fixtures and loopback servers. Start with a focused file when debugging. Inspect failures before retrying.
+- `bun run src/example-scores.ts` rebuilds both Markdown reports in `examples/` from the saved data. Review the diff after scoring changes. Preserve the historical JSON.
+- `bun run typecheck` and `bun run test:browser` use optional development tools. The latter drives the real unpacked extension against a disposable local server and synthetic X markup. Set `RECEIPTS_SHOTS` to an existing directory outside the checkout to capture images.
+- Run `bun run scripts/bench-api.ts` for serial, warm loopback reads or `bun run scripts/bench-scores.ts 100000` for a synthetic score index. The million-post variant uses substantially more memory.
+- The CI steps live in `.github/workflows/checks.yml`. To install the optional tooling locally, run the following commands.
+
+```sh
+npm install --no-save --package-lock=false --ignore-scripts typescript@7.0.2 @types/bun@1.4.5 playwright@1.49.1
+./node_modules/.bin/playwright install chromium
+```
+
+## Conventions
+
+- Keep the Manifest V3 extension build-free. Use text nodes for untrusted content. Keep provider keys on the local server. The popup and records page share `extension/records.css`.
+- Keep claim interpretation in `src/claims.ts` and verdict rules in `src/verify.ts`. Missing or ambiguous evidence cannot count as a win or a loss. Preserve source references on figures.
+- Use the record functions in `src/scores.ts` to change an indexed store. The server and batch grader each expect sole write access to their score file. Use `--data` or `RECEIPTS_DATA` to isolate a batch.
+- The importer can incur charges. The CLI and live server can submit transactions when a wallet is configured. Use injected fixtures and disposable paths for repeatable tests.

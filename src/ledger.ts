@@ -28,7 +28,7 @@ export interface Deps {
 }
 
 export const realDeps: Deps = {
-  fetch: (...a) => fetch(...a),
+  fetch,
   now: () => new Date(),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 };
@@ -97,9 +97,12 @@ export class Ledger {
         text = JSON.stringify({ network_error: String((e as Error).message ?? e) });
       }
       let response: unknown;
+      let ok = status >= 200 && status < 300;
       try {
         response = JSON.parse(text);
+        if (!response || typeof response !== "object" || ("error" in response && response.error)) ok = false;
       } catch {
+        ok = false;
         response = { non_json_body: text.slice(0, 500) };
       }
       rec = {
@@ -113,7 +116,7 @@ export class Ledger {
         fetchedAt: started.toISOString(),
         durationMs: Math.round(performance.now() - t0),
         status,
-        ok: status >= 200 && status < 300,
+        ok,
         responseSha256: createHash("sha256").update(text).digest("hex"),
         response,
       };

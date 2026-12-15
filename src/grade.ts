@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { parseClaims } from "./claims.ts";
 import { check, configFromEnv, type CheckConfig } from "./check.ts";
 import { scoreCounts } from "./verify.ts";
-import { describe, loadStore, parseStatusUrl, recordCheck, saveStore, scoreAccounts, type AccountScore, type Store } from "./scores.ts";
+import { describe, emptyStore, loadStore, MIN_POSTS, rankPoints, parseStatusUrl, recordCheck, saveStore, scoreAccounts, type AccountScore, type Store } from "./scores.ts";
 
 export interface PostInput {
   url: string;
@@ -25,25 +25,34 @@ export function postedFromId(id: string): string | undefined {
   return new Date(Number((BigInt(id) >> 22n) + 1288834974657n)).toISOString();
 }
 
-const STATUS_LINE = /^\s*(https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]{1,15}\/status\/\d{5,25})\S*\s*$/;
+const STATUS_LINE = /^\s*(https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]{1,15}\/status\/\d{5,25})(?:[/?#]\S*)?\s*$/;
 
 /** Reads JSON Lines or the plain "link, then text" format. Posts without a status link are skipped. */
 export function parsePosts(raw: string): { posts: PostInput[]; skipped: number } {
   const posts: PostInput[] = [];
   let skipped = 0;
+  const seen = new Set<string>();
+  const add = (p: PostInput) => {
+    const status = parseStatusUrl(p.url);
+    if (!status || seen.has(status.id) || typeof p.text !== "string" || !p.text.trim()) {
+      skipped++;
+      return;
+    }
+    seen.add(status.id);
+    posts.push({
+      url: `https://x.com/${status.handle}/status/${status.id}`,
+      text: p.text.slice(0, 2000),
+      postedAt: typeof p.postedAt === "string" ? p.postedAt : undefined,
+    });
+  };
   const lines = raw.split(/\r?\n/);
-  const jsonish = lines.filter((l) => l.trim()).every((l) => l.trim().startsWith("{"));
-  if (jsonish) {
+  // A single malformed JSON line shouldn't discard every other post in the file.
+  const first = lines.find(l => l.trimStart().startsWith("{") || STATUS_LINE.test(l));
+  if (first?.trimStart().startsWith("{")) {
     for (const line of lines) {
       if (!line.trim()) continue;
       try {
-        const o = JSON.parse(line);
-        const s = parseStatusUrl(o?.url);
-        if (!s || typeof o.text !== "string" || !o.text.trim()) {
-          skipped++;
-          continue;
-        }
-        posts.push({ url: o.url, text: o.text.slice(0, 2000), postedAt: typeof o.postedAt === "string" ? o.postedAt : undefined });
+        add(JSON.parse(line));
       } catch {
         skipped++;
       }
@@ -52,8 +61,7 @@ export function parsePosts(raw: string): { posts: PostInput[]; skipped: number }
   }
   let cur: PostInput | undefined;
   const flush = () => {
-    if (cur && cur.text.trim()) posts.push({ ...cur, text: cur.text.trim().slice(0, 2000) });
-    else if (cur) skipped++;
+    if (cur) add({ ...cur, text: cur.text.trim() });
   };
   for (const line of lines) {
     const m = line.match(STATUS_LINE);
@@ -63,15 +71,7 @@ export function parsePosts(raw: string): { posts: PostInput[]; skipped: number }
     } else if (cur) cur.text += `${line}\n`;
   }
   flush();
-  // De-duplicate: the same post twice counts once.
-  const seen = new Set<string>();
-  const unique = posts.filter((p) => {
-    const k = p.url.toLowerCase();
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-  return { posts: unique, skipped: skipped + posts.length - unique.length };
+  return { posts, skipped };
 }
 
 export interface GradeLine {
@@ -84,6 +84,8 @@ export interface GradeLine {
   opinion: number;
   receipt?: string;
   error?: string;
+  /** An incomplete refresh can leave a previous score intact. */
+  recorded?: boolean;
   /** True when the post had no claim Receipts can parse; it is not checked, scored or waited on. */
   nothingToCheck?: boolean;
 }
@@ -111,13 +113,14 @@ export async function gradePosts(
     }
     try {
       const r = await check({ text: p.text, postedAt, url: p.url }, cfg);
-      recordCheck(store, { url: p.url, result: r.result, hash: r.hash, receipt: r.receipt?.signature });
+      const saved = recordCheck(store, { url: p.url, result: r.result, hash: r.hash, receipt: r.receipt?.signature });
       line = {
         url: p.url,
         handle: s.handle,
         ...scoreCounts(r.result),
         receipt: r.receipt?.signature,
-        error: r.receipt?.error ? `receipt not written: ${r.receipt.error}` : undefined,
+        recorded: !!saved,
+        error: !saved ? "incomplete refresh, kept earlier score" : r.receipt?.error ? `receipt not written: ${r.receipt.error}` : undefined,
       };
     } catch (e) {
       line = { url: p.url, handle: s.handle, held: 0, off: 0, olderData: 0, unknown: 0, opinion: 0, error: String((e as Error).message ?? e) };
@@ -129,26 +132,42 @@ export async function gradePosts(
   return out;
 }
 
-const pct = (x?: number) => (x === undefined ? "–" : `${Math.round(x * 100)}%`);
+/** Keep unrelated history and failed rechecks out of a single batch's report and ranks. */
+export function batchScores(store: Store, lines: GradeLine[]): AccountScore[] {
+  const batch = emptyStore();
+  for (const line of lines) {
+    if (!line.recorded) continue;
+    const status = parseStatusUrl(line.url);
+    if (!status) continue;
+    const key = `${status.handle.toLowerCase()}/${status.id}`;
+    if (!store.posts[key]) continue;
+    batch.posts[key] = store.posts[key];
+    if (store.votes[key]) batch.votes[key] = store.votes[key];
+  }
+  return scoreAccounts(batch);
+}
+
+const pct = (x?: number) => (x === undefined ? "–" : `${(x * 100).toFixed(0)}%`);
 
 /** A Markdown leaderboard, with the method stated, so it can be shared as is. */
-export function reportMarkdown(accounts: AccountScore[], lines: GradeLine[], when: Date): string {
-  const rows = accounts.map((a, i) => {
-    const rank = a.ranked ? String(accounts.filter((x, j) => x.ranked && j <= i).length) : "–";
-    return `| ${rank} | [@${a.handle}](https://x.com/${a.handle}) | ${a.held} of ${a.numbers} | ${pct(a.accuracy)} | ${pct(a.rankScore)} | ${a.olderData} | ${a.notes} | ${a.posts} |`;
-  });
+export function reportMarkdown(accounts: AccountScore[], lines: Pick<GradeLine, "url" | "error">[], when: Date): string {
+  const rows = accounts.map(a =>
+    `| ${a.rank ?? "–"} | [@${a.handle}](https://x.com/${a.handle}) | ${a.cleanPosts} of ${a.checkedPosts} | ${rankPoints(a)} | ${a.held} of ${a.numbers} | ${pct(a.accuracy)} | ${a.olderData} | ${a.unknown} | ${a.opinion} |`,
+  );
   const failed = lines.filter((l) => l.error);
   return [
     `# Receipts account grades`,
     ``,
-    `Graded ${when.toISOString().slice(0, 16).replace("T", " ")} UTC from ${lines.length} post${lines.length === 1 ? "" : "s"}. Each number in each post was checked against CoinGecko data at the time the post went out.`,
+    `Graded ${when.toISOString().slice(0, 16).replace("T", " ")} UTC from ${lines.length} post${lines.length === 1 ? "" : "s"}. ${accounts.filter(a => a.ranked).length} of ${accounts.length} accounts qualified for a rank.`,
     ``,
-    `| Rank | Account | Numbers that held up | Accuracy | Rank score | Older data | Community Notes | Posts |`,
-    `|---|---|---|---|---|---|---|---|`,
+    `| Rank | Account | Clean / checked posts | Score / 100 | Held / checked numbers | Accuracy | Older data | Unverified | Opinion |`,
+    `|---|---|---|---|---|---|---|---|---|`,
     ...rows,
     ``,
-    `How to read this: every checked number counts. Accuracy counts a number that matched CoinGecko a few hours before the post as half a miss. Rank score is the low end of a 90% interval on accuracy, minus 0.05 per Community Note, so 2 of 2 ranks below 22 of 22. Forecasts, targets, history, moves from a reference point, stock posts and numbers Receipts can't tie to a coin and a time count as can't-check, never as a miss. The grade covers only the posts listed here, not everything the account has posted.`,
-    ...(failed.length ? [``, `${failed.length} post${failed.length === 1 ? "" : "s"} had a problem: ${failed.map((l) => `${l.url} (${l.error})`).join("; ")}`] : []),
+    `A checked post has at least one checked number. A clean post has no misses among those numbers. Each post counts once. Accuracy is the share of checked numbers that held up. A miss that matches older data still counts as a miss. Unverified claims, opinions, Community Notes and votes have no effect on the score.`,
+    ``,
+    `Accounts need ${MIN_POSTS} checked posts for a rank. The score out of 100 uses the lower end of a 90% Wilson interval for the share of clean posts. Equal scores at one decimal place share a rank. Unranked accounts follow in order of checked post count. This sample covers only the posts in this batch.`,
+    ...(failed.length ? [``, `${failed.length} post${failed.length === 1 ? "" : "s"} had a problem.`, ...failed.map(l => `- ${l.url} (${l.error})`)] : []),
     ``,
   ].join("\n");
 }
@@ -181,12 +200,11 @@ if (import.meta.main) {
   const lines = await gradePosts(posts, store, cfg, {
     delayMs,
     onPost: (l, i) => {
-      saveStore(dataPath, store);
+      if (l.recorded) saveStore(dataPath, store);
       console.log(`${String(i + 1).padStart(4)}  @${l.handle.padEnd(16)} ✓${l.held} ✗${l.off}${l.olderData ? ` (${l.olderData} older data)` : ""} ?${l.unknown} ~${l.opinion}${l.nothingToCheck ? "  nothing to check" : ""}${l.error ? `  ${l.error}` : ""}`);
     },
   });
-  const graded = new Set(lines.map((l) => l.handle.toLowerCase()));
-  const accounts = scoreAccounts(store).filter((a) => graded.has(a.handle.toLowerCase()));
+  const accounts = batchScores(store, lines);
   console.log("");
   for (const a of accounts) console.log(describe(a));
   if (reportPath) {

@@ -48,6 +48,8 @@ export interface History {
   at: string;
   /** The price series behind the figures, oldest first, and the call it came from. */
   points?: [number, number][];
+  /** Original response positions, even if missing or unordered points were skipped. */
+  pointIndices?: number[];
   call?: number;
 }
 
@@ -66,7 +68,10 @@ export interface Pool {
 }
 
 const ref = (rec: CallRecord, path: string) => ({ kind: "call" as const, call: rec.id, field: path, path });
-const finite = (x: unknown): x is number | string => x !== null && x !== undefined && x !== "" && Number.isFinite(Number(x));
+const finite = (x: unknown): x is number | string =>
+  (typeof x === "number" || (typeof x === "string" && /^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(x))) && Number.isFinite(Number(x));
+const positive = (x: unknown) => finite(x) && Number(x) > 0;
+const validRank = (x: unknown) => positive(x) && Number.isInteger(Number(x));
 
 export class CoinGecko {
   constructor(private ledger: Ledger, private cfg: CgConfig) {}
@@ -162,26 +167,30 @@ export class CoinGecko {
 
 export function pickCoin(json: any, sym: string): { id?: string; note?: string } {
   const coins: any[] = Array.isArray(json?.coins) ? json.coins : [];
-  const exact = coins.filter((c) => String(c?.symbol ?? "").toUpperCase() === sym.toUpperCase());
+  const exact = coins.filter((c) => typeof c?.id === "string" && c.id && String(c.symbol ?? "").toUpperCase() === sym.toUpperCase());
   if (!exact.length) return { note: `No coin with the ticker $${sym} on CoinGecko` };
-  const ranked = exact.filter((c) => finite(c.market_cap_rank)).sort((a, b) => a.market_cap_rank - b.market_cap_rank);
+  const ranked = exact.filter((c) => validRank(c.market_cap_rank)).sort((a, b) => a.market_cap_rank - b.market_cap_rank);
   if (!ranked.length) {
     return exact.length === 1 ? { id: exact[0].id } : { note: `${exact.length} unranked coins share the ticker $${sym}` };
+  }
+  if (ranked.length > 1 && Number(ranked[0].market_cap_rank) === Number(ranked[1].market_cap_rank)) {
+    return { note: `Several coins share the ticker $${sym} and the same top rank.` };
   }
   const note = exact.length > 1 ? `${exact.length} coins share $${sym}; using the highest ranked, ${ranked[0].name}` : undefined;
   return { id: ranked[0].id, note };
 }
 
 export function parseMarkets(rows: any[], rec: CallRecord): Market[] {
-  return rows.map((r, i) => {
+  return rows.flatMap((r, i) => {
+    if (typeof r?.id !== "string" || !r.id) return [];
     const p = (f: string) => `[${i}].${f}`;
-    const m: Market = { id: r.id, symbol: String(r.symbol ?? "").toUpperCase(), name: r.name, change: {} };
-    if (finite(r.current_price)) m.price = fig("price", Number(r.current_price), [ref(rec, p("current_price"))]);
-    if (finite(r.market_cap) && Number(r.market_cap) > 0) m.marketCap = fig("market cap", Number(r.market_cap), [ref(rec, p("market_cap"))]);
-    if (finite(r.fully_diluted_valuation)) m.fdv = fig("FDV", Number(r.fully_diluted_valuation), [ref(rec, p("fully_diluted_valuation"))]);
-    if (finite(r.total_volume)) m.volume24h = fig("24h volume", Number(r.total_volume), [ref(rec, p("total_volume"))]);
-    if (finite(r.market_cap_rank)) m.rank = fig("market cap rank", Number(r.market_cap_rank), [ref(rec, p("market_cap_rank"))]);
-    if (finite(r.ath)) m.ath = fig("all-time high", Number(r.ath), [ref(rec, p("ath"))]);
+    const m: Market = { id: r.id, symbol: String(r.symbol ?? "").toUpperCase(), name: typeof r.name === "string" ? r.name : r.id, change: {} };
+    if (positive(r.current_price)) m.price = fig("price", Number(r.current_price), [ref(rec, p("current_price"))]);
+    if (positive(r.market_cap)) m.marketCap = fig("market cap", Number(r.market_cap), [ref(rec, p("market_cap"))]);
+    if (positive(r.fully_diluted_valuation)) m.fdv = fig("FDV", Number(r.fully_diluted_valuation), [ref(rec, p("fully_diluted_valuation"))]);
+    if (finite(r.total_volume) && Number(r.total_volume) >= 0) m.volume24h = fig("24h volume", Number(r.total_volume), [ref(rec, p("total_volume"))]);
+    if (validRank(r.market_cap_rank)) m.rank = fig("market cap rank", Number(r.market_cap_rank), [ref(rec, p("market_cap_rank"))]);
+    if (positive(r.ath)) m.ath = fig("all-time high", Number(r.ath), [ref(rec, p("ath"))]);
     if (finite(r.ath_change_percentage)) m.athChangePct = fig("distance from all-time high", Number(r.ath_change_percentage), [ref(rec, p("ath_change_percentage"))]);
     if (typeof r.ath_date === "string") m.athDate = r.ath_date;
     const ch: [keyof NonNullable<Market["change"]>, string][] = [
@@ -191,7 +200,7 @@ export function parseMarkets(rows: any[], rec: CallRecord): Market[] {
     ];
     for (const [w, f] of ch) {
       const v = r[f] ?? (w === "24h" ? r.price_change_percentage_24h : undefined);
-      const field = r[f] !== undefined ? f : "price_change_percentage_24h";
+      const field = r[f] != null ? f : "price_change_percentage_24h";
       if (finite(v)) m.change![w] = fig(`${w} price change`, Number(v), [ref(rec, p(field))]);
     }
     return m;
@@ -202,7 +211,7 @@ export function parseGlobal(json: any, rec: CallRecord): MarketWide | undefined 
   const d = json?.data;
   if (!d) return undefined;
   const out: MarketWide = { atPost: false };
-  if (finite(d.total_market_cap?.usd)) out.marketCap = fig("total crypto market cap", Number(d.total_market_cap.usd), [ref(rec, "data.total_market_cap.usd")]);
+  if (positive(d.total_market_cap?.usd)) out.marketCap = fig("total crypto market cap", Number(d.total_market_cap.usd), [ref(rec, "data.total_market_cap.usd")]);
   if (finite(d.market_cap_change_percentage_24h_usd)) {
     out.change24h = fig("total market cap 24h change", Number(d.market_cap_change_percentage_24h_usd), [ref(rec, "data.market_cap_change_percentage_24h_usd")]);
   }
@@ -213,11 +222,11 @@ export function parseGlobalChart(json: any, rec: CallRecord, postedAt: Date): Ma
   const series = json?.market_cap_chart?.market_cap;
   const t = postedAt.getTime();
   const cur = at(series, t);
-  if (!cur || t - cur.ms > 3 * 3600_000) return undefined;
+  if (!cur || cur.v <= 0 || t - cur.ms > 3 * 3600_000) return undefined;
   const path = (i: number) => `market_cap_chart.market_cap[${i}][1]`;
   const out: MarketWide = { atPost: true, marketCap: fig("total crypto market cap", cur.v, [ref(rec, path(cur.i))]) };
-  const prev = at(series, t - 86400_000);
-  if (prev && prev.v > 0 && t - 86400_000 - prev.ms <= 3 * 3600_000) {
+  const prev = at(series, cur.ms - 86400_000);
+  if (prev && prev.v > 0 && cur.ms - 86400_000 - prev.ms <= 3 * 3600_000) {
     const before = fig("total market cap 24h before", prev.v, [ref(rec, path(prev.i))]);
     out.change24h = derive("total market cap 24h change", ((cur.v - prev.v) / prev.v) * 100, [before, out.marketCap!], "(cap at post - cap 24h before) / cap 24h before x 100");
   }
@@ -229,7 +238,9 @@ function at(series: any, t: number): { i: number; v: number; ms: number } | unde
   if (!Array.isArray(series)) return undefined;
   let best: { i: number; v: number; ms: number } | undefined;
   series.forEach((pt: any, i: number) => {
-    if (Array.isArray(pt) && finite(pt[0]) && finite(pt[1]) && Number(pt[0]) <= t) best = { i, v: Number(pt[1]), ms: Number(pt[0]) };
+    if (!Array.isArray(pt) || !finite(pt[0]) || !finite(pt[1])) return;
+    const ms = Number(pt[0]);
+    if (ms <= t && (!best || ms >= best.ms)) best = { i, v: Number(pt[1]), ms };
   });
   return best;
 }
@@ -237,16 +248,20 @@ function at(series: any, t: number): { i: number; v: number; ms: number } | unde
 export function parseHistory(json: any, rec: CallRecord, postedAt: Date): History | undefined {
   const t = postedAt.getTime();
   const p = at(json?.prices, t);
-  if (!p) return undefined;
+  if (!p || p.v <= 0) return undefined;
   // A point more than 2 hours before the post is too stale to judge it by.
   if (t - p.ms > 2 * 3600_000) return undefined;
-  const points = (json.prices as any[]).filter((x) => Array.isArray(x) && finite(x[0]) && finite(x[1])).map((x) => [Number(x[0]), Number(x[1])] as [number, number]);
-  const h: History = { at: new Date(p.ms).toISOString(), change: {}, points, call: rec.id };
+  const ordered = (json.prices as any[]).flatMap((x, i) =>
+    Array.isArray(x) && finite(x[0]) && positive(x[1]) && Number(x[0]) <= t
+      ? [{ point: [Number(x[0]), Number(x[1])] as [number, number], i }]
+      : []
+  ).sort((a, b) => a.point[0] - b.point[0]);
+  const h: History = { at: new Date(p.ms).toISOString(), change: {}, points: ordered.map((x) => x.point), pointIndices: ordered.map((x) => x.i), call: rec.id };
   h.price = fig("price at post time", p.v, [ref(rec, `prices[${p.i}][1]`)]);
   const mc = at(json?.market_caps, t);
-  if (mc && mc.v > 0) h.marketCap = fig("market cap at post time", mc.v, [ref(rec, `market_caps[${mc.i}][1]`)]);
+  if (mc && mc.v > 0 && t - mc.ms <= 2 * 3600_000) h.marketCap = fig("market cap at post time", mc.v, [ref(rec, `market_caps[${mc.i}][1]`)]);
   const vol = at(json?.total_volumes, t);
-  if (vol) h.volume24h = fig("24h volume at post time", vol.v, [ref(rec, `total_volumes[${vol.i}][1]`)]);
+  if (vol && vol.v >= 0 && t - vol.ms <= 2 * 3600_000) h.volume24h = fig("24h volume at post time", vol.v, [ref(rec, `total_volumes[${vol.i}][1]`)]);
   for (const [w, ms] of [["24h", 86400_000], ["7d", 7 * 86400_000], ["30d", 30 * 86400_000]] as const) {
     const b = at(json?.prices, p.ms - ms);
     if (b && b.v > 0 && p.ms - ms - b.ms < 2 * 3600_000) {
@@ -262,10 +277,8 @@ export function parsePool(json: any, rec: CallRecord): Pool {
   const poolId = json?.data?.relationships?.top_pools?.data?.[0]?.id;
   const pi = included.findIndex((x) => x?.id === poolId && x?.type === "pool");
   const total = json?.data?.attributes?.total_reserve_in_usd;
-  if (finite(total)) out.liquidity = fig("liquidity across pools", Number(total), [ref(rec, "data.attributes.total_reserve_in_usd")]);
-  else if (pi >= 0 && finite(included[pi]?.attributes?.reserve_in_usd)) {
-    out.liquidity = fig("top pool liquidity", Number(included[pi].attributes.reserve_in_usd), [ref(rec, `included[${pi}].attributes.reserve_in_usd`)]);
-  }
+  // One pool cannot settle a claim about total liquidity.
+  if (finite(total) && Number(total) >= 0) out.liquidity = fig("liquidity across pools", Number(total), [ref(rec, "data.attributes.total_reserve_in_usd")]);
   if (pi >= 0) {
     out.poolName = included[pi]?.attributes?.name;
     out.poolCreatedAt = included[pi]?.attributes?.pool_created_at;

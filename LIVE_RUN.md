@@ -1,9 +1,9 @@
-# Live run of Receipts (instructions for a Claude Code session on your computer)
+# Live run of Receipts
 
 Repo: github.com/vdimarco/receipts (public, main). Needs bun 1.4+.
 Goal: the first live run against CoinGecko and Solana, saved as examples in the repo, plus 2 to 4 screenshots of the extension on x.com.
 
-1. Clone the repo and run `bun test` (21 tests should pass).
+1. Clone the repo and run `bun test`.
 2. Without a CoinGecko key (public API) unless V has put COINGECKO_API_KEY in .env himself. Never copy the key from his mail or write it into any file that git tracks.
 3. Run the CLI on these real posts from 12 Dec 2026 (text as shown on X; pass --posted-at):
    - x.com/Havochl_/status/2131680778711167218, posted 2026-12-12T09:21:17Z ("$SOL mcap is at $34B", "$HYPE mcap is $18B")
