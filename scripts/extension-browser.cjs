@@ -218,6 +218,7 @@ async function main() {
     await site.getByLabel("Compare @Havochl_").check();
     await site.locator("#compare").click();
     await site.locator("dialog").getByText("3/10 posts").waitFor();
+    assert.equal(await site.locator("dialog").getByText("Posts toward rank").count(), 2);
     await site.locator("dialog").getByText("1/10 posts").waitFor();
     await site.keyboard.press("Escape");
     await site.locator("#clear").click();

@@ -243,10 +243,10 @@
       group.append(el("h3", "@" + a.handle));
       const list = el("dl");
       const stats = [
-        ["Rank", a.rank ? "#" + a.rank : "Unranked"], ["Score", a.rank ? points(a) : a.checked + "/" + minimum + " posts"],
+        ["Rank", a.rank ? "#" + a.rank : "Unranked"], [a.rank ? "Rank score" : "Posts toward rank", a.rank ? points(a) : a.checked + "/" + minimum + " posts"],
         ["Posts collected", a.evidence.length], ["Clean / checked", ratio(a.clean, a.checked)],
         ["Numbers held", ratio(a.held, numbers(a))], ["Accuracy", pct(a)], ["Misses", numbers(a) ? a.off : "–"],
-        ["Stale", a.olderData], ["Unverified", a.unknown], ["Opinion or history", a.opinion],
+        ["Stale", a.olderData], ["Unverified", a.unknown], ["Opinion, history or forecast", a.opinion],
       ];
       for (const [key, value] of stats) list.append(el("dt", key), el("dd", value));
       group.append(list);
