@@ -62,7 +62,7 @@ Bun 1.4.5 on Linux x86-64, Intel Core i9-14900K. These are illustrative local ru
 
 | Workload | Observed result |
 |---|---|
-| Automated checks | 63 tests passed before edits. 107 tests and 437 assertions passed after edits, with strict TypeScript checks and deterministic Markdown regeneration. |
+| Automated checks | 63 tests passed before edits. 109 tests and 457 assertions passed after edits, with strict TypeScript checks and deterministic regeneration of both reports and the site data. |
 | Accessibility | axe-core identified missing popup landmarks and heading, an empty table header and mismatched accessible names for evidence links. After fixes, no violations were reported on the tested site, popup and records states. Manual assistive technology testing is still needed. |
 | Offline replay of the 614 archived texts | Both parsers selected 177 posts. Detected claims changed from 328 to 326. Initial token resolution fell from 226 calls on 154 posts to 29 calls on 27 posts, down 87%. |
 | 100,000 synthetic posts / 10,000 accounts | Cold index 16.93 ms, complete board 3.19 ms, JSON serialization 33.13 ms for 32.87 MiB |
@@ -70,7 +70,9 @@ Bun 1.4.5 on Linux x86-64, Intel Core i9-14900K. These are illustrative local ru
 | Loopback HTTP, 100,000 synthetic posts | Two runs. Startup 54–57 ms, first page 19–27 ms. Warm p95 for ten rows 0.041–0.083 ms, one account 0.021–0.023 ms, substring search 0.356–0.474 ms. |
 | Browser | Unpacked extension in Chromium, simulated X layouts and provider responses, desktop and mobile. Static site at 320, 390, 768, 960, 1280 and 1440 pixels, navigation and 134-second playback with a seek to 45 seconds in two Chromium builds. |
 
-The replay uses empty token search responses to isolate initial lookups. It excludes downstream market calls, retries, provider latency and actual verdict quality. The scoring script uses ten posts per account with two numbers each, no votes and no disk writes. The HTTP script uses separate disposable fixtures and 20 warm-ups then 200 serial requests per route in one process. Cached reads omit provider cost and contention. Neither benchmark measures users.
+The [hackathon demo](../DEMO.md) independently replays one saved receipt against recorded CoinGecko responses. Its searchable study works offline, with all eight pages checked at 320 pixels.
+
+The 614-post replay uses empty token search responses to isolate initial lookups. It excludes downstream market calls, retries, provider latency and actual verdict quality. The scoring script uses ten posts per account with two numbers each, no votes and no disk writes. The HTTP script uses separate disposable fixtures and 20 warm-ups then 200 serial requests per route in one process. Cached reads omit provider cost and contention. Neither benchmark measures users.
 
 ```sh
 bun run scripts/bench-scores.ts 100000

@@ -1,6 +1,7 @@
 // Invoked by scripts/test-extension.ts. No X or provider traffic.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
+const { pathToFileURL } = require("node:url");
 const directory = process.argv[2];
 
 async function main() {
@@ -100,8 +101,49 @@ async function main() {
     await board.getByText("Recently checked posts").waitFor();
     assert.equal(await board.locator(".expanded li").count(), 10);
     await capture(board, "ranked-fixture", 1280, 960);
+
+    // Judges can explore a downloaded copy without X, a server or API credentials.
+    const site = await browser.newPage();
+    const requests = [];
+    await site.route(/^https?:/, route => {
+      requests.push(route.request().url());
+      return route.abort();
+    });
+    await site.emulateMedia({ reducedMotion: "reduce" });
+    await site.goto(pathToFileURL("site/index.html").href);
+    await site.getByRole("link", { name: /Explore the checks/ }).click();
+    await site.locator("#records").waitFor();
+    assert.equal(await site.locator("#count").textContent(), "1–5 of 37");
+    await site.locator("#next").click();
+    assert.equal(await site.locator("#count").textContent(), "6–10 of 37");
+    await site.locator("#prev").click();
+    await site.locator("#records").scrollIntoViewIfNeeded();
+    await capture(site, "archive", 1280, 900);
+    const search = site.getByLabel("Explore the 37 accounts");
+    await search.fill("@defiignas");
+    const account = site.getByRole("button", { name: "@DefiIgnas" });
+    await account.press("Enter");
+    const links = site.locator("#record-DefiIgnas a");
+    assert.equal(await links.count(), 3);
+    assert.equal(await links.first().getAttribute("href"), "https://x.com/DefiIgnas/status/2128416674290475495");
+    for (const width of [390, 320]) {
+      await site.setViewportSize({ width, height: 844 });
+      await site.locator("#records").scrollIntoViewIfNeeded();
+      await capture(site, "archive-" + width, width, 844);
+    }
+    await account.click();
+    assert.equal(await links.first().isVisible(), false);
+    await search.fill("balajis");
+    await site.getByRole("button", { name: "@balajis" }).click();
+    await site.getByText(/No checked numbers/).waitFor();
+    await search.fill("nomatchzz");
+    assert.equal(await site.locator("#count").textContent(), "No matches");
+    assert(await site.locator("#next").isDisabled());
+    await search.clear();
+    assert.equal(await site.locator("#count").textContent(), "1–5 of 37");
+    assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause and recycled posts.");
+    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts and offline study.");
   } finally {
     await browser.close();
   }

@@ -2,6 +2,8 @@
 
 Draft for Superteam Earn. The video documents the original build.
 
+[Try the offline demo](DEMO.md). Open `site/index.html` to explore the study. Run `bun run demo` with Bun 1.4+ to replay one check with recorded CoinGecko data and verify the two historical response hashes. Neither path needs an API key or wallet.
+
 - **Project name:** Receipts
 - **One line:** Receipts checks crypto claims on X against CoinGecko, shows the evidence under the post and can publish a result hash on Solana.
 - **Live link:** https://receipts-blush.vercel.app (landing page with the demo video and the account grades; the checker itself runs as a Chrome extension with a local server)
@@ -14,10 +16,18 @@ Receipts marks prices, moves and market caps while you read X. Hover or focus a 
 
 The 14 Dec 2026 study found 328 claims in 177 posts from 37 accounts. The original checker graded 19 numbers across 17 posts, including two known false matches. No account had more than three checked posts, so none qualify for a rank. See [the archived study](examples/kol-grades.md).
 
-**How CoinGecko is used:** every verdict compares against CoinGecko: `/search` and `/coins/solana/contract` to find the coin, `/coins/markets` for price, 24h/7d/30d moves, market cap, FDV, volume, rank and ATH, `/coins/{id}/market_chart/range` for the price at the time of an older post, `/global` for the total crypto market cap and its 24-hour move (`/global/market_cap_chart` for an older post, with a paid key), and the onchain token endpoint for Solana pool liquidity. Each figure cites the exact call it came from.
+**How the checker uses CoinGecko**
+
+Receipts detects claims as you scroll, resolves the asset, selects a data source for the claim and checks the observation time before comparing the figures. If evidence is missing or ambiguous, it explains why it cannot give a verdict. Pattern matching and arithmetic handle the checks. No language model supplies the numbers.
+
+The checker uses `/search` and `/coins/solana/contract` to identify assets, `/coins/markets` for current market data and `/coins/{id}/market_chart/range` for historical comparisons. It also uses `/global` and, with a paid key, `/global/market_cap_chart` for global market data, plus the onchain token endpoint for Solana pool liquidity. Each comparison links back to its source requests.
 
 **How Solana is used**
 
 Holder claims use token supply and the largest token accounts. With a wallet configured, the checker can submit a result hash to the Memo program. A confirmed memo lets a reader check whether a saved result has changed. The extension can summarize recent account memos from up to 1,000 transactions per selected wallet. First devnet receipt: https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet
 
 **Who it's for:** anyone reading crypto Twitter before they buy, plus researchers, journalists and community moderators.
+
+**Build history**
+
+Work on Receipts began on 12 December 2026. The figure and call ledger modules (`src/fig.ts` and `src/ledger.ts`) came from my 2 December Treasury Watch build during the same hackathon.

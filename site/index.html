@@ -10,15 +10,16 @@
   <meta property="og:image" content="https://receipts-blush.vercel.app/media/poster.jpg">
   <meta name="theme-color" content="#080c10">
   <link rel="icon" href="brand.svg">
-  <link rel="preload" href="space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="site.css">
+  <script defer src="study-data.js"></script>
+  <script defer src="study.js"></script>
 </head>
 <body>
   <nav class="wrap" aria-label="Main">
     <a class="brand" href="#top">
       <img src="brand.svg" width="28" height="28" alt="">Receipts
     </a>
-    <a href="#results">Results</a>
+    <a href="#install">Set up</a>
     <a href="#how">Method</a>
     <a href="#solana">Solana</a>
     <a href="https://github.com/vdimarco/receipts">GitHub ↗</a>
@@ -29,7 +30,7 @@
         <h1>Check crypto claims on X <span>as you scroll.</span></h1>
         <p class="lead">Receipts checks prices, moves and market caps against CoinGecko. See which numbers held up and where the data came from, right under the post.</p>
         <div class="actions">
-          <a class="button" href="#install">Set up for Chrome <span aria-hidden="true">↓</span></a>
+          <a class="button" href="#results">Explore the checks <span aria-hidden="true">↓</span></a>
           <a class="watch" href="#demo">▷ &nbsp; Watch demo <small>2:14</small></a>
         </div>
       </div>
@@ -78,20 +79,24 @@
         <div>
           <h3>Too little evidence to rank anyone.</h3>
           <p>The 19 numbers came from just 17 posts. No account had more than three checked posts. The extension now waits for ten, and counts each post once.</p>
+          <p>Expand an account to see the posts behind its results. A post is clean when every number we could check held up.</p>
           <p class="small">The original run includes two known mismatches. It counted a fund price and a one-year return as wins. Both cases now have regression tests. The totals here preserve that run.</p>
           <a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-results.json">Inspect the original records ↗</a>
         </div>
-        <table>
-          <caption>Examples from the sample</caption>
-          <thead><tr><th>Account</th><th>Clean posts</th><th>Numbers held</th></tr></thead>
-          <tbody>
-            <tr><th>@DefiIgnas</th><td>3/3</td><td>3/3</td></tr>
-            <tr><th>@CryptoWendyO</th><td>2/2</td><td>3/3</td></tr>
-            <tr><th>@TrustlessState</th><td>2/2</td><td>2/2</td></tr>
-            <tr><th>@waleswoosh</th><td>2/2</td><td>2/2</td></tr>
-            <tr><th>@cryptorover</th><td>1/1</td><td>2/2</td></tr>
-          </tbody>
-        </table>
+        <div class="records" id="records" hidden>
+          <label for="find">Explore the 37 accounts</label>
+          <input type="search" id="find" placeholder="Find an account" autocomplete="off" spellcheck="false" maxlength="16">
+          <table aria-label="Archived checks by account">
+            <thead><tr><th>Account</th><th>Clean posts</th><th>Numbers held</th></tr></thead>
+            <tbody id="entries"></tbody>
+          </table>
+          <div class="pages">
+            <span id="count" role="status"></span>
+            <button id="prev">Previous</button>
+            <button id="next">Next</button>
+          </div>
+        </div>
+        <noscript><a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-grades.md">Open the account report ↗</a></noscript>
       </div>
     </section>
 
