@@ -32,6 +32,14 @@ Of the 37 accounts in the [December 14 archive](examples/kol-grades.md), only 12
 
 The replay ends with **fictional examples**. Ten clean posts out of ten earn 78.7 points. Fifty out of fifty earn 94.9. Both are perfect samples, but the larger sample gives more evidence. See the [scoring rule](README.md#account-scores).
 
+## 4. Compare two records
+
+Open **Leaderboard** from the landing page. Search for `@DefiIgnas`, select **Compare**, then search for `@ScarlettMetaX` and select that account too. Choose the **Compare** button. Three clean posts give the first account more progress toward a rank than the second account’s 22 matching numbers on one post.
+
+Reset the filters, choose **With misses** and sort by **Most misses**. Expand `@DustsCapital` to see how many misses matched earlier data and follow the saved receipt. Export the filtered CSV to inspect the counts offline.
+
+The expanded board covers 119 listed accounts. It adds four saved examples to the study and excludes its two known false matches. Only 59 accounts have collected posts. None have enough checked posts to rank.
+
 ## Optional live extension
 
 Run `bun run start`. In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `extension/`. Open X and focus a marked number to inspect its source. Live checking depends on provider availability. Leave wallet settings empty to skip publishing Solana memos. See [setup](README.md#run-it).

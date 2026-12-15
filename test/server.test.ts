@@ -224,3 +224,122 @@ test("receipts within the same second resolve by slot and signature regardless o
   expect(a.store).toEqual(b.store);
   expect(a.store.posts["example/100001"].held).toBe(3);
 });
+
+function samplePost(seed: Store, handle: string, id: number, postedAt?: string, held = 1, off = 0) {
+  const key = String(id);
+  return seed.posts[handle.toLowerCase() + "/" + key] = {
+    handle, key, postedAt, checkedAt: new Date(id * 1000).toISOString(),
+    held, off, olderData: 0, unknown: 0, opinion: 0,
+  };
+}
+
+test("status and order are applied before paging without renumbering or mutating the cached board", async () => {
+  const seed = emptyStore();
+  for (let i = 0; i < 10; i++) {
+    samplePost(seed, "Bella", 100000 + i);
+    samplePost(seed, "Adam", 200000 + i, undefined, 1, i === 0 ? 1 : 0);
+    samplePost(seed, "Drew", 300000 + i);
+  }
+  samplePost(seed, "Oscar", 400000, undefined, 0, 4);
+  samplePost(seed, "Zoe", 500000, undefined, 0).opinion = 1;
+  const { get } = setup({ seed });
+  const base = await get("/leaderboard");
+  expect(base.counts).toEqual({ ranked: 3, qualifying: 1, unchecked: 1, misses: 2 });
+  expect(base.accounts.map((a: any) => a.rank)).toEqual([1, 1, 3, undefined, undefined]);
+  const sorted = await get("/leaderboard?sort=handle&limit=1&status=ranked");
+  expect(sorted).toMatchObject({ total: 3, counts: base.counts, summary: base.summary });
+  expect(sorted.accounts[0]).toMatchObject({ handle: "Adam", rank: 3 });
+  const misses = await get("/leaderboard?sort=misses&status=misses&limit=1&offset=1");
+  expect(misses).toMatchObject({ total: 2, summary: base.summary });
+  expect(misses.accounts[0]).toMatchObject({ handle: "Adam", rank: 3 });
+  const selected = await get("/leaderboard?status=qualifying&q=@OS");
+  expect(selected).toMatchObject({ total: 1, counts: base.counts, summary: base.summary });
+  expect(selected.accounts[0].handle).toBe("Oscar");
+  expect((await get("/leaderboard?status=unchecked")).accounts[0].handle).toBe("Zoe");
+  expect((await get("/leaderboard?sort=accuracy")).accounts.map((a: any) => a.handle))
+    .toEqual(["Bella", "Drew", "Adam", "Oscar", "Zoe"]); // zero accuracy precedes missing accuracy
+  expect((await get("/leaderboard?sort=checked&limit=2")).accounts.map((a: any) => a.handle))
+    .toEqual(["Bella", "Drew"]);
+  expect(await get("/leaderboard")).toEqual(base);
+});
+
+test("publication windows recalculate ranks and feedback, expire at boundaries and refresh on writes", async () => {
+  const seed = emptyStore();
+  const current = "2026-12-14T12:00:00Z";
+  for (let i = 0; i < 9; i++) samplePost(seed, "Alice", 100000 + i, current);
+  samplePost(seed, "Alice", 100009, "2026-12-07T12:00:00Z");
+  samplePost(seed, "Alice", 100010, "2026-11-30T00:00:00Z", 0, 1);
+  samplePost(seed, "Old", 100011, "2026-10-30T00:00:00Z");
+  samplePost(seed, "Future", 100012, "2026-12-14T12:00:00.001Z");
+  samplePost(seed, "Undated", 100013);
+  samplePost(seed, "Invalid", 100014, "not a timestamp");
+  seed.votes["alice/100009"] = { first: 1 };
+  seed.votes["alice/100010"] = { second: -1 };
+  const { get, advance, post } = setup({ seed });
+  const week = await get("/leaderboard?days=7");
+  expect(week.summary).toEqual({ accounts: 1, ranked: 1, checkedPosts: 10, numbers: 10 });
+  expect(week.accounts[0]).toMatchObject({ rank: 1, rankScore: 0.787, agree: 1, disagree: 0 });
+  expect((await get("/leaderboard?days=30")).accounts[0]).toMatchObject({ checkedPosts: 11, off: 1, disagree: 1 });
+  expect((await get("/leaderboard?days=90")).total).toBe(2);
+  expect((await get("/leaderboard?days=0")).total).toBe(5);
+  const detail = await get("/account?handle=ALICE&days=7&posts=1");
+  expect(detail).toMatchObject({ recentTotal: 10, agree: 1, disagree: 0, rankScore: 0.787 });
+  expect(detail.recent.some((p: any) => p.off)).toBe(false);
+  advance(1);
+  const moved = await get("/leaderboard?days=7");
+  expect(moved.summary).toEqual({ accounts: 2, ranked: 0, checkedPosts: 10, numbers: 10 });
+  expect(moved.accounts[0]).toMatchObject({ handle: "Alice", checkedPosts: 9, agree: 0 });
+  expect(moved.accounts[0].rank).toBeUndefined();
+  await post("/note", { url: "https://x.com/Alice/status/100000" });
+  expect((await get("/leaderboard?days=7")).accounts[0].notes).toBe(1);
+  expect((await get("/account?handle=alice&days=7")).notes).toBe(1);
+  expect((await get("/leaderboard")).accounts[0].checkedPosts).toBe(11);
+});
+
+test("evidence supports checked, missed and unchecked posts with independent totals and pages", async () => {
+  const seed = emptyStore();
+  samplePost(seed, "Alice", 100000, undefined, 0, 2);
+  samplePost(seed, "Alice", 100001);
+  const unverified = samplePost(seed, "Alice", 100002, undefined, 0);
+  unverified.unknown = 1;
+  unverified.opinion = 3;
+  const { get } = setup({ seed });
+  const detail = "/account?handle=alice&posts=1";
+  const first = await get(detail + "&postFilter=all&limit=1");
+  expect(first).toMatchObject({ recentTotal: 3, checkedPosts: 2, numbers: 3 });
+  expect(first.recent).toHaveLength(1);
+  expect(first.recent[0]).toMatchObject({ unknown: 1, opinion: 3, held: 0, off: 0 });
+  const second = await get(detail + "&offset=1&limit=1");
+  expect(second).toMatchObject({ recentTotal: 2, postFilter: "checked", checkedPosts: 2 });
+  expect(second.recent[0].url).toBe("https://x.com/Alice/status/100000");
+  const missed = await get(detail + "&postFilter=misses");
+  expect(missed).toMatchObject({ recentTotal: 1, checkedPosts: 2 });
+  expect(missed.recent).toEqual(second.recent);
+  expect((await get(detail + "&postFilter=misses&offset=1")).recent).toEqual([]);
+});
+
+test("chain windows use post IDs rather than memo times, and invalid params never trigger RPC", async () => {
+  const postedAt = "2026-12-12T12:00:00.000Z";
+  const id = (BigInt(Date.parse(postedAt) - 1288834974657) << 22n).toString();
+  const { get, calls, request } = setup({
+    wallets: [wallet],
+    upstream: () => Response.json({ result: [
+      { blockTime: 10, signature: "s1", memo: memo(2).replace("100001", id) },
+      { blockTime: Date.parse(postedAt) / 1000, signature: "s2", memo: memo(3) },
+    ] }),
+  });
+  for (const path of [
+    "/leaderboard?status=pro", "/leaderboard?sort=bogus", "/leaderboard?days=8", "/leaderboard?days=",
+    ...["postFilter=bogus", "limit=101", "limit=0", "offset=-1", "offset=1.5", "days=10", "posts=2"]
+      .map(value => "/account?handle=Example&" + value),
+  ]) {
+    expect((await request(path + "&source=chain")).status).toBe(400);
+  }
+  expect(calls).toHaveLength(0);
+  expect((await get("/leaderboard?source=chain&days=7")).summary.numbers).toBe(2);
+  expect((await get("/leaderboard?source=chain")).summary.numbers).toBe(5);
+  const detail = await get("/account?source=chain&handle=Example&posts=1&days=7");
+  expect(detail.recentTotal).toBe(1);
+  expect(detail.recent[0]).toMatchObject({ postedAt, held: 2 });
+  expect(calls).toHaveLength(1);
+});

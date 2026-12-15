@@ -54,7 +54,16 @@ A clean-post rule makes longer posts more likely to miss. Wilson scores also dep
 
 `GET /leaderboard?source=local&q=defi&offset=0&limit=10` returns global ranks and an unfiltered summary, plus the total matching the case-insensitive handle search. Consumers that used to expect every account in one response must page through results. The default limit is 50 and the maximum is 100. Refreshing a changing board can move an item between pages. The extension requests ten rows at a time.
 
-`GET /account?handle=DefiIgnas&posts=1` adds up to ten recently checked posts with settled numbers and links to X. Individual lookups omit the global ordinal. Both routes support `source=chain`. Check the wallet errors and partial flag on the board before interpreting results. A failed partial refresh can return `previousKept` from `POST /check`.
+| Query field | Accepted values |
+|---|---|
+| `days` on both routes | `0` (all time), `7`, `30`, `90` days through the current time, by publication date |
+| `status` on leaderboard | `all`, `ranked`, `qualifying` (1–9 checked posts), `unchecked` (zero checked), `misses` (at least one miss) |
+| `sort` on leaderboard | `rank`, `checked`, `accuracy`, `misses`, `handle` |
+| `postFilter` with account history | `checked`, `misses`, `all` |
+
+A period recalculates eligibility and ranks for that period. Undated posts count only for all time. The Solana reader derives publication dates from supported X status IDs. Search, sort and status filters preserve the ranks, summary and category counts for the selected period. The misses filter overlaps the eligibility categories. The API caches only the supported periods and sort orders. The initial calculation for a limited period scans the store, and search and status filters scan the matching period’s accounts.
+
+`GET /account?handle=DefiIgnas&posts=1` adds ten recently checked posts by default and returns `recentTotal`. Both routes support `offset` and a `limit` of 1–100. Individual lookups omit the global ordinal. Both routes support `source=chain`. Check the wallet errors and partial flag on the board before interpreting results. A failed partial refresh can return `previousKept` from `POST /check`.
 
 ## Reproducible evidence
 
@@ -62,7 +71,7 @@ Bun 1.4.5 on Linux x86-64, Intel Core i9-14900K. These are illustrative local ru
 
 | Workload | Observed result |
 |---|---|
-| Automated checks | 63 tests passed before edits. 109 tests and 457 assertions passed after edits, with strict TypeScript checks and deterministic regeneration of both reports and the site data. |
+| Automated checks | 63 tests passed before edits. 115 tests and 529 assertions passed after the leaderboard expansion, with strict TypeScript checks and deterministic regeneration of both reports and the site data. |
 | Accessibility | axe-core identified missing popup landmarks and heading, an empty table header and mismatched accessible names for evidence links. After fixes, no violations were reported on the tested site, popup and records states. Manual assistive technology testing is still needed. |
 | Offline replay of the 614 archived texts | Both parsers selected 177 posts. Detected claims changed from 328 to 326. Initial token resolution fell from 226 calls on 154 posts to 29 calls on 27 posts, down 87%. |
 | 100,000 synthetic posts / 10,000 accounts | Cold index 16.93 ms, complete board 3.19 ms, JSON serialization 33.13 ms for 32.87 MiB |
@@ -75,6 +84,12 @@ Bun 1.4.5 on Linux x86-64, Intel Core i9-14900K. These are illustrative local ru
 The original video displayed obsolete rankings, and the primary action skipped the demo. The new one-minute walkthrough uses saved examples and shows why nobody ranked. Selecting either highlighted market cap reveals the difference from the claim and the tolerance. Both comparisons use the 09:00 UTC observations available before the 09:21 post. The archive keeps its original counts and labels two known false matches. Offline replay and live Chrome setup have separate commands.
 
 Playwright checked the local site in two Chromium builds across 29 viewport widths from 320 to 1920 pixels. After fixing a narrow navigation wrap and sideways scrolling, the layout checks passed. Axe reported no violations on the desktop page or the mobile page with details open after inline links gained underlines. Both MP4 and WebM played and sought to 8, 45 and 59 seconds. The offline browser test also checks the example verdicts, playback, account search, paging and setup modes. These checks do not cover physical devices or assistive technology.
+
+### Expanded leaderboard
+
+The static directory contains the 115 watchlist handles and four additional examples. Of 119 accounts, 60 have no sampled posts, 45 have posts but no counted verdict, and 14 have checked numbers. All 618 post IDs are distinct. The expanded counts subtract two documented false positives from the original 19 numbers and add 37 numbers from four receipts. This gives 46 matches and eight misses across 19 posts. It is a historical summary with two corrections, not a fresh market-data run.
+
+The two Chromium builds showed no overflow across 20 leaderboard widths from 320 to 1920 pixels. Automated accessibility scans reported no violations on the desktop table, the narrow expanded history and the comparison dialog. The integration test exercises cross-search comparison, CSV totals, post paging, no-data states and ranking eligibility. A synthetic local export separately confirmed ties and search without renumbering.
 
 ### Benchmark scope
 

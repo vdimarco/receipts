@@ -42,11 +42,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   }
   if (msg?.type === "leaderboard" || msg?.type === "evidence") {
     const source = msg.source === "chain" ? "chain" : "local";
+    const page = { source, days: msg.days ?? 0, offset: msg.offset ?? 0, limit: msg.limit ?? 10 };
     if (msg.type === "evidence") {
-      const query = new URLSearchParams({ source, handle: msg.handle, posts: "1" });
+      const query = new URLSearchParams({ ...page, handle: msg.handle, posts: "1", postFilter: msg.postFilter ?? "checked" });
       call(`/account?${query}`, undefined, reply);
     } else {
-      const query = new URLSearchParams({ source, q: msg.q, offset: msg.offset, limit: msg.limit });
+      const query = new URLSearchParams({ ...page, q: msg.q ?? "", status: msg.status ?? "all", sort: msg.sort ?? "rank" });
       call(`/leaderboard?${query}`, undefined, reply);
     }
     return true;
