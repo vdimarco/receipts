@@ -48,6 +48,7 @@ export function b58decode(s: string): Uint8Array {
 
 /** Solana's compact-u16 length prefix. */
 export function compactU16(n: number): number[] {
+  if (!Number.isInteger(n) || n < 0 || n > 65535) throw new RangeError("expected an unsigned 16-bit integer");
   const out: number[] = [];
   let v = n;
   for (;;) {
@@ -92,13 +93,15 @@ export function loadKeypair(path: string): Keypair {
 
 /** A legacy transaction with one Memo instruction, signed by the payer. */
 export function memoTransaction(kp: Keypair, memo: string, recentBlockhash: string): { tx: Uint8Array; signature: string } {
+  const blockhash = b58decode(recentBlockhash);
+  if (blockhash.length !== 32) throw new Error("expected a 32-byte blockhash");
   const data = new TextEncoder().encode(memo);
   const message = Uint8Array.from([
     1, 0, 1, // header: 1 signer, 0 read-only signed, 1 read-only unsigned (the program)
     ...compactU16(2),
     ...kp.publicKey,
     ...b58decode(MEMO_PROGRAM),
-    ...b58decode(recentBlockhash),
+    ...blockhash,
     ...compactU16(1), // one instruction
     1, // program id index
     ...compactU16(0), // no accounts
@@ -135,15 +138,16 @@ export interface ReceiptOut {
 /**
  * Memo for a check of one X post: the result hash, the account, the status ID and the counts.
  *   receipts:v2:<sha256>:<handle>:<status id>:<held>:<off>:<off that used older data>
- * The handle and counts are public already (the post and the result); the memo lets anyone rebuild
- * account scores from the chain without trusting one person's server.
+ * Publishing a memo makes its metadata public. Its counts describe what the checker reported.
  */
 export function memoV2(hash: string, handle: string, statusId: string, held: number, off: number, olderData: number): string {
   if (!/^[0-9a-f]{64}$/.test(hash) || !/^[A-Za-z0-9_]{1,15}$/.test(handle) || !/^\d{5,25}$/.test(statusId)) {
     throw new Error("bad memo fields");
   }
-  const n = (x: number) => String(Math.max(0, Math.min(9999, Math.floor(x))));
-  return `receipts:v2:${hash}:${handle}:${statusId}:${n(held)}:${n(off)}:${n(olderData)}`;
+  if ([held, off, olderData].some(n => !Number.isInteger(n) || n < 0 || n > 9999) || olderData > off) {
+    throw new Error("bad memo counts");
+  }
+  return `receipts:v2:${hash}:${handle}:${statusId}:${held}:${off}:${olderData}`;
 }
 
 export interface ReceiptMemo {
@@ -159,11 +163,17 @@ export interface ReceiptMemo {
 /** Reads Receipts memos out of any text, such as the memo field of getSignaturesForAddress. */
 export function parseMemos(text: string): ReceiptMemo[] {
   const out: ReceiptMemo[] = [];
-  for (const m of text.matchAll(/receipts:v2:([0-9a-f]{64}):([A-Za-z0-9_]{1,15}):(\d{5,25}):(\d{1,4}):(\d{1,4}):(\d{1,4})/g)) {
+  for (const m of text.matchAll(/receipts:v2:([0-9a-f]{64}):([A-Za-z0-9_]{1,15}):(\d{5,25}):(\d{1,4}):(\d{1,4}):(\d{1,4})(?![\w:])/g)) {
+    if (Number(m[6]) > Number(m[5])) continue;
     out.push({ version: 2, hash: m[1], handle: m[2], statusId: m[3], held: Number(m[4]), off: Number(m[5]), olderData: Number(m[6]) });
   }
   for (const m of text.matchAll(/receipts:v1:([0-9a-f]{64})(?![0-9a-f:])/g)) out.push({ version: 1, hash: m[1] });
   return out;
+}
+
+export function receiptCluster(rpcUrl = DEVNET_RPC): ReceiptOut["cluster"] {
+  const host = URL.parse(rpcUrl)?.hostname ?? "";
+  return host.includes("devnet") ? "devnet" : host.includes("mainnet") ? "mainnet-beta" : "custom";
 }
 
 export async function writeReceipt(
@@ -171,7 +181,7 @@ export async function writeReceipt(
   opts: { keypairPath: string; rpcUrl?: string; fetch?: typeof fetch; memo?: string },
 ): Promise<ReceiptOut> {
   const rpcUrl = opts.rpcUrl || DEVNET_RPC;
-  const cluster = rpcUrl.includes("devnet") ? "devnet" : rpcUrl.includes("mainnet") ? "mainnet-beta" : "custom";
+  const cluster = receiptCluster(rpcUrl);
   const memo = opts.memo ?? `receipts:v1:${hash}`;
   const f = opts.fetch ?? fetch;
   const call = async (method: string, params: unknown[]) => {
@@ -181,6 +191,7 @@ export async function writeReceipt(
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
       signal: AbortSignal.timeout(20_000),
     });
+    if (!res.ok) throw new Error(`${method} returned HTTP ${res.status}`);
     const j: any = await res.json();
     if (j.error) throw new Error(`${method}: ${j.error.message ?? JSON.stringify(j.error)}`);
     return j.result;
@@ -189,8 +200,11 @@ export async function writeReceipt(
     const kp = loadKeypair(opts.keypairPath);
     const { value } = await call("getLatestBlockhash", [{ commitment: "confirmed" }]);
     const { tx, signature } = memoTransaction(kp, memo, value.blockhash);
-    await call("sendTransaction", [Buffer.from(tx).toString("base64"), { encoding: "base64", preflightCommitment: "confirmed" }]);
-    const q = cluster === "mainnet-beta" ? "" : cluster === "devnet" ? "?cluster=devnet" : `?cluster=custom&customUrl=${encodeURIComponent(rpcUrl)}`;
+    const submitted = await call("sendTransaction", [Buffer.from(tx).toString("base64"), { encoding: "base64", preflightCommitment: "confirmed" }]);
+    if (submitted !== signature) throw new Error("RPC returned an unexpected transaction signature");
+    // A submission is not a confirmation. Do not put a custom endpoint in a public Explorer link.
+    if (cluster === "custom") return { memo, signature, cluster };
+    const q = cluster === "devnet" ? "?cluster=devnet" : "";
     return { memo, signature, cluster, explorer: `https://explorer.solana.com/tx/${signature}${q}` };
   } catch (e) {
     return { memo, cluster, error: String((e as Error).message ?? e) };

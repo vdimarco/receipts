@@ -3,3 +3,6 @@ out/
 node_modules/
 *.keypair.json
 data/
+/posts*.jsonl
+/all.jsonl
+/grades.md

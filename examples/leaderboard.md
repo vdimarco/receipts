@@ -2,11 +2,13 @@
 
 Scored from the four live-run posts of 12 Dec 2026, one post per account, with the CoinGecko responses saved in this folder. Rerun with `bun run src/example-scores.ts`.
 
-| Rank | Account | Numbers that held up | Accuracy | Rank score | Older data | Community Notes | Posts |
-|---|---|---|---|---|---|---|---|
-| 1 | [@ScarlettMetaX](https://x.com/ScarlettMetaX) | 22 of 22 | 100% | 89% | 0 | 0 | 1 |
-| 2 | [@pranaycrypto](https://x.com/pranaycrypto) | 2 of 2 | 100% | 42% | 0 | 0 | 1 |
-| 3 | [@DustsCapital](https://x.com/DustsCapital) | 5 of 11 | 63% | 35% | 6 | 0 | 1 |
-| 4 | [@Havochl_](https://x.com/Havochl_) | 1 of 2 | 50% | 12% | 0 | 0 | 1 |
+| Rank | Account | Clean / checked posts | Score / 100 | Held / checked numbers | Accuracy | Older data | Unverified | Opinion |
+|---|---|---|---|---|---|---|---|---|
+| – | [@DustsCapital](https://x.com/DustsCapital) | 0 of 1 | – | 5 of 11 | 45% | 4 | 2 | 0 |
+| – | [@Havochl_](https://x.com/Havochl_) | 0 of 1 | – | 1 of 2 | 50% | 0 | 0 | 1 |
+| – | [@pranaycrypto](https://x.com/pranaycrypto) | 1 of 1 | – | 2 of 2 | 100% | 0 | 0 | 1 |
+| – | [@ScarlettMetaX](https://x.com/ScarlettMetaX) | 1 of 1 | – | 22 of 22 | 100% | 0 | 3 | 0 |
 
-How to read this: every checked number counts. Accuracy counts a number that matched CoinGecko a few hours before the post as half a miss. Rank score is the low end of a 90% interval on accuracy, minus 0.05 per Community Note, so 2 of 2 ranks below 22 of 22. Opinion and numbers that can't be checked don't count either way. The grade covers only the posts listed here, not everything the account has posted.
+A checked post has at least one checked number. A clean post has no misses among those numbers. Each post counts once. Accuracy is the share of checked numbers that held up. A miss that matches older data still counts as a miss. Unverified claims, opinions, Community Notes and votes have no effect on the score.
+
+Accounts need 10 checked posts for a rank. The score out of 100 uses the lower end of a 90% Wilson interval for the share of clean posts. Equal scores at one decimal place share a rank. Unranked accounts follow in order of checked post count. This sample covers only the posts in this batch.

@@ -16,4 +16,4 @@ for (const v of result.verdicts) {
 }
 for (const c of result.context) console.log(`  context  ${c.text}  [calls ${c.sources.join(", ")}]`);
 console.log(`\nresult: out/${hash.slice(0, 16)}.result.json   calls: out/${hash.slice(0, 16)}.calls.json`);
-if (receipt) console.log(receipt.signature ? `receipt on Solana ${receipt.cluster}: ${receipt.explorer}` : `receipt not written: ${receipt.error}`);
+if (receipt) console.log(receipt.signature ? `submitted to Solana ${receipt.cluster}: ${receipt.explorer ?? receipt.signature}` : `receipt not written: ${receipt.error}`);

@@ -1,12 +1,12 @@
 // Scores the accounts behind the live-run posts in examples/, from the saved results and the saved CoinGecko
 // responses. No network: anyone can rerun it and get the same table.
-//   bun run src/example-scores.ts            prints the table and writes examples/leaderboard.md
+//   bun run src/example-scores.ts            prints the table and updates both Markdown reports
 import { readFileSync, writeFileSync } from "node:fs";
 import type { CheckResult } from "./check.ts";
 import { parseClaims } from "./claims.ts";
 import { parseHistory } from "./coingecko.ts";
-import { reportMarkdown, type GradeLine } from "./grade.ts";
-import { describe, emptyStore, recordCheck, scoreAccounts } from "./scores.ts";
+import { parsePosts, reportMarkdown, type GradeLine } from "./grade.ts";
+import { describe, emptyStore, loadStore, recordCheck, scoreAccounts } from "./scores.ts";
 import { findDataTime } from "./verify.ts";
 
 export const EXAMPLES: Record<string, string> = {
@@ -44,7 +44,7 @@ export function markOlderData(result: CheckResult, calls: any[]): number {
       const quoted = mine.find((v) => v.kind === "price")?.text.match(/was \$([\d,.]+)/)?.[1];
       if (quoted && Math.abs(h!.price!.v - Number(quoted.replace(/,/g, ""))) / h!.price!.v > 0.001) continue;
       for (const v of result.verdicts) {
-        if (v.token === token && v.status === "off" && (v.kind === "change" || v.kind === "price") && !v.olderData) {
+        if (v.token === token && v.status === "off" && (v.kind === "change" || v.kind === "price") && !v.olderData && dt.matched.some(c => c.anchor === v.anchor)) {
           v.olderData = true;
           marked++;
         }
@@ -62,17 +62,10 @@ export function exampleStore(dir = "examples") {
     const result: CheckResult = JSON.parse(readFileSync(`${dir}/${name}.result.json`, "utf8"));
     const calls = JSON.parse(readFileSync(`${dir}/${name}.calls.json`, "utf8"));
     markOlderData(result, calls);
-    recordCheck(store, { url, result, now: new Date(result.checkedAt) });
-    const c = result.counts;
-    lines.push({
-      url,
-      handle: url.split("/")[3],
-      held: c.checks,
-      off: c.off,
-      olderData: result.verdicts.filter((v) => v.status === "off" && v.olderData).length,
-      unknown: c.unknown,
-      opinion: c.vague,
-    });
+    const saved = recordCheck(store, { url, result, now: new Date(result.checkedAt) });
+    if (!saved) throw new Error(`No saved result for ${name}`);
+    const { handle, held, off, olderData, unknown, opinion } = saved;
+    lines.push({ url, handle, held, off, olderData, unknown, opinion, recorded: true });
   }
   return { store, lines };
 }
@@ -84,5 +77,11 @@ if (import.meta.main) {
   const md = reportMarkdown(accounts, lines, new Date("2026-12-12T23:12:00Z"))
     .replace(/^Graded .*$/m, "Scored from the four live-run posts of 12 Dec 2026, one post per account, with the CoinGecko responses saved in this folder. Rerun with `bun run src/example-scores.ts`.");
   writeFileSync("examples/leaderboard.md", md);
-  console.log("\nwrote examples/leaderboard.md");
+  // The larger run kept per-post counts rather than raw responses. Preserve those counts.
+  const kol = scoreAccounts(loadStore("examples/kol-results.json"));
+  const { posts } = parsePosts(readFileSync("examples/kol-posts.jsonl", "utf8"));
+  const report = reportMarkdown(kol, posts, new Date("2026-12-14T18:47:00Z"));
+  const note = "This historical sample includes two known parser errors. A $SPY price and a one-year Bitcoin move were counted as matches. The table preserves the original [per-post counts](kol-results.json).";
+  writeFileSync("examples/kol-grades.md", report.replace("\n| Rank", `\n${note}\n\n| Rank`));
+  console.log("\nwrote examples/leaderboard.md and examples/kol-grades.md");
 }

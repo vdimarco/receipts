@@ -2,8 +2,9 @@
 const SERVER = "http://127.0.0.1:8787";
 
 // A random ID for this browser, so a reader gets one vote per post. It names no person.
+let voter;
 function voterId() {
-  return new Promise((resolve) => {
+  return voter ??= new Promise((resolve) => {
     chrome.storage.local.get({ voter: "" }, (v) => {
       if (v.voter) return resolve(v.voter);
       const id = crypto.randomUUID();
@@ -14,8 +15,10 @@ function voterId() {
 
 function call(path, init, reply) {
   fetch(`${SERVER}${path}`, init)
-    .then((r) => r.json())
-    .then((body) => reply({ ok: !body?.error, body }))
+    .then(async (r) => {
+      const body = await r.json();
+      reply({ ok: r.ok && !body?.error, status: r.status, body });
+    })
     .catch((e) => reply({ ok: false, error: String(e) }));
 }
 const post = (body) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -37,8 +40,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     call("/note", post({ url: msg.url }), reply);
     return true;
   }
-  if (msg?.type === "leaderboard") {
-    call(`/leaderboard${msg.source === "chain" ? "?source=chain" : ""}`, undefined, reply);
+  if (msg?.type === "leaderboard" || msg?.type === "evidence") {
+    const source = msg.source === "chain" ? "chain" : "local";
+    if (msg.type === "evidence") {
+      const query = new URLSearchParams({ source, handle: msg.handle, posts: "1" });
+      call(`/account?${query}`, undefined, reply);
+    } else {
+      const query = new URLSearchParams({ source, q: msg.q, offset: msg.offset, limit: msg.limit });
+      call(`/leaderboard?${query}`, undefined, reply);
+    }
     return true;
   }
 });

@@ -3,15 +3,17 @@
 (() => {
   const LABEL = { checks: "Checks out", off: "Off", unknown: "Can't check", vague: "Opinion, not data" };
   const ICON = { checks: "✓", off: "✗", unknown: "?", vague: "~" };
-  const WORTH = /\$[A-Za-z]|\d\s*%|\d+(?:\.\d+)?x\b|market ?cap|mcap|\bfdv\b|\bATH\b|all[- ]time high|liquidity|volume|top \d+ holders/i;
+  const WORTH = /\$[A-Za-z]|\$\s*\d|\d\s*%|\d+(?:\.\d+)?x\b|market ?cap|mcap|\bfdv\b|\bATH\b|all[- ]time high|liquidity|volume|top \d+ holders/i;
   const queue = [];
-  // One entry per post text: { id, state: "pending" | "done" | "failed", body }. X re-renders posts and throws away
+  // One entry per post, timestamp and text: { id, state: "pending" | "done" | "failed", body }. X re-renders posts and throws away
   // what we drew, so every scan redraws from here instead of drawing once.
   const results = new Map();
-  const noted = new Set();
+  const drawn = new WeakMap();
+  const MAX_QUEUE = 40;
+  const MAX_RESULTS = 300;
   let nextId = 1;
   let busy = false;
-  let enabled = true;
+  let enabled = false;
   // What the status pill shows.
   const stat = { checked: 0, marked: 0, server: "unknown" };
 
@@ -24,8 +26,16 @@
   chrome.storage.onChanged.addListener((c) => {
     if (!c.enabled) return;
     enabled = c.enabled.newValue;
+    if (!enabled) {
+      for (const job of queue.splice(0)) results.delete(job.key);
+      hideTip();
+      document.querySelectorAll(".rcpt-bar,.rcpt-badge").forEach((n) => n.remove());
+      document.querySelectorAll(".rcpt").forEach((n) => n.replaceWith(...n.childNodes));
+    } else {
+      health();
+      scan();
+    }
     pill();
-    if (enabled) scan();
   });
 
   const el = (tag, cls, text) => {
@@ -40,8 +50,9 @@
   function pill() {
     if (!document.body) return;
     if (!pillEl) {
-      pillEl = el("div", "rcpt-pill");
-      pillEl.setAttribute("role", "status");
+      pillEl = el("button", "rcpt-pill");
+      pillEl.type = "button";
+      pillEl.setAttribute("aria-live", "polite");
       pillEl.title = "Receipts checks the numbers in crypto posts against CoinGecko. Click to shrink or expand.";
       pillEl.addEventListener("click", () => pillEl.classList.toggle("rcpt-pill-min"));
       document.body.append(pillEl);
@@ -56,24 +67,28 @@
     // Touch the page only when something changed: every change wakes the MutationObserver, which calls scan(),
     // which calls pill() again, and an unconditional write would loop forever and freeze the tab.
     if (pillEl.dataset.state === state && pillEl.dataset.text === text) return;
+    pillEl.setAttribute("aria-label", "Receipts · " + text);
     pillEl.dataset.state = state;
     pillEl.dataset.text = text;
     pillEl.replaceChildren(el("span", "rcpt-dot"), el("b", "", "Receipts"), el("span", "rcpt-pill-text", text));
   }
+  function connected() {
+    if (stat.server === "down") {
+      for (const [key, r] of results) if (r.state === "failed" && !r.error) results.delete(key);
+      document.querySelectorAll(".rcpt-offline").forEach((n) => n.remove());
+    }
+    stat.server = "up";
+  }
   function health() {
     chrome.runtime.sendMessage({ type: "health" }, (res) => {
-      const was = stat.server;
-      stat.server = res?.ok ? "up" : "down";
-      // Server came back: retry the posts that failed.
-      if (was === "down" && stat.server === "up") {
-        for (const [text, r] of results) if (r.state === "failed") results.delete(text);
-        document.querySelectorAll(".rcpt-failed").forEach((n) => n.remove());
+      if (!chrome.runtime.lastError && res?.ok) {
+        connected();
         scan();
-      }
+      } else stat.server = "down";
       pill();
     });
   }
-  setInterval(() => stat.server === "down" && health(), 15000);
+  setInterval(() => enabled && stat.server === "down" && health(), 15000);
 
   // ---- tooltip ----
   let tip;
@@ -119,7 +134,11 @@
       const after = n.splitText(i);
       after.splitText(anchor.length);
       const span = el("span", `rcpt rcpt-${v.status}`);
-      span.setAttribute("aria-label", `${LABEL[v.status]}: ${v.text}`);
+      span.tabIndex = 0;
+      span.setAttribute("aria-label", `${anchor} · ${LABEL[v.status]}. ${v.text}`);
+      span.addEventListener("focus", () => showTip(span, v, sources));
+      span.addEventListener("blur", hideTip);
+      span.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
       after.replaceWith(span);
       span.append(after);
       span.addEventListener("mouseenter", () => showTip(span, v, sources));
@@ -138,10 +157,20 @@
     textEl.after(card);
   }
 
-  function failedCard(textEl) {
-    const card = el("div", "rcpt-bar rcpt-failed");
-    card.append(el("b", "", "Receipts"), el("span", "rcpt-dim", " couldn't reach the local server, so this post wasn't checked. It will retry when the server is back."));
+  function failedCard(textEl, error, retryKey) {
+    const card = el("div", "rcpt-bar rcpt-failed" + (error ? "" : " rcpt-offline"));
+    card.append(el("b", "", "Receipts"), el("span", "rcpt-dim", error ? " · " + error : " couldn't reach the local server, so this post wasn't checked. It will retry when the server is back."));
     card.addEventListener("click", (e) => e.stopPropagation());
+    if (retryKey) {
+      const retry = el("button", "rcpt-btn", "Retry");
+      retry.type = "button";
+      retry.addEventListener("click", () => {
+        results.delete(retryKey);
+        card.remove();
+        scan();
+      });
+      card.append(" ", retry);
+    }
     textEl.after(card);
   }
 
@@ -153,22 +182,26 @@
   function accountRows(bar, r) {
     if (!r.url || !handleOf(r.url)) return;
     const line = el("div", "rcpt-row rcpt-account", r.body.account?.line ?? `@${handleOf(r.url)}: first checked post`);
+    line.dataset.handle = handleOf(r.url).toLowerCase();
     const ask = el("div", "rcpt-row rcpt-vote");
     const said = el("span", "rcpt-dim", r.voted ? `You said the marks look ${r.voted === "agree" ? "right" : "wrong"}. ` : "Do these marks look right? ");
     ask.append(said);
     for (const [vote, label] of [["agree", "Agree"], ["disagree", "Disagree"]]) {
       const b = el("button", `rcpt-btn${r.voted === vote ? " rcpt-btn-on" : ""}`, label);
       b.type = "button";
+      b.setAttribute("aria-pressed", String(r.voted === vote));
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         e.preventDefault();
         chrome.runtime.sendMessage({ type: "vote", url: r.url, vote }, (res) => {
-          if (!res?.ok) return (said.textContent = "Vote not saved: the local server didn't take it. ");
+          if (chrome.runtime.lastError || !res?.ok) return (said.textContent = "Couldn’t save your vote. ");
           r.voted = vote;
-          if (res.body.account) r.body.account = res.body.account;
-          line.textContent = r.body.account?.line ?? line.textContent;
+          syncAccount(res.body.account);
           said.textContent = `You said the marks look ${vote === "agree" ? "right" : "wrong"}. `;
-          ask.querySelectorAll(".rcpt-btn").forEach((x) => x.classList.toggle("rcpt-btn-on", x.textContent === label));
+          ask.querySelectorAll(".rcpt-btn").forEach((x) => {
+            x.classList.toggle("rcpt-btn-on", x === b);
+            x.setAttribute("aria-pressed", String(x === b));
+          });
         });
       });
       ask.append(b);
@@ -182,28 +215,56 @@
     if (!a || !handle) return;
     const link = [...art.querySelectorAll(`a[href="/${handle}" i]`)].find((x) => x.closest("article") === art && /^@/.test(x.textContent.trim()));
     if (!link || link.nextElementSibling?.classList.contains("rcpt-badge")) return;
-    const text = a.ranked ? `${Math.round(a.accuracy * 100)}% hold up` : `${a.held}/${a.numbers} held up`;
-    const b = el("span", `rcpt-badge${a.ranked ? (a.accuracy >= 0.8 ? " rcpt-badge-good" : a.accuracy < 0.5 ? " rcpt-badge-bad" : "") : ""}`, text);
-    b.title = a.line;
+    if (!a.numbers) return;
+    const b = el("span", "rcpt-badge");
+    b.dataset.handle = handle.toLowerCase();
+    paintBadge(b, a);
     link.after(b);
+  }
+
+  function paintBadge(b, a) {
+    b.hidden = !a.numbers;
+    b.textContent = a.ranked ? `${a.cleanPosts}/${a.checkedPosts} clean posts` : `${a.held}/${a.numbers} held up · unranked`;
+    b.classList.toggle("rcpt-badge-good", a.ranked && a.cleanRate >= 0.8);
+    b.classList.toggle("rcpt-badge-bad", a.ranked && a.cleanRate < 0.5);
+    b.title = a.line;
+  }
+
+  // Keep all visible records for the same author in sync as each post settles.
+  function syncAccount(account) {
+    if (!account?.handle) return;
+    const id = account.handle.toLowerCase();
+    for (const r of results.values()) {
+      if (r.body && handleOf(r.url)?.toLowerCase() === id) r.body.account = account;
+    }
+    for (const n of document.querySelectorAll(".rcpt-badge, .rcpt-account")) {
+      if (n.dataset.handle !== id) continue;
+      if (n.classList.contains("rcpt-badge")) paintBadge(n, account);
+      else n.textContent = account.line;
+    }
   }
 
   function render(textEl, body, r) {
     const { result, receipt } = body;
     const sources = new Map(result.sources.map((s) => [s.id, s]));
-    for (const v of result.verdicts) mark(textEl, v.anchor, v, sources);
+    // X can split a number across several styled text nodes. Keep any verdict
+    // that couldn't be marked inline readable below the post.
+    const unplaced = result.verdicts.filter((v) => !mark(textEl, v.anchor, v, sources));
     const bar = el("div", "rcpt-bar");
     const c = result.counts;
     const head = el("div", "rcpt-head");
     head.append(el("b", "rcpt-brand", "Receipts"));
     for (const st of ["checks", "off", "unknown", "vague"]) if (c[st]) head.append(chip(st, c[st]));
     bar.append(head);
-    if (result.postedAt && Date.now() - Date.parse(result.postedAt) > 3600_000) {
-      bar.append(el("div", "rcpt-row rcpt-dim", `Older post: prices and moves are checked against the data at ${result.postedAt.slice(0, 16).replace("T", " ")} UTC, when it was posted.`));
+    for (const v of unplaced) bar.append(el("div", "rcpt-row", `${ICON[v.status]} ${v.anchor} · ${v.text}`));
+    if (result.postedAt && Date.parse(result.checkedAt) - Date.parse(result.postedAt) > 3600_000) {
+      bar.append(el("div", "rcpt-row rcpt-dim", `Historical check · using observations at or before ${result.postedAt.slice(0, 16).replace("T", " ")} UTC.`));
     }
     for (const x of result.context) bar.append(el("div", "rcpt-row", x.text));
+    if (receipt?.error) bar.append(el("div", "rcpt-row", "Solana receipt could not be submitted."));
+    if (receipt?.signature && !receipt.explorer) bar.append(el("div", "rcpt-row", "Submitted to Solana · " + receipt.signature));
     if (receipt?.signature && receipt.explorer?.startsWith("https://explorer.solana.com/")) {
-      const row = el("div", "rcpt-row", "Receipt on Solana: ");
+      const row = el("div", "rcpt-row", "Submitted to Solana · ");
       const a = el("a", "", `${receipt.signature.slice(0, 8)}…`);
       a.href = receipt.explorer;
       a.target = "_blank";
@@ -213,12 +274,13 @@
     }
     if (result.sources.length) {
       const d = el("details");
-      d.append(el("summary", "", `${result.sources.length} sources · hover a marked number for its own`));
+      d.append(el("summary", "", `${result.sources.length} sources · hover or focus a marked number`));
       const ul = el("ul");
       for (const s of result.sources) ul.append(el("li", "", `${s.id}. ${s.label} · ${s.url} · ${s.fetchedAt} · HTTP ${s.status}`));
       d.append(ul);
       bar.append(d);
     }
+    if (body.previousKept) bar.append(el("div", "rcpt-row", "Data was incomplete. The account record keeps the previous check."));
     if (r) accountRows(bar, r);
     bar.addEventListener("click", (e) => e.stopPropagation());
     textEl.after(bar);
@@ -234,24 +296,39 @@
       const textEl = own('[data-testid="tweetText"]') ?? own("div[lang]");
       if (!textEl) continue;
       const text = textEl.innerText;
-      if (!WORTH.test(text)) continue;
-      // Already drawn (and X hasn't thrown it away): nothing to do.
-      if (textEl.nextElementSibling?.classList.contains("rcpt-bar")) continue;
-      let r = results.get(text);
-      if (!r) {
-        const time = own("time[datetime]");
-        const url = time?.closest("a")?.href ?? statusUrl(art, own);
-        r = { id: nextId++, state: "pending", url };
-        results.set(text, r);
-        queue.push({ text, postedAt: time?.getAttribute("datetime") || postedFromUrl(url), url });
+      const time = own("time[datetime]");
+      const link = time?.closest("a")?.href ?? statusUrl(own);
+      const url = link?.match(/^https:\/\/(?:x|twitter)\.com\/[a-zA-Z0-9_]{1,15}\/status\/\d{5,25}/)?.[0];
+      const postedAt = time?.getAttribute("datetime") || postedFromUrl(url);
+      const key = JSON.stringify([url, postedAt, text]);
+      // X can recycle the same article for another post, even with identical text.
+      if (drawn.has(textEl) && drawn.get(textEl) !== key) {
+        if (textEl.nextElementSibling?.classList.contains("rcpt-bar")) textEl.nextElementSibling.remove();
+        textEl.querySelectorAll(".rcpt").forEach((n) => n.replaceWith(...n.childNodes));
+        art.querySelectorAll(".rcpt-badge").forEach((n) => n.remove());
       }
-      // X shows a Community Note under some posts; count it against the account, once per post.
-      if (r.url && !noted.has(r.url) && /Readers added context/i.test(art.textContent)) {
-        noted.add(r.url);
-        chrome.runtime.sendMessage({ type: "note", url: r.url }, () => void chrome.runtime.lastError);
+      if (!WORTH.test(text)) continue;
+      let r = results.get(key);
+      if (r?.url && !r.noted && /Readers added context/i.test(art.textContent)) {
+        r.noted = true;
+        chrome.runtime.sendMessage({ type: "note", url: r.url }, (res) => {
+          if (!chrome.runtime.lastError && res?.ok) syncAccount(res.body.account);
+        });
+      }
+      if (textEl.nextElementSibling?.classList.contains("rcpt-bar")) continue;
+      drawn.set(textEl, key);
+      if (!r) {
+        if (text.length > 2000) {
+          failedCard(textEl, "This post exceeds the 2,000 character limit. No check was saved.");
+          continue;
+        }
+        if (queue.length >= MAX_QUEUE) continue;
+        r = { id: nextId++, state: "pending", url };
+        results.set(key, r);
+        queue.push({ key, text, postedAt, url });
       }
       if (r.state === "pending") placeholder(textEl, r.id);
-      else if (r.state === "failed") failedCard(textEl);
+      else if (r.state === "failed") failedCard(textEl, r.error, r.retryable ? key : undefined);
       // A post with a cashtag but no number to check (often a quoted post) gets no card.
       else if (r.body.result.verdicts.length) {
         render(textEl, r.body, r);
@@ -263,12 +340,18 @@
   }
 
   // The post's own status link; for the post a status page is about, the page URL.
-  function statusUrl(art, own) {
-    const a = own('a[href*="/status/"]');
-    const page = location.pathname.match(/^\/[^/]+\/status\/\d+/);
-    if (page && art === document.querySelector("article")) return location.origin + page[0];
-    const m = a?.getAttribute("href")?.match(/^\/[^/]+\/status\/\d+/);
-    return m ? location.origin + m[0] : undefined;
+  function statusUrl(own) {
+    const path = /^\/(\w{1,15})\/status\/(\d{5,25})(?:[/?#]|$)/;
+    const link = own('a[href*="/status/"]:not(div[lang] a, [data-testid=tweetText] a, .rcpt-bar a)');
+    const m = link?.pathname.match(path);
+    if (m) return location.origin + "/" + m[1] + "/status/" + m[2];
+    // A conversation can start with a parent. Use the page URL only for a
+    // single post with the same visible author, never the first reply by default.
+    const page = location.pathname.match(path);
+    if (page && document.querySelectorAll("article").length === 1 && own(`a[href="/${page[1]}" i]`)) {
+      return location.origin + "/" + page[1] + "/status/" + page[2];
+    }
+    return undefined;
   }
   // X status IDs are snowflakes: the top bits are milliseconds since 2010-11-04T01:42:54.657Z.
   function postedFromUrl(url) {
@@ -278,28 +361,44 @@
   }
 
   function pump() {
-    if (busy || !queue.length) return pill();
+    if (!enabled || busy || !queue.length) return pill();
     busy = true;
     const job = queue.shift();
     pill();
     chrome.runtime.sendMessage({ type: "check", text: job.text, postedAt: job.postedAt, url: job.url }, (res) => {
       busy = false;
-      const r = results.get(job.text);
-      if (res?.ok && res.body?.result) {
-        stat.server = "up";
+      const r = results.get(job.key);
+      if (!chrome.runtime.lastError && res?.ok && res.body?.result) {
+        connected();
         stat.checked++;
         if (res.body.result.verdicts.length) stat.marked++;
         Object.assign(r, { state: "done", body: res.body });
+        syncAccount(res.body.account);
       } else {
-        stat.server = "down";
+        r.error = res?.body?.error;
+        r.retryable = res?.status === 429 || res?.status >= 500;
+        if (r.error) connected();
+        else stat.server = "down";
         r.state = "failed";
+      }
+      if (results.size > MAX_RESULTS) {
+        for (const [key, entry] of results) {
+          if (entry.state !== "pending") results.delete(key);
+          if (results.size <= MAX_RESULTS) break;
+        }
       }
       // Swap this post's "checking" cards for the result; scan() draws it wherever the post is now.
       document.querySelectorAll(`.rcpt-wait[data-rcpt-id="${r.id}"]`).forEach((n) => n.remove());
       scan();
-      pump();
+      if (!enabled) pill();
     });
   }
 
-  new MutationObserver(() => scan()).observe(document.body, { childList: true, subtree: true });
+  // Batch X's bursts of DOM updates. Scanning reads layout through innerText.
+  let scheduled = false;
+  new MutationObserver(() => {
+    if (scheduled || !enabled) return;
+    scheduled = true;
+    setTimeout(() => { scheduled = false; scan(); }, 100);
+  }).observe(document.body, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["href", "datetime"] });
 })();

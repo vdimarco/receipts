@@ -1,14 +1,37 @@
-# Demo video script (under 3 minutes)
+# Receipts · Hackathon walkthrough
 
-Screen recording of Chrome on x.com with the Receipts extension on, plus one terminal. Record after the live run, with real posts. Never show `.env`.
+Two market caps in one post. One held up, one missed. A price target in the same post tells us nothing about either number. Receipts separates the three and shows its work.
 
-| Time | On screen | Say |
+## 1. Open the demo
+
+Download and unpack the repository, then open `site/index.html` in a browser. The receipt at the top compares the claims with CoinGecko data from the time of the post. The [2:14 silent video](site/media/receipts-demo.mp4) shows the original extension on X.
+
+Choose **Explore the checks**, search for `@DefiIgnas` and expand the row. All three checked posts were clean. Three posts still fall short of the ten needed to rank. Clear the search to browse all 37 accounts. The table runs offline. Following links to the original posts requires access to X.
+
+## 2. Replay the receipt
+
+With [Bun 1.4 or later](https://bun.sh) installed, run this from the repository root. No package installation, API key, X login, wallet or network connection is needed.
+
+```sh
+bun run demo
+```
+
+| Claim from [the post](https://x.com/Havochl_/status/2131680778711167218) | What the checker found | Verdict |
 |---|---|---|
-| 0:00 to 0:15 | A crypto post on X full of numbers, no extension. | "Crypto Twitter is full of numbers. Prices, pumps, market caps. Most people never check them." |
-| 0:15 to 0:35 | Turn Receipts on and reload. The numbers light up green, red, amber and grey. | "Receipts checks every number in a post against CoinGecko, right where you read it. Green checks out. Red is off. Amber can't be checked, and grey is opinion." |
-| 0:35 to 1:05 | Hover a red mark, then a green one. | "This market cap is off: here is the real figure, and the exact CoinGecko request it came from, with the time it was fetched." |
-| 1:05 to 1:30 | An older post. Hover a price. | "This post is eight hours old, so Receipts judges it by the price at the time it was posted, not today's." |
-| 1:30 to 1:50 | The context row and the sources list under the post. | "It fills in what the post left out: price, 24-hour move, market cap, distance from the all-time high. Every number lists its source." |
-| 1:50 to 2:15 | A holder claim, then the receipt link opening Solana Explorer. | "Holder claims are read straight from Solana. And each check is hashed and written to Solana as a receipt, so nobody can quietly edit a verdict later." |
-| 2:15 to 2:40 | Terminal: `bun test` passing, then the server running. | "No language model touches a number. It's pattern matching and arithmetic, tested, and the API key stays on your machine." |
-| 2:40 to 2:55 | End card: Receipts, the repo URL. | "Receipts. Show me the receipts." |
+| SOL market cap of $34B | $34.32B at publication | Held |
+| HYPE market cap of $18B | $14.25B at publication | Off |
+| HYPE target of $1,000 | A forecast | Excluded |
+
+The script reconstructs short snippets from the [saved claim anchors](examples/havochl.result.json) and runs the current parser and checker against [recorded CoinGecko responses](examples/havochl.calls.json). It checks the verdicts and the SHA-256 hashes of both historical responses against the saved receipt. The full text and a live Solana transaction are unnecessary for this replay.
+
+## 3. Explain the ranking
+
+A post with 22 numbers counts once. A checked post is clean if all its checked numbers held up. One miss makes this example a single unclean post. Votes, forecasts and unknowns cannot add points.
+
+Of the 37 accounts in the [December 14 archive](examples/kol-grades.md), only 12 had checkable numbers, across 17 posts. Nobody had more than three. The preserved totals include two known false matches, a fund price and a one-year return. Regression tests cover both. The archive has not been regraded.
+
+The replay ends with **fictional examples**. Ten clean posts out of ten earn 78.7 points. Fifty out of fifty earn 94.9. Both are perfect samples, but the larger sample gives more evidence. See the [scoring rule](README.md#account-scores).
+
+## Optional live extension
+
+Run `bun run start`. In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `extension/`. Open X and focus a marked number to inspect its source. Live checking depends on provider availability. Leave wallet settings empty to skip publishing Solana memos. See [setup](README.md#run-it).

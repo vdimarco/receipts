@@ -116,9 +116,9 @@ describe("check", () => {
     expect(result.counts).toEqual({ checks: 2, off: 1, unknown: 0, vague: 1 });
   });
 
-  test("no timeframe: the move is matched against each window and the match is named", async () => {
+  test("no timeframe: even a close match is context only", async () => {
     const { result } = await run("$BONK pumped 200%");
-    expect(result.verdicts[0].status).toBe("checks");
+    expect(result.verdicts[0].status).toBe("unknown");
     expect(result.verdicts[0].text).toContain("7 days");
   });
 
@@ -189,7 +189,7 @@ describe("receipt", () => {
     const sig = tx.slice(1, 65);
     const msg = tx.slice(65);
     expect(Array.from(msg.slice(0, 4))).toEqual([1, 0, 1, 2]);
-    expect(msg.slice(4, 36)).toEqual(kp.publicKey);
+    expect(msg.slice(4, 36)).toEqual(Uint8Array.from(kp.publicKey));
     expect(b58encode(msg.slice(36, 68))).toBe(MEMO_PROGRAM);
     expect(new TextDecoder().decode(msg.slice(msg.length - memo.length))).toBe(memo);
     expect(b58encode(sig)).toBe(signature);
@@ -268,15 +268,15 @@ describe("total market cap", () => {
     expect(result.sources.filter((s) => s.url.endsWith("/global")).length).toBe(1);
   });
   test("an old post uses the total at the post time when the key allows it", async () => {
-    const { result } = await run("Total market cap: $1.745T (+1.4%)", "2026-12-12T12:00:00Z", "test-key");
+    const { result } = await run("Total market cap: $1.745T (+1.4% 24h)", "2026-12-12T12:00:00Z", "test-key");
     expect(result.verdicts[0].status).toBe("checks");
     expect(result.verdicts[0].text).toContain("at the time of the post");
     expect(result.verdicts[1].text).toContain("into the post");
   });
-  test("an old post without a key is checked against current data, and says so", async () => {
+  test("an old post without a key gets current market context only", async () => {
     const { result } = await run("Total market cap: $1.75T", "2026-12-12T12:00:00Z");
-    expect(result.verdicts[0].status).toBe("checks");
-    expect(result.verdicts[0].text).toContain("current data");
+    expect(result.verdicts[0]).toMatchObject({ status: "unknown", currentData: true });
+    expect(result.verdicts[0].text).toContain("$1.75T now");
   });
   test("a 7-day move of the total is not guessed", async () => {
     const { result } = await run("Total market cap: $1.75T, up 4% 7d");
@@ -313,15 +313,15 @@ describe("older data in a post", () => {
     expect(dt!.figs.every((f) => f.refs.length > 0)).toBe(true);
   });
   test("an older post checked against today's data is not scored for or against the account", async () => {
-    // The history call fails (rate limited), so the price is compared with today's price instead.
+    // A rate-limited history call leaves today's price as context only.
     const base = fakeFetch();
     const limited = (async (input: any, init?: any) =>
       /\/market_chart\/range$/.test(new URL(String(input)).pathname) ? new Response("{}", { status: 429 }) : base(input, init)) as typeof fetch;
     const url = "https://x.com/acct/status/2131777748506919223";
     const out = await check({ text: "$WIF $2.00", postedAt: "2026-12-10T15:00:00Z", url }, { cg: {}, deps: { ...deps, fetch: limited } });
     const v = out.result.verdicts[0];
-    expect(v.status).toBe("checks"); // the card still shows it, with its note
-    expect(v.text).toContain("This is current data");
+    expect(v.status).toBe("unknown");
+    expect(v.text).toContain("$2.00 now");
     expect(v.currentData).toBe(true);
     const { scoreCounts } = await import("../src/verify.ts");
     expect(scoreCounts(out.result)).toMatchObject({ held: 0, off: 0, unknown: 1 });
@@ -365,41 +365,130 @@ describe("account scores", () => {
     expect(parseStatusUrl("https://x.com/i/status/123456")).toBeUndefined();
     expect(parseStatusUrl("https://evil.example/x.com/a/status/123456")).toBeUndefined();
   });
-  test("every checked number counts, and a small sample ranks below a large one", async () => {
+  test("each checked post contributes once and ten posts are required for ranking", async () => {
     const S = await import("../src/scores.ts");
     const st = S.emptyStore();
-    S.recordCheck(st, { url: "https://x.com/careful/status/100001", result: result(20, 1) });
-    S.recordCheck(st, { url: "https://x.com/lucky/status/100002", result: result(5, 0) });
-    S.recordCheck(st, { url: "https://x.com/new/status/100003", result: result(2, 0) });
-    const [a, b, c] = S.scoreAccounts(st);
-    expect([a.handle, b.handle, c.handle]).toEqual(["careful", "lucky", "new"]);
-    expect(b.accuracy).toBe(1);
-    expect(a.rankScore!).toBeGreaterThan(b.rankScore!); // 20 of 21 beats 5 of 5
-    expect(c.ranked).toBe(true);
-    expect(b.rankScore!).toBeGreaterThan(c.rankScore!); // 5 of 5 beats 2 of 2
-    expect(S.describe(c)).toContain("100% of 2 checked numbers");
+    // A single chart with 100 numbers is still just one post.
+    S.recordCheck(st, { url: "https://x.com/chart/status/100001", result: result(100, 0) });
+    for (let i = 0; i < 9; i++) {
+      S.recordCheck(st, { url: `https://x.com/new/status/${200000 + i}`, result: result(2, 0) });
+    }
+    const unclear = result(0, 0);
+    unclear.counts.unknown = 3;
+    unclear.counts.vague = 1;
+    S.recordCheck(st, { url: "https://x.com/new/status/299999", result: unclear });
+    const [newcomer, chart] = S.scoreAccounts(st);
+    expect(newcomer).toMatchObject({ checkedPosts: 9, cleanPosts: 9, posts: 10, unknown: 3, opinion: 1, ranked: false });
+    expect(newcomer.rankScore).toBeUndefined();
+    expect(chart).toMatchObject({ checkedPosts: 1, numbers: 100, ranked: false });
+    expect(chart.rank).toBeUndefined();
+    expect(S.describe(newcomer)).toContain("1 more checked post to rank");
+    S.recordCheck(st, { url: "https://x.com/new/status/299998", result: result(20, 0) });
+    for (let i = 0; i < 21; i++) {
+      S.recordCheck(st, { url: `https://x.com/steady/status/${300000 + i}`, result: result(1, i === 0 ? 1 : 0) });
+    }
+    const [a, b] = S.scoreAccounts(st);
+    expect(a).toMatchObject({ handle: "steady", rank: 1, cleanRate: 20 / 21, accuracy: 21 / 22 });
+    expect(b).toMatchObject({ handle: "new", rank: 2, checkedPosts: 10, cleanRate: 1, accuracy: 1, rankScore: 0.787 });
+    expect(a.rankScore!).toBeGreaterThan(b.rankScore!);
+    expect(S.scoreFor(st, "new")!.rank).toBeUndefined(); // Ordinal ranks are board-specific.
   });
-  test("checking a post again replaces it instead of counting it twice", async () => {
+  test("equal displayed scores share a rank, including when raw Wilson bounds differ", async () => {
     const S = await import("../src/scores.ts");
     const st = S.emptyStore();
-    S.recordCheck(st, { url: "https://x.com/acct/status/100001", result: result(3, 1) });
-    S.recordCheck(st, { url: "https://x.com/acct/status/100001", result: result(4, 1) });
-    expect(S.scoreFor(st, "ACCT")!.numbers).toBe(5);
+    let id = 100000;
+    for (const [handle, clean, total] of [["a", 11, 12], ["b", 15, 17], ["c", 0, 10], ["d", 9, 9]] as const) {
+      for (let i = 0; i < total; i++) {
+        S.recordCheck(st, { url: `https://x.com/${handle}/status/${id++}`, result: result(1, i < clean ? 0 : 1) });
+      }
+    }
+    const board = S.scoreAccounts(st);
+    expect(board.map(a => [a.handle, a.rank, a.rankScore])).toEqual([
+      ["b", 1, 0.699], ["a", 1, 0.699], ["c", 3, 0], ["d", undefined, undefined],
+    ]);
   });
-  test("older data counts as half a miss; Community Notes lower the rank score", async () => {
+  test("a recheck replaces its contribution and never reuses a different result's receipt", async () => {
     const S = await import("../src/scores.ts");
     const st = S.emptyStore();
-    S.recordCheck(st, { url: "https://x.com/stale/status/100001", result: result(6, 4, 4) });
-    S.recordCheck(st, { url: "https://x.com/wrong/status/100002", result: result(6, 4, 0) });
-    const stale = S.scoreFor(st, "stale")!;
-    const wrong = S.scoreFor(st, "wrong")!;
-    expect(stale.accuracy).toBeCloseTo(6 / 8);
-    expect(wrong.accuracy).toBeCloseTo(6 / 10);
-    const before = wrong.rankScore!;
-    expect(S.recordNote(st, "https://x.com/wrong/status/100002")).toBe(true);
-    const after = S.scoreFor(st, "wrong")!;
-    expect(after.notes).toBe(1);
-    expect(after.rankScore!).toBeCloseTo(before - S.NOTE_PENALTY);
+    const url = "https://x.com/acct/status/100001";
+    S.recordCheck(st, { url, result: result(3, 1), hash: "one", receipt: "first" });
+    const old = S.scoreFor(st, "ACCT")!;
+    expect(S.recordCheck(st, { url, result: result(3, 1), hash: "one" })!.receipt).toBe("first");
+    const rec = S.recordCheck(st, { url, result: result(4, 0), hash: "two" })!;
+    expect(rec.receipt).toBeUndefined();
+    expect(old).toMatchObject({ numbers: 4, cleanPosts: 0 });
+    expect(S.scoreFor(st, "ACCT")).toMatchObject({ posts: 1, numbers: 4, checkedPosts: 1, cleanPosts: 1 });
+    const evidence = S.postsFor(st, "AcCt");
+    expect(evidence).toEqual([rec]);
+    evidence[0].off++;
+    expect(st.posts["acct/100001"].off).toBe(0);
+    expect(S.postsFor(st, "missing")).toEqual([]);
+  });
+  test("empty or failed refreshes preserve evidence but successful corrections replace it", async () => {
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    const url = "https://x.com/acct/status/100001";
+    S.recordCheck(st, { url, result: result(1, 1), hash: "first" });
+    expect(S.recordCheck(st, { url, result: result(0, 0) })).toBeUndefined();
+    const partial = result(1, 0);
+    partial.counts.unknown = 1;
+    partial.sources.push({ label: "history", url: "https://example.com", status: 429 });
+    expect(S.recordCheck(st, { url, result: partial })).toBeUndefined();
+    expect(S.postsFor(st, "acct")[0].hash).toBe("first");
+    expect(S.scoreFor(st, "acct")!.cleanPosts).toBe(0);
+    partial.sources.push({ label: "history", url: "https://example.com", status: 200, failed: true });
+    expect(S.recordCheck(st, { url, result: partial })).toBeUndefined();
+    partial.sources.push({ label: "history", url: "https://example.com", status: 200 });
+    expect(S.recordCheck(st, { url, result: partial, hash: "second" })!.hash).toBe("second");
+    expect(S.scoreFor(st, "acct")).toMatchObject({ cleanPosts: 1, unknown: 1 });
+  });
+  test("stale misses are counted once and feedback never changes the score", async () => {
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    const url = "https://x.com/acct/status/100001";
+    S.recordCheck(st, { url, result: result(6, 4, 4) });
+    expect(S.scoreFor(st, "acct")).toMatchObject({ accuracy: 0.6, olderData: 4, cleanPosts: 0 });
+    for (let i = 0; i < 9; i++) {
+      S.recordCheck(st, { url: `https://x.com/acct/status/${200000 + i}`, result: result(1, 0) });
+    }
+    const before = S.scoreFor(st, "acct")!;
+    expect(before.cleanRate).toBe(0.9);
+    expect(S.recordNote(st, url)).toBe(true);
+    expect(S.recordNote(st, url)).toBe(true);
+    expect(S.recordVote(st, url, "reader-0001", "disagree")).toBe(true);
+    expect(S.recordVote(st, url, "reader-0001", "agree")).toBe(true);
+    expect(S.recordVote(st, url, "reader-0001", "agree")).toBe(true);
+    expect(S.scoreFor(st, "acct")).toMatchObject({
+      notes: 1, agree: 1, disagree: 0, communityAgree: 1, rankScore: before.rankScore, accuracy: before.accuracy,
+    });
+    const other = "https://x.com/other/status/900000";
+    expect(S.recordNote(st, other)).toBe(true);
+    expect(S.recordVote(st, other, "reader-0001", "agree")).toBe(false);
+    expect(S.scoreFor(st, "other")!.accuracy).toBeUndefined();
+    S.recordCheck(st, { url: other, result: result(1, 0) });
+    expect(S.scoreFor(st, "other")).toMatchObject({ posts: 1, notes: 1, checkedPosts: 1, cleanPosts: 1 });
+    expect(S.scoreAccounts(st)).toEqual(S.scoreAccounts(structuredClone(st)));
+  });
+  test("loadStore initializes missing files and rejects damaged score data", async () => {
+    const S = await import("../src/scores.ts");
+    const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(`${tmpdir()}/receipts-`);
+    const path = `${dir}/scores.json`;
+    try {
+      const st = S.loadStore(path);
+      expect(st).toEqual(S.emptyStore());
+      S.recordCheck(st, { url: "https://x.com/acct/status/100001", result: result(3, 1) });
+      S.saveStore(path, st);
+      expect(S.scoreAccounts(S.loadStore(path))).toEqual(S.scoreAccounts(st));
+      st.posts["acct/100001"].off = -1;
+      for (const invalid of ["{", "[]", '{"posts":[]}', JSON.stringify(st)]) {
+        writeFileSync(path, invalid);
+        expect(() => S.loadStore(path)).toThrow();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   test("one vote per reader per post, only on checked posts", async () => {
     const S = await import("../src/scores.ts");
@@ -464,7 +553,7 @@ describe("account scores on Solana", () => {
         const body = JSON.parse(init.body);
         calls.push(body);
         if (body.method === "getLatestBlockhash") return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { value: { blockhash: "11111111111111111111111111111111" } } }));
-        return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "sig" }));
+        return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: b58encode(Buffer.from(body.params[0], "base64").subarray(1, 65)) }));
       }
       return (deps.fetch as any)(input, init);
     }) as typeof fetch;
@@ -480,6 +569,7 @@ describe("account scores on Solana", () => {
       { text: "$WIF up 38% today", url: "https://x.com/wifguy/status/123456789" },
       { cg: {}, deps: { ...deps, fetch: f }, receipt: { keypairPath: join(dir, "k.json"), rpcUrl: "https://api.devnet.solana.com" } },
     );
+    expect(receipt?.signature).toBeDefined();
     expect(receipt?.memo).toMatch(/^receipts:v2:[0-9a-f]{64}:wifguy:123456789:1:0:0$/);
   });
 });
@@ -497,6 +587,14 @@ describe("batch grader", () => {
     const jsonl = parsePosts('{"url":"https://x.com/alpha/status/123456789","text":"$SOL $240"}\n{"url":"https://example.com/x","text":"$SOL $240"}\n');
     expect(jsonl.posts.length).toBe(1);
     expect(jsonl.skipped).toBe(1);
+    const repeated = parsePosts('{"url":"https://twitter.com/ALPHA/status/123456789","text":"first"}\n{"url":"https://x.com/alpha/status/123456789?s=20","text":"second"}');
+    expect(repeated.posts).toHaveLength(1);
+    expect(repeated.posts[0]).toMatchObject({ url: "https://x.com/ALPHA/status/123456789", text: "first" });
+    expect(repeated.skipped).toBe(1);
+    const broken = parsePosts('bad line\n{"url":"https://x.com/alpha/status/123456789","text":"$SOL $240"}');
+    expect(broken.posts).toHaveLength(1);
+    expect(broken.skipped).toBe(1);
+    expect(parsePosts("https://x.com/i/status/123456789\n$SOL $240").skipped).toBe(1);
   });
   test("a post's time comes from its status ID", async () => {
     const { postedFromId } = await import("../src/grade.ts");
@@ -505,7 +603,7 @@ describe("batch grader", () => {
     expect(postedFromId("12")).toBeUndefined();
   });
   test("grades each post, saves it under its account and writes a report that states the method", async () => {
-    const { gradePosts, reportMarkdown } = await import("../src/grade.ts");
+    const { gradePosts, batchScores, reportMarkdown } = await import("../src/grade.ts");
     const S = await import("../src/scores.ts");
     const store = S.emptyStore();
     const posts = [
@@ -518,26 +616,42 @@ describe("batch grader", () => {
     expect(slept).toEqual([10, 10]);
     expect(lines.map((l) => [l.handle, l.held, l.off])).toEqual([["alpha", 2, 0], ["alpha", 2, 0], ["beta", 0, 1]]);
     const accounts = S.scoreAccounts(store);
+    await gradePosts([{ ...posts[0], url: "https://x.com/alpha/status/100004" }], store, { cg: {}, deps });
+    expect(batchScores(store, lines)).toEqual(accounts);
+    expect(batchScores(store, [{ ...lines[0], held: 0, recorded: false, error: "missing response" }])).toEqual([]);
     expect(accounts[0].handle).toBe("alpha");
     expect(accounts[0].numbers).toBe(4);
     const md = reportMarkdown(accounts, lines, NOW);
     expect(md).toContain("[@alpha](https://x.com/alpha)");
-    expect(md).toContain("only the posts listed here");
+    expect(md).toContain("only the posts in this batch");
+    expect(md).toContain("0 of 2 accounts qualified");
+    expect(md).toContain("2 of 2 | – | 4 of 4 | 100%");
+    expect(md).toContain("10 checked posts");
   });
 });
 
 // The live-run examples, scored offline from their saved CoinGecko responses.
 describe("example leaderboard", () => {
+  test("the archived 37-account sample is too thin to rank anyone", async () => {
+    const { scoreAccounts, loadStore } = await import("../src/scores.ts");
+    const accounts = scoreAccounts(loadStore("examples/kol-results.json"));
+    expect(accounts).toHaveLength(37);
+    expect(accounts.filter(a => a.ranked)).toHaveLength(0);
+    expect(accounts[0].checkedPosts).toBe(3);
+    expect(accounts.reduce((total, a) => total + a.checkedPosts, 0)).toBe(17);
+    expect(accounts.reduce((total, a) => total + a.cleanPosts, 0)).toBe(16);
+    expect(accounts.reduce((total, a) => total + a.numbers, 0)).toBe(19);
+  });
   test("scores the four live-run accounts the same way every time", async () => {
     const { exampleStore } = await import("../src/example-scores.ts");
     const { scoreAccounts } = await import("../src/scores.ts");
     const { store } = exampleStore();
     const rows = scoreAccounts(store).map((a) => [a.handle, a.held, a.numbers, a.olderData, a.ranked]);
     expect(rows).toEqual([
-      ["ScarlettMetaX", 22, 22, 0, true],
-      ["pranaycrypto", 2, 2, 0, true],
-      ["DustsCapital", 5, 11, 6, true],
-      ["Havochl_", 1, 2, 0, true],
+      ["DustsCapital", 5, 11, 4, false],
+      ["Havochl_", 1, 2, 0, false],
+      ["pranaycrypto", 2, 2, 0, false],
+      ["ScarlettMetaX", 22, 22, 0, false],
     ]);
   });
 });

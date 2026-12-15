@@ -4,6 +4,7 @@
 import type { Claim, Window } from "./claims.ts";
 import type { History, Market, MarketWide, Pool } from "./coingecko.ts";
 import { fig, fmtUsd, type Fig } from "./fig.ts";
+import type { HolderShare } from "./solana.ts";
 
 export type Status = "checks" | "off" | "unknown" | "vague";
 
@@ -15,22 +16,17 @@ export interface Verdict {
   figs: Fig[];
   /** Off at the post time, but the post's figures matched CoinGecko a few hours earlier. */
   olderData?: boolean;
-  /** An older post checked against today's data because the data at the post time could not be read. */
+  /** Only today's data is available for context on this older post. */
   currentData?: boolean;
 }
 
-/** The note on a verdict made from today's data for an older post. */
-export const CURRENT_DATA_NOTE = " This is current data;";
-
-/** Marks a held or off verdict that carries the current-data note. */
-function markCurrent(v: Verdict): Verdict {
-  if ((v.status === "checks" || v.status === "off") && v.text.includes(CURRENT_DATA_NOTE)) v.currentData = true;
-  return v;
+/** Current figures can provide context for a historical post, but never settle it. */
+function currentOnly(claim: Claim, text: string, figs: Fig[]): Verdict {
+  return { claim, status: "unknown", currentData: true, text: `No data at the time of the post. ${text}`, figs };
 }
 
 /**
- * The counts an account is scored on. A number checked against today's data for an older post says
- * nothing about whether the account was right when it posted, so it counts as can't-check, not held or off.
+ * Also handle previously saved results that used checks or off for a current-data fallback.
  */
 export function scoreCounts(r: { counts: Record<Status, number>; verdicts: { status: Status; olderData?: boolean; currentData?: boolean }[] }): { held: number; off: number; olderData: number; unknown: number; opinion: number } {
   const current = (s: Status) => r.verdicts.filter((v) => v.status === s && v.currentData).length;
@@ -52,7 +48,7 @@ export interface TokenData {
   /** Present when the post is older than an hour: data at the post time. */
   history?: History;
   pool?: Pool;
-  holders?: { share?: Fig; note?: string; topN: number };
+  holders?: Map<number, HolderShare>;
   needsKey?: boolean;
 }
 
@@ -97,7 +93,7 @@ function cmpOk(actual: number, claimed: number, cmp: Claim["cmp"], tol: number):
 const cmpWord = (cmp: Claim["cmp"]) => (cmp === "gte" ? "at or above " : cmp === "lte" ? "at or below " : "");
 
 export function changeOk(actual: number, claimed: number, w: Window = "24h"): boolean {
-  if (Math.sign(actual) !== Math.sign(claimed) && Math.abs(actual) > 1) return false;
+  if (Math.sign(actual) !== Math.sign(claimed) && claimed !== 0) return false;
   return Math.abs(actual - claimed) <= Math.max(TOL.changePts[w], TOL.changeRel * Math.abs(claimed));
 }
 
@@ -110,6 +106,8 @@ export interface DataTime {
   hoursBefore: number;
   /** The figures at that time that match the post. */
   figs: Fig[];
+  /** Only these claims matched this snapshot, even if other claims named the same token. */
+  matched: Claim[];
   text: string;
 }
 
@@ -131,18 +129,23 @@ export function findDataTime(h: History | undefined, claims: Claim[], postedAt: 
     for (let i = 0; i < pts.length && pts[i][0] <= t; i++) best = i;
     return best;
   };
-  const ref = (i: number) => ({ kind: "call" as const, call, field: `prices[${i}][1]`, path: `prices[${i}][1]` });
+  const ref = (i: number) => {
+    const path = `prices[${h.pointIndices?.[i] ?? i}][1]`;
+    return { kind: "call" as const, call, field: path, path };
+  };
   const t = postedAt.getTime();
   let best: (DataTime & { err: number }) | undefined;
   for (let k = before(t - STALE.minHours * 3600_000); k >= 0 && t - pts[k][0] <= STALE.maxHours * 3600_000; k--) {
     const [kms, kv] = pts[k];
     const figs: Fig[] = [];
+    const matched: Claim[] = [];
     const parts: string[] = [];
     let moves = 0;
     let err = 0;
     for (const c of priceClaims) {
       const e = (Math.abs(kv - c.value!) / c.value!) * 100;
       if (e <= STALE.pricePct) {
+        matched.push(c);
         err += e / STALE.pricePct;
         figs.push(fig(`price ${Math.round((t - kms) / 3600_000)}h before the post`, kv, [ref(k)]));
         parts.push(fmtUsd(kv));
@@ -153,14 +156,15 @@ export function findDataTime(h: History | undefined, claims: Claim[], postedAt: 
       if (b < 0 || kms - ms[c.window!] - pts[b][0] > 2 * 3600_000 || pts[b][1] <= 0) continue;
       const mv = (kv / pts[b][1] - 1) * 100;
       const e = Math.abs(mv - c.value!);
-      if (e <= STALE.movePts) {
+      if (e <= STALE.movePts && changeOk(mv, c.value!, c.window)) {
+        matched.push(c);
         err += e / STALE.movePts;
         figs.push(fig(`${c.window} move ${Math.round((t - kms) / 3600_000)}h before the post`, mv, [ref(b), ref(k)], `price then ÷ price ${c.window} earlier − 1`));
         parts.push(`${pct(mv)} over ${WIN[c.window!]}`);
         moves++;
       }
     }
-    if (moves < 1 || figs.length < 2) continue;
+    if (moves < 1 || new Set(matched.map((c) => c.window ?? "price")).size < 2) continue;
     // More matching figures win; among equals, the closest match.
     const score = err / figs.length - figs.length;
     if (best && best.err <= score) continue;
@@ -171,6 +175,7 @@ export function findDataTime(h: History | undefined, claims: Claim[], postedAt: 
       ms: kms,
       hoursBefore: hours,
       figs,
+      matched,
       text: ` The post's ${name} figures match CoinGecko at ${hhmm} UTC, about ${hours} hour${hours === 1 ? "" : "s"} before the post (${parts.join(", ")}), so the post likely used older data.`,
     };
   }
@@ -181,29 +186,30 @@ export function findDataTime(h: History | undefined, claims: Claim[], postedAt: 
 
 /** A claim about the whole crypto market, checked against CoinGecko's global data. */
 export function verifyMarket(c: Claim, g: MarketWide | undefined, old: boolean): Verdict {
-  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => markCurrent({ claim: c, status, text, figs });
+  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => ({ claim: c, status, text, figs });
   if (!g) return v("unknown", "CoinGecko's global market data could not be read, so this was not checked.");
   const when = g.atPost ? "at the time of the post" : "now";
-  const stale = old && !g.atPost ? `${CURRENT_DATA_NOTE} the total at the post time was not available.` : "";
   if (c.kind === "market_cap") {
     const f = g.marketCap;
     if (!f) return v("unknown", "CoinGecko returned no total market cap.");
+    if (old && !g.atPost) return currentOnly(c, `The total market cap is ${fmtBig(f.v)} now.`, [f]);
     const ok = cmpOk(f.v, c.value!, c.cmp, TOL.marketTotal);
-    return v(ok ? "checks" : "off", `The total crypto market cap was ${fmtBig(f.v)} ${when}; the post says ${cmpWord(c.cmp)}${fmtBig(c.value!)}.${stale}`, [f]);
+    return v(ok ? "checks" : "off", `The total crypto market cap was ${fmtBig(f.v)} ${when}. The post says ${cmpWord(c.cmp)}${fmtBig(c.value!)}.`, [f]);
   }
   if (c.kind === "change") {
     if (c.window !== "24h") return v("unknown", `CoinGecko's global data gives only the 24-hour move of the total market cap, not the ${WIN[c.window!]} move.`);
     const f = g.change24h;
     if (!f) return v("unknown", "CoinGecko returned no 24-hour move for the total market cap.");
+    if (old && !g.atPost) return currentOnly(c, `The latest 24-hour change is ${pct(f.v)}.`, [f]);
+    if (c.windowAssumed) return v("unknown", `A 24-hour window is needed to check this claim. CoinGecko shows a 24-hour change of ${pct(f.v)} ${when}.`, [f]);
     const ok = changeOk(f.v, c.value!, "24h");
-    const extra = c.windowAssumed ? " The post gave no timeframe, so this is the 24-hour move." : "";
-    return v(ok ? "checks" : "off", `The total crypto market cap moved ${pct(f.v)} over 24 hours ${g.atPost ? "into the post" : "to now"}; the post says ${pct(c.value!)}.${extra}${stale}`, [f]);
+    return v(ok ? "checks" : "off", `The total crypto market cap moved ${pct(f.v)} over 24 hours ${g.atPost ? "into the post" : "to now"}. The post says ${pct(c.value!)}.`, [f]);
   }
   return v("unknown", "This claim type is not checked.");
 }
 
 export function verify(c: Claim, t: TokenData | undefined, old: boolean, market?: MarketWide): Verdict {
-  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => markCurrent({ claim: c, status, text, figs });
+  const v = (status: Status, text: string, figs: Fig[] = []): Verdict => ({ claim: c, status, text, figs });
 
   if (c.scope === "market") return verifyMarket(c, market, old);
 
@@ -214,58 +220,55 @@ export function verify(c: Claim, t: TokenData | undefined, old: boolean, market?
   const name = t.name ?? t.ref;
   const m = t.market;
   const h = old ? t.history : undefined;
-  const when = h ? "at the time of the post" : "now";
-  const stale = old && !h ? `${CURRENT_DATA_NOTE} the price at the post time was not available.` : "";
+  const when = old ? "at the time of the post" : "now";
+  if (old && ["fdv", "rank", "ath", "liquidity", "holders"].includes(c.kind)) {
+    return v("unknown", "Receipts can only check this metric with current data. No comparison is available for the time of the post.");
+  }
 
   switch (c.kind) {
     case "price": {
       const p = h?.price ?? m?.price;
       if (!p) return v("unknown", `CoinGecko returned no price for ${name}.`);
+      if (old && !h?.price) return currentOnly(c, `${name} trades at ${fmtUsd(p.v)} now.`, [p]);
       // A price five times off in either direction is almost always about another asset with the same ticker
       // (a stock, a new token) or not a price at all, so it is not counted against the poster.
-      if (c.cmp === "eq" && (c.value! > p.v * 5 || c.value! < p.v / 5)) {
-        return v("unknown", `The post says ${fmtUsd(c.value!)}, but ${name} on CoinGecko was ${fmtUsd(p.v)} ${when}. That is too far apart to be the same asset, so this was not checked.${stale}`, [p]);
+      if (c.cmp === "eq" && (c.value! >= p.v * 5 || c.value! <= p.v / 5)) {
+        return v("unknown", `The post says ${fmtUsd(c.value!)}, but ${name} on CoinGecko was ${fmtUsd(p.v)} ${when}. That gap could indicate a different asset.`, [p]);
       }
       const ok = cmpOk(p.v, c.value!, c.cmp, TOL.price);
-      return v(ok ? "checks" : "off", `${name} was ${fmtUsd(p.v)} ${when}; the post says ${cmpWord(c.cmp)}${fmtUsd(c.value!)}.${stale}`, [p]);
+      return v(ok ? "checks" : "off", `${name} was ${fmtUsd(p.v)} ${when}. The post says ${cmpWord(c.cmp)}${fmtUsd(c.value!)}.`, [p]);
     }
     case "change": {
-      const src = h?.change ?? m?.change ?? {};
+      const src = (old ? h : m)?.change ?? {};
       const w = c.window!;
-      const tried: Window[] = c.windowAssumed ? (["24h", "7d", "30d"] as Window[]).filter((x) => src[x]) : [w];
-      const exact = src[w];
-      if (!tried.length || (!c.windowAssumed && !exact)) return v("unknown", `CoinGecko returned no ${WIN[w]} price change for ${name}.`);
-      const hit = tried.find((x) => changeOk(src[x]!.v, c.value!, x));
-      if (hit) {
-        const f = src[hit]!;
-        const extra = c.windowAssumed && hit !== w ? ` The post gave no timeframe; it matches the ${WIN[hit]} move.` : "";
-        return v("checks", `${name} moved ${pct(f.v)} over ${WIN[hit]} ${h ? "into the post" : "to now"}; the post says ${pct(c.value!)}.${extra}${stale}`, [f]);
-      }
-      const shown = tried.map((x) => src[x]!).slice(0, 3);
-      const list = tried.map((x) => `${pct(src[x]!.v)} over ${WIN[x]}`).join(", ");
-      // No timeframe written and no window matches: the post may mean a drawdown, a year or a trade,
-      // so Receipts can't tell what period it means and doesn't count it as a miss.
+      // Looking for the most flattering window rewards vague claims. Show context only.
       if (c.windowAssumed) {
-        return v("unknown", `The post says ${pct(c.value!)} with no timeframe. CoinGecko shows ${list}, so it matches none of these and Receipts can't tell which period the post means.${stale}`, shown);
+        const windows = (["24h", "7d", "30d"] as const).filter((x) => src[x]);
+        const list = windows.map((x) => `${pct(src[x]!.v)} over ${WIN[x]}`).join(", ");
+        return v("unknown", `No clear 24-hour, 7-day or 30-day timeframe.${list ? ` CoinGecko shows ${list} ${when}.` : ""}`, windows.map((x) => src[x]!));
       }
-      return v("off", `The post says ${pct(c.value!)}${c.windowAssumed ? "" : ` over ${WIN[w]}`}. CoinGecko shows ${list}.${stale}`, shown);
+      const f = src[w];
+      if (!f) return v("unknown", `CoinGecko returned no change over ${WIN[w]} for ${name} ${when}.`);
+      const ok = changeOk(f.v, c.value!, w);
+      return v(ok ? "checks" : "off", `${name} moved ${pct(f.v)} over ${WIN[w]} ${old ? "into the post" : "to now"}. The post says ${pct(c.value!)}.`, [f]);
     }
     case "market_cap":
     case "fdv":
     case "volume": {
-      const f = c.kind === "market_cap" ? h?.marketCap ?? m?.marketCap : c.kind === "volume" ? h?.volume24h ?? m?.volume24h : m?.fdv;
+      if (c.kind === "volume" && c.window !== "24h") return v("unknown", "Receipts can only check 24-hour trading volume.");
+      const source = old ? h : m;
+      const f = c.kind === "market_cap" ? source?.marketCap : c.kind === "volume" ? source?.volume24h : m?.fdv;
       const label = c.kind === "market_cap" ? "market cap" : c.kind === "fdv" ? "fully diluted value" : "24-hour volume";
-      if (!f) return v("unknown", `CoinGecko returned no ${label} for ${name}.`);
+      if (!f) return v("unknown", `CoinGecko returned no ${label} for ${name} ${when}.`);
       const ok = cmpOk(f.v, c.value!, c.cmp, TOL.metric);
-      const w2 = c.kind === "fdv" ? "now" : when;
-      return v(ok ? "checks" : "off", `${name}'s ${label} was ${fmtBig(f.v)} ${w2}; the post says ${cmpWord(c.cmp)}${fmtBig(c.value!)}.${c.kind === "fdv" ? stale : stale}`, [f]);
+      return v(ok ? "checks" : "off", `${name}'s ${label} was ${fmtBig(f.v)} ${when}. The post says ${cmpWord(c.cmp)}${fmtBig(c.value!)}.`, [f]);
     }
     case "liquidity": {
       if (t.needsKey) return v("unknown", "Checking liquidity needs a CoinGecko API key, which this server does not have.");
       const f = t.pool?.liquidity;
       if (!f) return v("unknown", `CoinGecko returned no Solana pool liquidity for ${name}.`);
       const ok = cmpOk(f.v, c.value!, c.cmp, TOL.metric);
-      return v(ok ? "checks" : "off", `${name} has ${fmtBig(f.v)} of ${f.label} on Solana now; the post says ${cmpWord(c.cmp)}${fmtBig(c.value!)}.${old ? " Liquidity is current, not from the post time." : ""}`, [f]);
+      return v(ok ? "checks" : "off", `${name} has ${fmtBig(f.v)} of ${f.label} on Solana now. The post says ${cmpWord(c.cmp)}${fmtBig(c.value!)}.`, [f]);
     }
     case "rank": {
       const f = m?.rank;
@@ -283,10 +286,11 @@ export function verify(c: Claim, t: TokenData | undefined, old: boolean, market?
         : `${name} is ${Math.abs(d.v).toFixed(1)}% below its all-time high of ${fmtUsd(m.ath.v)}${date}.`, [d, m.ath]);
     }
     case "holders": {
-      const s = t.holders?.share;
-      if (!s) return v("unknown", t.holders?.note ?? `No Solana mint found for ${name}, so holders can't be read.`);
-      const ok = Math.abs(s.v - c.value!) <= TOL.holderPts;
-      return v(ok ? "checks" : "off", `The top ${c.topN} token accounts hold ${s.v.toFixed(1)}% of supply now; the post says ${c.value}%. Exchange and pool accounts count as holders here.`, [s]);
+      const group = t.holders?.get(c.topN!);
+      const s = group?.share;
+      if (!s) return v("unknown", group?.note ?? `No Solana mint found for ${name}, so holders can't be read.`);
+      const ok = c.cmp === "gte" ? s.v >= c.value! : Math.abs(s.v - c.value!) <= TOL.holderPts;
+      return v(ok ? "checks" : "off", `The top ${c.topN} token accounts hold ${s.v.toFixed(1)}% of supply now. The post says ${cmpWord(c.cmp)}${c.value}%. Exchange and pool accounts count as holders here.`, [s]);
     }
   }
   return v("unknown", "This claim type is not checked.");

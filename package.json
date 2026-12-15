@@ -2,5 +2,13 @@
   "name": "receipts",
   "private": true,
   "type": "module",
-  "scripts": { "test": "bun test", "start": "bun run src/server.ts", "check": "bun run src/cli.ts" }
+  "scripts": {
+    "test": "bun test",
+    "test:browser": "bun run scripts/test-extension.ts",
+    "typecheck": "tsc --noEmit --strict --module preserve --moduleResolution bundler --allowImportingTsExtensions --target ESNext --skipLibCheck --types bun src/*.ts test/*.ts scripts/*.ts",
+    "demo": "bun run scripts/demo.ts",
+    "build:study": "bun run scripts/build-study.ts",
+    "start": "bun run src/server.ts",
+    "check": "bun run src/cli.ts"
+  }
 }

@@ -1,21 +1,17 @@
 // Account scores: how often the numbers an X account posts hold up against CoinGecko.
 // Plain counting over saved checks. Nothing here reads or writes a market number.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { CheckResult } from "./check.ts";
 import { scoreCounts } from "./verify.ts";
 
-/** Every checked number counts: an account is ranked from its first one. Small samples rank low through the Wilson bound, not a cutoff. */
-export const MIN_NUMBERS = 1;
-/** A number that matched CoinGecko a few hours before the post counts as this much of a miss. */
-export const OLDER_DATA_WEIGHT = 0.5;
-/** Each Community Note shown on one of the account's posts lowers the rank score by this much. */
-export const NOTE_PENALTY = 0.05;
+/** Require evidence from separate posts before putting an account in the ranking. */
+export const MIN_POSTS = 10;
 
 export interface PostRecord {
   handle: string;
-  /** X status ID, or the text hash when there is no status link. */
+  /** X status ID. */
   key: string;
   url?: string;
   postedAt?: string;
@@ -33,30 +29,42 @@ export interface PostRecord {
   receipt?: string;
 }
 
+/** After reading scores, use the record functions below to keep the in-memory index current. */
 export interface Store {
   posts: Record<string, PostRecord>;
   /** votes[postKey][voterId] = 1 (the marks look right) or -1 (they don't). */
   votes: Record<string, Record<string, 1 | -1>>;
 }
 
-export interface AccountScore {
+interface Totals {
   handle: string;
   posts: number;
-  /** Checked numbers: held plus off. */
-  numbers: number;
+  /** Distinct posts with at least one checked number. */
+  checkedPosts: number;
+  /** Checked posts with no misses. Unchecked claims never count either way. */
+  cleanPosts: number;
   held: number;
   off: number;
   olderData: number;
-  /** Share of checked numbers that held up, with older-data misses counted as half a miss. */
-  accuracy?: number;
-  /** Lower bound of the 90% Wilson interval on accuracy: a small sample cannot rank high by luck. */
-  rankScore?: number;
+  unknown: number;
+  opinion: number;
   notes: number;
   agree: number;
   disagree: number;
-  /** Share of community votes that agreed with the marks on this account's posts. */
-  communityAgree?: number;
+}
+
+export interface AccountScore extends Totals {
+  numbers: number;
+  /** Held / (held + off). Stale numbers are off, with a separate count. */
+  accuracy?: number;
+  cleanRate?: number;
   ranked: boolean;
+  /** Lower end of a 90% Wilson interval on the clean post rate, to 0.1 percentage points. */
+  rankScore?: number;
+  /** Competition rank within a particular board. Absent on individual lookups. */
+  rank?: number;
+  /** Feedback about the marks, independent of the account's score. */
+  communityAgree?: number;
 }
 
 export const emptyStore = (): Store => ({ posts: {}, votes: {} });
@@ -77,7 +85,18 @@ export function validHandle(h: unknown): h is string {
 
 const keyOf = (handle: string, id: string) => `${handle.toLowerCase()}/${id}`;
 
-/** Save one check under the account that posted it. Checking the same post again replaces its record. */
+/** Use only each request's final status. A 429 followed by a successful retry is complete. */
+export function hasFailedSource(result: CheckResult): boolean {
+  const failed = new Set<string>();
+  for (const s of result.sources) {
+    const key = `${s.label}\n${s.url}`;
+    if (s.failed || s.status < 200 || s.status >= 300) failed.add(key);
+    else failed.delete(key);
+  }
+  return failed.size > 0;
+}
+
+/** Save one check under the account that posted it. Failed refreshes cannot erase stronger evidence. */
 export function recordCheck(
   store: Store,
   input: { url?: string; result: CheckResult; hash?: string; receipt?: string; now?: Date },
@@ -87,6 +106,9 @@ export function recordCheck(
   const r = input.result;
   const key = keyOf(s.handle, s.id);
   const prev = store.posts[key];
+  const counts = scoreCounts(r);
+  if (!counts.held && !counts.off && !counts.unknown && !counts.opinion) return undefined;
+  if (prev && counts.unknown && counts.held + counts.off < prev.held + prev.off && hasFailedSource(r)) return undefined;
   const rec: PostRecord = {
     handle: s.handle,
     key: s.id,
@@ -94,11 +116,11 @@ export function recordCheck(
     postedAt: r.postedAt,
     checkedAt: (input.now ?? new Date()).toISOString(),
     hash: input.hash,
-    ...scoreCounts(r),
+    ...counts,
     note: prev?.note,
-    receipt: input.receipt ?? prev?.receipt,
+    receipt: input.receipt ?? (input.hash && input.hash === prev?.hash ? prev.receipt : undefined),
   };
-  store.posts[key] = rec;
+  replacePost(store, key, rec);
   return rec;
 }
 
@@ -108,9 +130,10 @@ export function recordNote(store: Store, url: unknown): boolean {
   if (!s) return false;
   const key = keyOf(s.handle, s.id);
   const prev = store.posts[key];
-  store.posts[key] = prev
+  if (prev?.note) return true;
+  replacePost(store, key, prev
     ? { ...prev, note: true }
-    : { handle: s.handle, key: s.id, url: url as string, checkedAt: new Date().toISOString(), held: 0, off: 0, olderData: 0, unknown: 0, opinion: 0, note: true };
+    : { handle: s.handle, key: s.id, url: url as string, checkedAt: new Date().toISOString(), held: 0, off: 0, olderData: 0, unknown: 0, opinion: 0, note: true });
   return true;
 }
 
@@ -119,8 +142,18 @@ export function recordVote(store: Store, url: unknown, voter: unknown, vote: unk
   const s = parseStatusUrl(url);
   if (!s || typeof voter !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(voter) || (vote !== "agree" && vote !== "disagree")) return false;
   const key = keyOf(s.handle, s.id);
-  if (!store.posts[key]) return false; // only posts Receipts has checked can be voted on
-  (store.votes[key] ??= {})[voter] = vote === "agree" ? 1 : -1;
+  const post = store.posts[key];
+  if (!post || !(post.held + post.off + post.unknown + post.opinion)) return false;
+  const votes = (store.votes[key] ??= {});
+  const before = votes[voter];
+  const after = vote === "agree" ? 1 : -1;
+  if (before === after) return true;
+  votes[voter] = after;
+  const totals = indexes.get(store)?.get(s.handle.toLowerCase())?.totals;
+  if (totals) {
+    if (before === 1 || before === -1) totals[before === 1 ? "agree" : "disagree"]--;
+    totals[after === 1 ? "agree" : "disagree"]++;
+  }
   return true;
 }
 
@@ -132,45 +165,110 @@ export function wilsonLower(successes: number, n: number, z = 1.645): number {
   return (p + z2 / (2 * n) - z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / (1 + z2 / n);
 }
 
-export function scoreAccounts(store: Store): AccountScore[] {
-  const by = new Map<string, AccountScore>();
+// Build once after opening a store. Post replacements and vote changes then touch one account.
+// Keep the derived data out of the saved JSON, and return snapshots rather than mutable totals.
+interface IndexedAccount {
+  totals: Totals;
+  posts: Map<string, PostRecord>;
+}
+const indexes = new WeakMap<Store, Map<string, IndexedAccount>>();
+
+function countPost(by: Map<string, IndexedAccount>, p: PostRecord, delta: 1 | -1): Totals {
+  const id = p.handle.toLowerCase();
+  let account = by.get(id);
+  if (!account) {
+    account = {
+      totals: {
+        handle: p.handle, posts: 0, checkedPosts: 0, cleanPosts: 0, held: 0, off: 0,
+        olderData: 0, unknown: 0, opinion: 0, notes: 0, agree: 0, disagree: 0,
+      },
+      posts: new Map(),
+    };
+    by.set(id, account);
+  }
+  const a = account.totals;
+  if (delta === 1) account.posts.set(p.key, p);
+  a.posts += delta;
+  if (p.held + p.off > 0) {
+    a.checkedPosts += delta;
+    if (!p.off) a.cleanPosts += delta;
+  }
+  a.held += delta * p.held;
+  a.off += delta * p.off;
+  a.olderData += delta * p.olderData;
+  a.unknown += delta * p.unknown;
+  a.opinion += delta * p.opinion;
+  if (p.note) a.notes += delta;
+  return a;
+}
+
+function replacePost(store: Store, key: string, post: PostRecord) {
+  const by = indexes.get(store);
+  if (by) {
+    if (store.posts[key]) countPost(by, store.posts[key], -1);
+    countPost(by, post, 1);
+  }
+  store.posts[key] = post;
+}
+
+function indexFor(store: Store): Map<string, IndexedAccount> {
+  const existing = indexes.get(store);
+  if (existing) return existing;
+  const by = new Map<string, IndexedAccount>();
   for (const [key, p] of Object.entries(store.posts)) {
-    const id = p.handle.toLowerCase();
-    const a =
-      by.get(id) ??
-      ({ handle: p.handle, posts: 0, numbers: 0, held: 0, off: 0, olderData: 0, notes: 0, agree: 0, disagree: 0, ranked: false } as AccountScore);
-    a.posts++;
-    a.held += p.held;
-    a.off += p.off;
-    a.olderData += p.olderData;
-    if (p.note) a.notes++;
-    for (const v of Object.values(store.votes[key] ?? {})) v === 1 ? a.agree++ : a.disagree++;
-    by.set(id, a);
+    const a = countPost(by, p, 1);
+    for (const vote of Object.values(store.votes[key] ?? {})) a[vote === 1 ? "agree" : "disagree"]++;
   }
-  for (const a of by.values()) {
-    a.numbers = a.held + a.off;
-    // An older-data miss is half a miss: the figure was true, just hours stale.
-    const misses = a.off - a.olderData * (1 - OLDER_DATA_WEIGHT);
-    const n = a.held + misses;
-    if (n > 0) a.accuracy = a.held / n;
-    a.ranked = a.numbers >= MIN_NUMBERS;
-    if (a.ranked) a.rankScore = Math.max(0, wilsonLower(a.held, n) - NOTE_PENALTY * a.notes);
-    if (a.agree + a.disagree > 0) a.communityAgree = a.agree / (a.agree + a.disagree);
-  }
-  return [...by.values()].sort(
-    (x, y) => Number(y.ranked) - Number(x.ranked) || (y.rankScore ?? 0) - (x.rankScore ?? 0) || y.numbers - x.numbers || x.handle.localeCompare(y.handle),
+  indexes.set(store, by);
+  return by;
+}
+
+function score(a: Totals): AccountScore {
+  const numbers = a.held + a.off;
+  const out: AccountScore = { ...a, numbers, ranked: a.checkedPosts >= MIN_POSTS };
+  if (numbers) out.accuracy = a.held / numbers;
+  if (a.checkedPosts) out.cleanRate = a.cleanPosts / a.checkedPosts;
+  if (out.ranked) out.rankScore = Math.max(0, Math.round(1000 * wilsonLower(a.cleanPosts, a.checkedPosts)) / 1000);
+  if (a.agree + a.disagree) out.communityAgree = a.agree / (a.agree + a.disagree);
+  return out;
+}
+
+export function scoreAccounts(store: Store): AccountScore[] {
+  const board = Array.from(indexFor(store).values(), a => score(a.totals)).sort(
+    (x, y) => (y.rankScore ?? -1) - (x.rankScore ?? -1) || y.checkedPosts - x.checkedPosts || x.handle.localeCompare(y.handle, "en"),
   );
+  // Equal displayed scores share a place, e.g. 1, 1, 3. Provisional rows have no place.
+  for (let i = 0; i < board.length && board[i].ranked; i++) {
+    const prev = board[i - 1];
+    board[i].rank = prev && prev.rankScore === board[i].rankScore ? prev.rank : i + 1;
+  }
+  return board;
 }
 
 export function scoreFor(store: Store, handle: string): AccountScore | undefined {
-  return scoreAccounts(store).find((a) => a.handle.toLowerCase() === handle.toLowerCase());
+  const account = indexFor(store).get(handle.toLowerCase());
+  return account && score(account.totals);
+}
+
+export function postsFor(store: Store, handle: string): PostRecord[] {
+  const account = indexFor(store).get(handle.toLowerCase());
+  return account ? Array.from(account.posts.values(), p => ({ ...p })) : [];
+}
+
+/** Distinguish the ranking statistic from observed accuracy, which is a percentage. */
+export function rankPoints(a: AccountScore): string {
+  return a.rankScore === undefined ? "–" : (a.rankScore * 100).toFixed(1);
 }
 
 /** One plain line for an account, as the extension shows it. */
 export function describe(a: AccountScore): string {
-  const parts: string[] = [];
-  if (!a.numbers) parts.push(`@${a.handle}: no checked numbers yet`);
-  else parts.push(`@${a.handle}: ${Math.round(a.accuracy! * 100)}% of ${a.numbers} checked numbers held up across ${a.posts} post${a.posts === 1 ? "" : "s"}`);
+  const parts = [`@${a.handle}`];
+  if (!a.numbers) parts.push("No checked numbers yet");
+  else {
+    parts.push(`${a.held}/${a.numbers} checked ${a.numbers === 1 ? "number" : "numbers"} held up`, `${a.cleanPosts}/${a.checkedPosts} clean ${a.checkedPosts === 1 ? "post" : "posts"}`);
+    const left = MIN_POSTS - a.checkedPosts;
+    if (!a.ranked) parts.push(`${left} more checked ${left === 1 ? "post" : "posts"} to rank`);
+  }
   if (a.olderData) parts.push(`${a.olderData} used older data`);
   if (a.notes) parts.push(`${a.notes} Community Note${a.notes === 1 ? "" : "s"}`);
   if (a.communityAgree !== undefined) parts.push(`readers agreed with ${Math.round(a.communityAgree * 100)}% of ${a.agree + a.disagree} ${a.agree + a.disagree === 1 ? "vote" : "votes"}`);
@@ -179,19 +277,41 @@ export function describe(a: AccountScore): string {
 
 // ---- saved on disk, so scores outlast a server restart ----
 
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
 export function loadStore(path: string): Store {
+  let raw: string;
   try {
-    if (!existsSync(path)) return emptyStore();
-    const s = JSON.parse(readFileSync(path, "utf8"));
-    return { posts: s.posts ?? {}, votes: s.votes ?? {} };
-  } catch {
-    return emptyStore();
+    raw = readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyStore();
+    throw error;
   }
+  // Never silently replace a corrupt file with an empty store on the next save.
+  const data = JSON.parse(raw);
+  const invalid = () => new Error(`Invalid score data in ${path}. Restore the file before starting Receipts.`);
+  if (!isRecord(data) || !isRecord(data.posts) || ("votes" in data && !isRecord(data.votes))) throw invalid();
+  const store = { posts: data.posts, votes: data.votes ?? {} } as Store;
+  for (const [key, p] of Object.entries(store.posts)) {
+    if (!p || !validHandle(p.handle) || typeof p.checkedAt !== "string") throw invalid();
+    if (typeof p.key !== "string" || !/^\d{5,25}$/.test(p.key) || key !== keyOf(p.handle, p.key)) throw invalid();
+    const counts = [p.held, p.off, p.olderData, p.unknown, p.opinion];
+    if (!counts.every(n => Number.isSafeInteger(n) && n >= 0) || p.olderData > p.off) throw invalid();
+  }
+  for (const [key, votes] of Object.entries(store.votes)) {
+    if (!Object.hasOwn(store.posts, key) || !isRecord(votes) || !Object.values(votes).every(v => v === 1 || v === -1)) throw invalid();
+  }
+  return store;
 }
 
 export function saveStore(path: string, store: Store): void {
   mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(store, null, 1));
-  renameSync(tmp, path);
+  const tmp = `${path}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tmp, JSON.stringify(store));
+    renameSync(tmp, path);
+  } catch (error) {
+    rmSync(tmp, { force: true });
+    throw error;
+  }
 }

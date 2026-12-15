@@ -72,3 +72,16 @@
 }
 .rcpt-badge-good { background: rgba(0, 186, 124, 0.16); color: #00ba7c; }
 .rcpt-badge-bad { background: rgba(244, 33, 46, 0.14); color: #f4212e; }
+
+.rcpt-bar { overflow-wrap: anywhere; border-left-color: #00ba7c; background: rgba(0, 186, 124, 0.045); }
+.rcpt-wait { border-left-color: #ffad1f; }
+.rcpt-failed { border-left-color: #f4212e; }
+.rcpt-chip, .rcpt-badge { color: inherit; }
+.rcpt-chip-checks, .rcpt-badge-good { box-shadow: inset 0 0 0 1px #00ba7c80; }
+.rcpt-chip-off, .rcpt-badge-bad { box-shadow: inset 0 0 0 1px #f4212e80; }
+.rcpt-pill { max-width: calc(100vw - 32px); }
+.rcpt-tip { box-sizing: border-box; max-width: min(360px, calc(100vw - 16px)); overflow-wrap: anywhere; }
+.rcpt:focus-visible, .rcpt-btn:focus-visible, .rcpt-pill:focus-visible { outline: 2px solid #1d9bf0; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .rcpt-spin, .rcpt-dot { animation: none !important; }
+}

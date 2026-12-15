@@ -1,17 +1,33 @@
 # Superteam Earn submission draft (Long Tail, AI Agents track)
 
-Fill these in on Superteam Earn. All links are live.
+Draft for Superteam Earn. The video documents the original build.
+
+[Try the offline demo](DEMO.md). Open `site/index.html` to explore the study. Run `bun run demo` with Bun 1.4+ to replay one check with recorded CoinGecko data and verify the two historical response hashes. Neither path needs an API key or wallet.
 
 - **Project name:** Receipts
-- **One line:** A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, ranks accounts by how often their numbers hold up, and writes each verdict to Solana as a receipt anyone can rebuild the ranking from.
+- **One line:** Receipts checks crypto claims on X against CoinGecko, shows the evidence under the post and can publish a result hash on Solana.
 - **Live link:** https://receipts-blush.vercel.app (landing page with the demo video and the account grades; the checker itself runs as a Chrome extension with a local server)
 - **Repo:** https://github.com/vdimarco/receipts
 - **Demo video:** https://receipts-blush.vercel.app/media/receipts-demo.mp4 (2:14, also on the landing page)
 
-**What it does:** Receipts reads posts on X as you scroll and marks every number: green if it checks out against CoinGecko, red if it's off (hover for the real figure and its source), amber if it can't be checked, grey for opinion like "whales are accumulating". Older posts are judged by the data at the time they were posted. Under each post it adds the numbers the post left out. Every check is saved under the account that posted it, so each account gets an accuracy score and a rank: a badge next to the @handle, and a leaderboard. Community Notes X shows on an account's posts lower its rank, and readers can agree or disagree with the marks on each post. On 14 Dec 2026 it graded 37 major crypto accounts through the X API: their 177 posts with claims made 328 claims, and 285 of them (87%) were forecasts, targets, history or opinion. Of the 19 that could be checked against CoinGecko at the time of the post, 18 held up. See examples/kol-grades.md.
+**What it does**
 
-**How CoinGecko is used:** every verdict compares against CoinGecko: `/search` and `/coins/solana/contract` to find the coin, `/coins/markets` for price, 24h/7d/30d moves, market cap, FDV, volume, rank and ATH, `/coins/{id}/market_chart/range` for the price at the time of an older post, `/global` for the total crypto market cap and its 24-hour move (`/global/market_cap_chart` for an older post, with a paid key), and the onchain token endpoint for Solana pool liquidity. Each figure cites the exact call it came from.
+Receipts marks prices, moves and market caps while you read X. Hover or focus a mark to inspect the comparison and its source. For posts over an hour old, the checker requires historical data. Accounts can rank after ten distinct checked posts. Each post counts once, and a clean post has no misses among its checked numbers. Votes and observed Community Notes are displayed separately.
 
-**How Solana is used:** holder-share claims are checked with Solana JSON-RPC (`getTokenSupply`, `getTokenLargestAccounts`), and each check's SHA-256 is written to Solana with the Memo program, so a verdict can be proven unchanged later. Each memo also names the account, the post and its counts, so anyone can rebuild the leaderboard from the receipts of any checker wallets with `getSignaturesForAddress`. First devnet receipt: https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet
+The 14 Dec 2026 study found 328 claims in 177 posts from 37 accounts. The original checker graded 19 numbers across 17 posts, including two known false matches. No account had more than three checked posts, so none qualify for a rank. See [the archived study](examples/kol-grades.md).
+
+**How the checker uses CoinGecko**
+
+Receipts detects claims as you scroll, resolves the asset, selects a data source for the claim and checks the observation time before comparing the figures. If evidence is missing or ambiguous, it explains why it cannot give a verdict. Pattern matching and arithmetic handle the checks. No language model supplies the numbers.
+
+The checker uses `/search` and `/coins/solana/contract` to identify assets, `/coins/markets` for current market data and `/coins/{id}/market_chart/range` for historical comparisons. It also uses `/global` and, with a paid key, `/global/market_cap_chart` for global market data, plus the onchain token endpoint for Solana pool liquidity. Each comparison links back to its source requests.
+
+**How Solana is used**
+
+Holder claims use token supply and the largest token accounts. With a wallet configured, the checker can submit a result hash to the Memo program. A confirmed memo lets a reader check whether a saved result has changed. The extension can summarize recent account memos from up to 1,000 transactions per selected wallet. First devnet receipt: https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet
 
 **Who it's for:** anyone reading crypto Twitter before they buy, plus researchers, journalists and community moderators.
+
+**Build history**
+
+Work on Receipts began on 12 December 2026. The figure and call ledger modules (`src/fig.ts` and `src/ledger.ts`) came from my 2 December Treasury Watch build during the same hackathon.
