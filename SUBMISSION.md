@@ -4,7 +4,7 @@ Fill these in on Superteam Earn. Links that don't exist yet are marked TODO.
 
 - **Project name:** Receipts
 - **One line:** A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, ranks accounts by how often their numbers hold up, and writes each verdict to Solana as a receipt anyone can rebuild the ranking from.
-- **Live link:** no hosted UI, so the repo: https://github.com/vdimarco/receipts
+- **Live link:** https://receipts-blush.vercel.app (landing page with the demo video and the account grades; the checker itself runs as a Chrome extension with a local server)
 - **Repo:** https://github.com/vdimarco/receipts
 - **Demo video:** TODO (YouTube, Loom or X, viewable by anyone with the link)
 

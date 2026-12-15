@@ -2,6 +2,8 @@
 
 A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, right where you read them.
 
+Landing page with the demo video and the account grades: https://receipts-blush.vercel.app
+
 "$WIF up 40% today. Market cap just hit $3B. Whales are accumulating." Receipts marks each claim in the post:
 
 - **✓ green:** checks out against CoinGecko.
