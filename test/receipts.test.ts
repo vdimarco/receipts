@@ -243,6 +243,95 @@ describe("live-run fixes", () => {
   });
 });
 
+describe("spot headlines with historical comparisons", () => {
+  test("checks only the current threshold before a dated comparison", () => {
+    for (const [headline, ref, cmp, price] of [
+      ["Bitcoin falls below $53,000, its lowest level since August 2024", "BTC", "lte", 53000],
+      ["Bitcoin breaks below $70,000 for the first time since Aug 20", "BTC", "lte", 70000],
+      ["🚨 JUST IN: $ETH breaks above $4,500 for the first time since Feb 12, 2025.", "ETH", "gte", 4500],
+      ["A separate sentence. Solana trades at $240, its highest price since 2023.", "SOL", "eq", 240],
+      ["*BITCOIN FALLS BELOW $60,000 FIRST TIME SINCE JULY", "BTC", "lte", 60000],
+      ["#Bitcoin breaks below $70,000 for first time since Aug 20 https://t.co/abc12", "BTC", "lte", 70000],
+      ["Bitcoin falls below $74,000, hitting lowest price since August $BTC https://t.co/abc12", "BTC", "lte", 74000],
+      ["Bitcoin drops to $81K", "BTC", "eq", 81000],
+      ["Bitcoin falls to $76,000 in Sunday night trade", "BTC", "eq", 76000],
+      ["Bitcoin climbs to $68,000, Circle leads crypto stocks higher", "BTC", "eq", 68000],
+      ["BITCOIN FALLS TO 4.5-MONTH LOW OF $61,225 - LSEG", "BTC", "eq", 61225],
+    ] as const) {
+      const claims = parseClaims(headline);
+      expect(claims).toHaveLength(1);
+      expect(claims[0]).toMatchObject({ kind: "price", token: { ref }, cmp, value: price });
+      expect(headline.slice(claims[0].index)).toStartWith(claims[0].anchor);
+    }
+  });
+  test("keeps probabilities, hypotheticals, trading levels and historical headlines unscored", () => {
+    for (const text of [
+      "59% chance Bitcoin falls below $50,000 by the end of this month.",
+      "59% odds Bitcoin falls below $50,000.", "Bitcoin falls below $50,000 by month-end",
+      "Bitcoin falls below $53,000 for the first time since Aug 20?",
+      "If Bitcoin falls below $53,000 for the first time since Aug 20.",
+      "Bitcoin fell below $53,000 for the first time since August 2024.",
+      "In 2025 Bitcoin falls below $53,000, its lowest level since August 2024.",
+      "Bitcoin falls below $53,000 support, its lowest level since August 2024.",
+      "Bitcoin falls below $53,000 for the first time since August 2024 if the index drops.",
+      "Bitcoin falls below $53,000 for the first time since August and could test $45,000.",
+      "Bitcoin dominance drops below $53,000, its lowest level since August 2024.",
+      "Bitcoin drops to $81K by August", "Bitcoin fell to $76,000 in Sunday night trade",
+      "Bitcoin climbs to $68,000 if ETF flows rebound", "Bitcoin drops to $81K, analyst predicts",
+      "Bitcoin cost basis drops to $81K", "Bitcoin drops to $81K in realized losses",
+      "Bitcoin breaks below $70,000 for first time since Aug 20 $ETH",
+      "Unless Bitcoin $BTC drops below $8,000", "BTC hit $61,946 at 8:45 PM EST Saturday",
+      "Bitcoin 24h low of $43,666", "BITCOIN GAINS $500", "BITCOIN WITH $400 IN FEES",
+    ]) {
+      expect(parseClaims(text).filter((c) => c.kind !== "vague")).toEqual([]);
+    }
+  });
+  test("distinguishes bare connective words from explicit cashtags", () => {
+    for (const word of ["WITH", "GAINS", "PAST", "OF"]) {
+      expect(findTokens(word + " $100")).toEqual([]);
+      expect(findTokens("$" + word + " $100")[0]?.ref).toBe(word);
+    }
+  });
+  test("a later clause cannot reassign an earlier market change or an unattributed volume", () => {
+    const [change] = parseClaims("Total market cap lost 5.4% in 24h while ETH, SOL and XRP barely moved");
+    expect(change).toMatchObject({ kind: "change", scope: "market", value: -5.4, window: "24h" });
+    expect(change.token).toBeUndefined();
+    const [volume, price] = parseClaims("Spot volume hits $1.36B as a short squeeze wipes out $8.05M in shorts while #Bitcoin breaks $80K.");
+    expect(volume.kind).toBe("volume");
+    expect(volume.token).toBeUndefined();
+    expect(price).toMatchObject({ kind: "price", token: { ref: "BTC" } });
+    expect(parseClaims("Total market cap rose. $ETH +3% in 24h")[0].token?.ref).toBe("ETH");
+  });
+});
+
+describe("single-asset price bulletins", () => {
+  test("a labeled USD price belongs to the header without borrowing lows, highs or market-cap moves", () => {
+    const text = "$BTC Bitcoin Price Update 🚀 16:17 UTC\n\n💰 Price: $44689 USD\n  \n📉 24h Change: -4.73335%  \n📊 24h Low:  $43666 | High: $47205 \n\n💵 Market Cap 24h: -4.73335%\n📈 7d Change: -4.34396%\n\n#Bitcoin #BTC #CryptoNews";
+    const facts = parseClaims(text).filter((c) => c.kind !== "vague");
+    expect(facts).toHaveLength(1);
+    expect(facts[0]).toMatchObject({ kind: "price", token: { ref: "BTC" }, value: 44689, cmp: "eq", anchor: "$44689", index: text.indexOf("$44689") });
+  });
+  test("handles blank lines containing whitespace and preserves the price offset", async () => {
+    const text = "Solana Price Update\r\n \t\r\nPrice: $240.00\r\n24h Low: $211 | High: $260";
+    const { result } = await run(text);
+    expect(result.verdicts).toHaveLength(1);
+    expect(result.verdicts[0]).toMatchObject({ kind: "price", token: "$SOL", status: "checks", anchor: "$240.00", index: text.indexOf("$240.00") });
+    expect(parseClaims("$ETH Price Update\n\nPrice:$2,150.25 USD")[0]).toMatchObject({ kind: "price", value: 2150.25, token: { ref: "ETH" } });
+  });
+  test("does not cross paragraphs for ambiguous headers, unrelated figures or forecasts", () => {
+    for (const text of [
+      "$BTC Forecast Price Update\n\nPrice: $44000", "$BTC Price Update next week\n\nPrice: $44000",
+      "$BTC Ethereum Price Update\n\nPrice: $44000", "$BTC Price Update\n\nPrice: $44000\n#ETH",
+      "$BTC Price Update\n\nGold\nPrice: $44000", "$BTC Price Update\n\nTarget Price: $44000",
+      "$BTC Price Update\n\nPrice: $44000 by Friday", "$BTC Price Update\n\nPrice: $44000 if it holds",
+      "$BTC Price Update\n \n24h Low: $43666 | High: $47205", "$BTC Price Update\n\nPrice: $0",
+      "$BTC Price Update\n\nPrice: $44000 market cap", "$BTC Price Update\n\nMarket Cap 24h: -4.7%",
+    ]) {
+      expect(parseClaims(text).filter((c) => c.token && c.kind !== "vague")).toEqual([]);
+    }
+  });
+});
+
 // Market-wide figures: one live post on 12 Dec 2026 quoted the total market cap and its move.
 describe("total market cap", () => {
   test("a total market cap line is about the whole market, not the token above it", () => {
