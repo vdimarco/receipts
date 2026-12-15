@@ -1,6 +1,6 @@
 # December 15 leaderboard pilot
 
-[Open the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) and expand an account. Choose **View figures** to compare the claim with the observation. The date links to the original X post. The [100K+ view](https://receipts-blush.vercel.app/leaderboard.html?record=major) includes 26 ranked accounts with 353 checked posts and 425 numerical comparisons between them. The filter keeps each account’s rank across the full sample. Follower counts never change a score.
+[Open the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) and expand an account. Choose **View figures** to compare the claim with the observation. The date links to the original X post. The [100K+ view](https://receipts-blush.vercel.app/leaderboard.html?record=major) includes 27 ranked accounts with 369 checked posts and 443 numerical comparisons between them. The filter keeps each account’s rank across the full sample. Follower counts never change a score.
 
 ## What changed
 
@@ -9,17 +9,31 @@
 | Prior board, with two documented exclusions | 618 | 19 | 54 | 46 | 8 |
 | Added by this pilot | 563 | 417 | 573 | 506 | 67 |
 | Added by the follow-up | 220 | 188 | 227 | 187 | 40 |
-| Combined | 1,401 | 624 | 854 | 739 | 115 |
+| Added by X Radar and X Search | 452 | 452 | 515 | 433 | 82 |
+| Added from a saved X archive | 65 | 65 | 70 | 64 | 6 |
+| Combined | 1,918 | 1,141 | 1,439 | 1,236 | 203 |
 
-The combined snapshot lists 175 accounts. Of these, 121 have posts, 73 have checked figures and 36 meet the ten-post minimum. Two are market feeds. The board had 27 ranked accounts after the first pilot.
+The combined snapshot lists 536 accounts. Of these, 483 have posts, 441 have checked figures and 41 meet the ten-post minimum. The board had 27 ranked accounts after the first pilot.
+
+## X Radar and X Search
+
+On December 15 we looked for explicit prices and threshold reports in public posts, focusing on BTC and ETH. The [accepted batch](../examples/radar-counts.json) includes only new checkable posts. It excludes repeats, forecasts and ambiguous claims. Each status ID provides a timestamp that agrees with the displayed time within one second. The archive retains the account, status ID, numeric observations and links to the hourly CoinGecko charts. It omits raw post text.
+
+For these reports the comparison uses the latest sample at or before publication, at most two hours earlier. Price quotes allow 5% error. Directional claims such as “below” allow a 1% margin. A report can therefore pass within the margin without a recorded crossing. Hourly observations can miss brief moves. These selected price reports say little about typical posts on X. [Dated forecasts](FORECASTS.md) follow a separate rule using later prices and never contribute to this table.
+
+## Saved public X archive
+
+The [separate archive supplement](../examples/supplement-counts.json) adds 54 posts and 11 comments on quoted posts. We removed the quoted material and reviewed only the author’s own words. This previously saved Parquet file has no documented publisher. Its SHA-256 digest appears in the supplement. It identifies authors by saved screen name alone. The leaderboard labels these records and links by status ID because we could not confirm the current owner of each handle. The stored publication time and the status ID agree to within one second.
+
+We excluded IDs already on the board or in the forecast set, along with ambiguous prices and trades. We compared each retained figure with the same archived CoinGecko charts used above. None of the 65 was collected in the new Radar search.
 
 ## Finding accounts with 100,000 followers
 
-The follow-up combined three [Hermes X searches](https://hermesagent.com/docs/user-guide/features/x-search), [TopKOLs](https://topkols.com/rankings/highest-engagement/size/large), [TwitterScore](https://twitterscore.io/topScored/) and targeted X searches for market reports. Direct [X profile lookups](https://docs.x.com/x-api/users/get-users-by-usernames) supplied the follower counts. The [December 15 snapshot](../examples/board-reach.json) shows 62 matching profiles, including all 36 ranked accounts. The counts may have changed since then. An absent count means unknown.
+The follow-up combined three [Hermes X searches](https://hermesagent.com/docs/user-guide/features/x-search), [TopKOLs](https://topkols.com/rankings/highest-engagement/size/large), [TwitterScore](https://twitterscore.io/topScored/) and targeted X searches for market reports. Direct [X profile lookups](https://docs.x.com/x-api/users/get-users-by-usernames) supplied the follower counts. The [December 15 snapshot](../examples/board-reach.json) shows 62 matching profiles, including all 36 accounts ranked before the Radar expansion. The counts may have changed since then. An absent count means unknown.
 
 - Hermes returned 64 distinct X status citations through subscription access. We matched 23 to previously collected posts and retrieved the remaining 41 by ID. We checked all 64 author IDs against X. The summaries supplied no scoring evidence.
 - Direct searches returned 206 posts. Together with the 41 additional lookups this produced 247 distinct posts, including 27 already on the board. We kept 220 new posts from 24 accounts, dated January 20 through December 15, 2026.
-- The follow-up checked 216 prices, nine moves and two market caps. Review covered additional explicit USD prices, duplicate updates, forecasts, examples and threshold direction. Thirty-six comparisons are flagged as reviewed. We replayed each comparison against the saved CoinGecko observations. We verified X author IDs for all 353 checked posts in the 100K+ view, including three earlier posts retrieved again for attribution.
+- The follow-up checked 216 prices, nine moves and two market caps. Review covered additional explicit USD prices, duplicate updates, forecasts, examples and threshold direction. Thirty-six comparisons are flagged as reviewed. We replayed each comparison against the saved CoinGecko observations. Before the Radar and archive additions, we verified X author IDs for all 353 checked posts in the earlier 100K+ view, including three earlier posts retrieved again for attribution.
 - Seventeen previously ranked accounts cleared the audience threshold. Nine more qualified in this round. The new [comparison file](../examples/expansion-counts.json) preserves the additional public status IDs and numerical evidence.
 
 At [X’s listed rates](https://docs.x.com/x-api/getting-started/pricing), 97 profile reads at $0.01 and 250 post reads at $0.005 total **$2.22** before any billing adjustments. This estimate excludes the existing Grok subscription. Rebuilding or opening the site makes no paid API requests.

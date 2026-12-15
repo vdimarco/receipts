@@ -244,6 +244,77 @@
     }
   }
 
+  // Forecast state belongs to this post's preview, outside the signed spot result.
+  const utc = iso => iso.slice(0, 19).replace("T", " ") + " UTC";
+  const outcomes = { hit: "Hit", miss: "Miss", pending: "Pending", inconclusive: "Unscorable" };
+  const readings = { baseline: "Starting price", hit: "First observed hit", closest: "Closest", last: "Last sample" };
+  function forecastRow(bar, r, hint) {
+    const row = el("div", "rcpt-forecast");
+    const sign = hint.direction === "down" ? (hint.strict ? "<" : "≤") : (hint.strict ? ">" : "≥");
+    const label = `${hint.token} ${sign} ${hint.anchor}`;
+    const button = el("button", "rcpt-btn");
+    button.type = "button";
+    function action(text) {
+      button.textContent = text;
+      button.setAttribute("aria-label", text + " " + label);
+    }
+    const status = el("div");
+    status.setAttribute("role", "status");
+    row.append(el("b", "", label), " by " + utc(hint.deadline), " ", button, status);
+    bar.append(row);
+
+    function paint() {
+      button.disabled = !!hint.running;
+      button.hidden = !!hint.unavailable;
+      if (hint.running) {
+        action("Checking…");
+        status.textContent = "Reading CoinGecko prices…";
+        return;
+      }
+      const result = hint.reply?.forecast;
+      if (!result) {
+        status.textContent = hint.unavailable || hint.error || "Uses CoinGecko history. Excluded from account scores.";
+        action(hint.error ? "Retry forecast" : "Check forecast");
+        return;
+      }
+      button.hidden = result.status === "hit" || result.status === "miss";
+      action(result.status === "pending" ? "Update forecast" : "Retry forecast");
+      const { source, checkedAt } = hint.reply;
+      status.replaceChildren(el("b", "", outcomes[result.status]), " · " + result.text);
+      const details = el("details");
+      const samples = result.sampleCount === 1 ? "1 sample" : result.sampleCount + " samples";
+      details.append(el("summary", "", `Forecast evidence · ${samples} after publication`));
+      details.append(el("div", "", "Posted " + utc(r.body.result.postedAt) + " · Checked " + utc(checkedAt)));
+      for (const point of result.observations) {
+        details.append(el("div", "", `${readings[point.role]} · $${point.price} · ${utc(point.at)}`));
+      }
+      if (source?.history?.startsWith("https://www.coingecko.com/en/coins/")) {
+        const link = el("a", "", "CoinGecko price history ↗");
+        link.href = source.history;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        details.append(link, el("div", "rcpt-dim", source.url + " · HTTP " + source.status));
+      }
+      status.append(details, el("div", "rcpt-dim", "Excluded from account scores."));
+    }
+    button.addEventListener("click", event => {
+      if (!event.isTrusted || !enabled || button.hidden || hint.running || !row.isConnected) return;
+      const request = { type: "forecast", text: r.text, postedAt: r.body.result.postedAt, url: r.url, index: hint.index };
+      hint.running = chrome.runtime.sendMessage(request).then(res => {
+        hint.reply = res?.ok ? res.body : undefined;
+        hint.error = hint.reply ? undefined : res?.body?.error || "Forecast checker unavailable.";
+      }).catch(() => {
+        hint.reply = undefined;
+        hint.error = "Couldn’t reach the local forecast checker.";
+      }).finally(() => { hint.running = undefined; });
+      paint();
+      hint.running.then(paint);
+    });
+    // X can recreate the card while a check is running.
+    if (hint.running) hint.running.then(paint);
+    paint();
+  }
+
   function render(textEl, body, r) {
     const { result, receipt } = body;
     const sources = new Map(result.sources.map((s) => [s.id, s]));
@@ -281,7 +352,8 @@
       bar.append(d);
     }
     if (body.previousKept) bar.append(el("div", "rcpt-row", "Data was incomplete. The account record keeps the previous check."));
-    if (r) accountRows(bar, r);
+    if (r && result.verdicts.length) accountRows(bar, r);
+    for (const hint of body.forecasts ?? []) forecastRow(bar, r, hint);
     bar.addEventListener("click", (e) => e.stopPropagation());
     textEl.after(bar);
   }
@@ -330,7 +402,7 @@
       if (r.state === "pending") placeholder(textEl, r.id);
       else if (r.state === "failed") failedCard(textEl, r.error, r.retryable ? key : undefined);
       // A post with a cashtag but no number to check (often a quoted post) gets no card.
-      else if (r.body.result.verdicts.length) {
+      else if (r.body.result.verdicts.length || r.body.forecasts?.length) {
         render(textEl, r.body, r);
         badge(art, r);
       }
@@ -373,6 +445,7 @@
         stat.checked++;
         if (res.body.result.verdicts.length) stat.marked++;
         Object.assign(r, { state: "done", body: res.body });
+        if (res.body.forecasts?.length) r.text = job.text;
         syncAccount(res.body.account);
       } else {
         r.error = res?.body?.error;

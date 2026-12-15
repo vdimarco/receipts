@@ -85,3 +85,11 @@
 @media (prefers-reduced-motion: reduce) {
   .rcpt-spin, .rcpt-dot { animation: none !important; }
 }
+
+/* On-demand outcomes stay visually separate from the checks and votes above. */
+.rcpt-bar .rcpt-forecast { border-top: 1px solid #8b98a55c; padding-top: 8px; margin-top: 8px; }
+.rcpt-forecast .rcpt-btn { min-height: 30px; margin-block: 2px; font-weight: 600; }
+.rcpt-forecast .rcpt-btn:disabled { cursor: wait; }
+.rcpt-forecast [role=status] { margin-top: 4px; }
+.rcpt-forecast summary { min-height: 26px; opacity: 1; }
+.rcpt-forecast a { color: inherit; text-decoration: underline; }

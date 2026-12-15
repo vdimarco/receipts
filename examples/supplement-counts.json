@@ -1,0 +1,1788 @@
+{
+  "checkedAt": "2026-12-15T22:11:48.194Z",
+  "provenance": {
+    "collection": "A separate, previously saved collection of public X posts. This supplement was reviewed offline and was not collected in the current Radar session.",
+    "archiveSha256": "81b2f7563a44c1a103e9468a83d52319dfeae0fc616422b4a4df90d8d684b960",
+    "attribution": "The saved screen name is the only author attribution. Numeric author IDs and current ownership of the handles were not verified. Evidence links use the status ID alone.",
+    "selection": "Present-tense USD price reports and crossings with an explicit numeric anchor. Quoted material, reposts, trading instructions, ambiguous calls, and already sampled IDs were excluded. Comments on quoted posts refer solely to the original commentary.",
+    "timestamp": "archivedAt records the stored publication time. postedAt is decoded from the status ID. The two must agree within one second.",
+    "prices": "Shorthand marks an assumed USD denomination. Each chart number is a zero-based index into sources. The saved CoinGecko observation precedes or equals publication and is at most two hours old."
+  },
+  "sources": [
+    {
+      "url": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+      "fetchedAt": "2026-12-15T17:00:53.931Z",
+      "responseSha256": "a8f63853bb481b31abe7a8f103b8384ebed399ff56724d4c9407a36d228b3860"
+    },
+    {
+      "url": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+      "fetchedAt": "2026-12-15T16:58:14.267Z",
+      "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+    },
+    {
+      "url": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1775321771&to=1782838571",
+      "fetchedAt": "2026-12-15T16:58:10.102Z",
+      "responseSha256": "a8ecb5b8e15f876a0bbf4c1825540cd7cdf439c309b3fc79408f54fbb0238c66"
+    },
+    {
+      "url": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1780160171&to=1787676971",
+      "fetchedAt": "2026-12-15T16:58:06.032Z",
+      "responseSha256": "4873e5dfa8a90b6f2de491be6420535922cc14c37652352094eb9cf54ee83354"
+    },
+    {
+      "url": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart/range?vs_currency=usd&from=1780160171&to=1787676971",
+      "fetchedAt": "2026-12-15T17:00:45.698Z",
+      "responseSha256": "e948fc439457f0da2c90566cbfa4a37ee50861cb5cdfd7924253bb4fede3d64d"
+    },
+    {
+      "url": "https://api.coingecko.com/api/v3/coins/solana/market_chart/range?vs_currency=usd&from=1784998571&to=1792515371",
+      "fetchedAt": "2026-12-15T17:03:44.579Z",
+      "responseSha256": "387e26fc69323f1190e71d82eb2de75f0fe383d3f776fdf86c456f3886633e6d"
+    },
+    {
+      "url": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1784998571&to=1792515371",
+      "fetchedAt": "2026-12-15T16:58:01.899Z",
+      "responseSha256": "e57a9ecfc4e220377b5a70ad138041e8f4a4df0741e7d302e581a86fa44cfe94"
+    },
+    {
+      "url": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart/range?vs_currency=usd&from=1784998571&to=1792515371",
+      "fetchedAt": "2026-12-15T16:59:41.617Z",
+      "responseSha256": "3f4c47f0df349677202cb32ef735b6b56a03e0f534fd04dfd41a8070ce2e55b6"
+    }
+  ],
+  "accounts": [
+    {
+      "handle": "BigCheds",
+      "name": "BigCheds",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2041682464318345401",
+          "postedAt": "2026-04-08T01:00:06.776Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 2200,
+              "actual": 2226.753427961048,
+              "at": "2026-04-08T01:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 0
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-04-08T01:00:06Z"
+        },
+        {
+          "key": "2051124021282894248",
+          "postedAt": "2026-05-04T02:17:29.372Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 2400,
+              "actual": 2347.404628208016,
+              "at": "2026-05-04T02:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "lte",
+              "chart": 0
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-05-04T02:17:29Z"
+        },
+        {
+          "key": "2090507249328296435",
+          "postedAt": "2026-08-20T18:32:22.643Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 72960,
+              "actual": 72758.30528271197,
+              "at": "2026-08-20T18:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-08-20T18:32:22Z"
+        },
+        {
+          "key": "2090920841131225156",
+          "postedAt": "2026-08-21T21:55:50.613Z",
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 2500,
+              "actual": 2440.243645264155,
+              "at": "2026-08-21T21:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 4
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-21T21:55:50Z"
+        },
+        {
+          "key": "2093041045864947730",
+          "postedAt": "2026-08-27T18:20:46.813Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "SOL",
+              "kind": "price",
+              "value": 100,
+              "actual": 108.21749931143727,
+              "at": "2026-08-27T18:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 5
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-27T18:20:46Z"
+        },
+        {
+          "key": "2103474083707122076",
+          "postedAt": "2026-09-25T13:17:56.871Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "SOL",
+              "kind": "price",
+              "value": 120,
+              "actual": 120.76577697141073,
+              "at": "2026-09-25T13:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 5
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-25T13:17:56Z"
+        },
+        {
+          "key": "2074483826944819484",
+          "postedAt": "2026-07-07T13:21:01.046Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 1776,
+              "actual": 1779.9455822328514,
+              "at": "2026-07-07T13:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 4
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-07-07T13:21:01Z"
+        },
+        {
+          "key": "2046944286340534481",
+          "postedAt": "2026-04-22T13:28:42.906Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 78500,
+              "actual": 78252.17636017548,
+              "at": "2026-04-22T13:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 1
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-04-22T13:28:42Z"
+        },
+        {
+          "key": "2051136443544719460",
+          "postedAt": "2026-05-04T03:06:51.070Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 80199.87894588517,
+              "at": "2026-05-04T03:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 1
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-05-04T03:06:51Z"
+        },
+        {
+          "key": "2057299016061267988",
+          "postedAt": "2026-05-21T03:14:42.853Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 78000,
+              "actual": 77905.76062387119,
+              "at": "2026-05-21T03:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-05-21T03:14:42Z"
+        },
+        {
+          "key": "2062982466994860490",
+          "postedAt": "2026-06-05T19:38:43.149Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 60000,
+              "actual": 59322.91142792719,
+              "at": "2026-06-05T19:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "lte",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-05T19:38:43Z"
+        },
+        {
+          "key": "2086210622459453851",
+          "postedAt": "2026-08-08T21:59:06.970Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 65000,
+              "actual": 65033.19724140798,
+              "at": "2026-08-08T21:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-08T21:59:06Z"
+        },
+        {
+          "key": "2090395437572276565",
+          "postedAt": "2026-08-20T11:08:04.643Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 72000,
+              "actual": 71925.06682629428,
+              "at": "2026-08-20T11:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-20T11:08:04Z"
+        },
+        {
+          "key": "2092074881449926801",
+          "postedAt": "2026-08-25T02:21:35.266Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 79798.96543790487,
+              "at": "2026-08-25T02:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-08-25T02:21:35Z"
+        },
+        {
+          "key": "2100949137747308747",
+          "postedAt": "2026-09-18T14:04:42.843Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 80014.1246612521,
+              "at": "2026-09-18T14:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-09-18T14:04:42Z"
+        }
+      ]
+    },
+    {
+      "handle": "Nebraskangooner",
+      "name": "Nebraskangooner",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2043833473174028604",
+          "postedAt": "2026-04-13T23:27:27.251Z",
+          "held": 2,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 75000,
+              "actual": 74537.89619374745,
+              "at": "2026-04-13T23:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 1
+            },
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 2400,
+              "actual": 2343.704666950714,
+              "at": "2026-04-13T23:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 0
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-04-13T23:27:27Z"
+        },
+        {
+          "key": "2054376779112984716",
+          "postedAt": "2026-05-13T01:42:47.272Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 81000,
+              "actual": 80686.83239212183,
+              "at": "2026-05-13T01:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-05-13T01:42:47Z"
+        },
+        {
+          "key": "2074101792128786648",
+          "postedAt": "2026-07-06T12:02:56.848Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 60000,
+              "actual": 62551.26105739481,
+              "at": "2026-07-06T12:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-07-06T12:02:56Z"
+        }
+      ]
+    },
+    {
+      "handle": "scottmelker",
+      "name": "scottmelker",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2045118256101351694",
+          "postedAt": "2026-04-17T12:32:43.371Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 76000,
+              "actual": 75609.36530139466,
+              "at": "2026-04-17T12:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 1
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-04-17T12:32:43Z"
+        },
+        {
+          "key": "2061803150571364528",
+          "postedAt": "2026-06-02T13:32:32.203Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 69000,
+              "actual": 68938.91865441248,
+              "at": "2026-06-02T13:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "lte",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-02T13:32:32Z"
+        },
+        {
+          "key": "2062338544958636518",
+          "postedAt": "2026-06-04T01:00:00.172Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 63000,
+              "actual": 63156.63728335888,
+              "at": "2026-06-04T01:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "lte",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-04T01:00:00Z"
+        },
+        {
+          "key": "2090952436471017515",
+          "postedAt": "2026-08-22T00:01:23.529Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 2500,
+              "actual": 2514.967577695514,
+              "at": "2026-08-22T00:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 4
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-22T00:01:23Z"
+        },
+        {
+          "key": "2091064922545193279",
+          "postedAt": "2026-08-22T07:28:22.299Z",
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "SOL",
+              "kind": "price",
+              "value": 100,
+              "actual": 94.289325544523,
+              "at": "2026-08-22T07:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 5
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-22T07:28:22Z"
+        },
+        {
+          "key": "2102035118130921809",
+          "postedAt": "2026-09-21T14:00:00.743Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 85000,
+              "actual": 85458.23683218673,
+              "at": "2026-09-21T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-21T14:00:00Z"
+        },
+        {
+          "key": "2109046850754052174",
+          "postedAt": "2026-10-10T22:22:08.072Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 83000,
+              "actual": 82978.30182138129,
+              "at": "2026-10-10T22:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-10-10T22:22:08Z"
+        },
+        {
+          "key": "2070153552207511705",
+          "postedAt": "2026-06-25T14:34:03.096Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 58000,
+              "actual": 58243.975988882026,
+              "at": "2026-06-25T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-25T14:34:03Z"
+        }
+      ]
+    },
+    {
+      "handle": "WhaleFactor",
+      "name": "WhaleFactor",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2061490842628497754",
+          "postedAt": "2026-06-01T16:51:32.187Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 72000,
+              "actual": 71016.21617800453,
+              "at": "2026-06-01T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "lte",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-01T16:51:32Z"
+        },
+        {
+          "key": "2090427442192089535",
+          "postedAt": "2026-08-20T13:15:15.139Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 2300,
+              "actual": 2287.748368450467,
+              "at": "2026-08-20T13:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 4
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-20T13:15:15Z"
+        },
+        {
+          "key": "2090446338261500164",
+          "postedAt": "2026-08-20T14:30:20.313Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 72000,
+              "actual": 71618.68288965462,
+              "at": "2026-08-20T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-20T14:30:20Z"
+        },
+        {
+          "key": "2092129964896211208",
+          "postedAt": "2026-08-25T06:00:28.183Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 80697.54254113196,
+              "at": "2026-08-25T06:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-25T06:00:28Z"
+        },
+        {
+          "key": "2096491139352211464",
+          "postedAt": "2026-09-06T06:50:13.200Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 79568,
+              "actual": 79971.37099232111,
+              "at": "2026-09-06T06:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-06T06:50:13Z"
+        },
+        {
+          "key": "2096845976199635079",
+          "postedAt": "2026-09-07T06:20:12.897Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 79750.33195508539,
+              "at": "2026-09-07T06:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-07T06:20:12Z"
+        },
+        {
+          "key": "2099635604652781773",
+          "postedAt": "2026-09-14T23:05:12.149Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 77000,
+              "actual": 78539.73849882335,
+              "at": "2026-09-14T23:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-14T23:05:12Z"
+        },
+        {
+          "key": "2060368169261310269",
+          "postedAt": "2026-05-29T14:30:25.998Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 73000,
+              "actual": 73064.6400506553,
+              "at": "2026-05-29T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-05-29T14:30:25Z"
+        },
+        {
+          "key": "2061805495749427528",
+          "postedAt": "2026-06-02T13:41:51.337Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 69000,
+              "actual": 68938.91865441248,
+              "at": "2026-06-02T13:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "lte",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-02T13:41:51Z"
+        },
+        {
+          "key": "2068221547198767510",
+          "postedAt": "2026-06-20T06:36:57.207Z",
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 60000,
+              "actual": 63616.62705423173,
+              "at": "2026-06-20T06:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-20T06:36:57Z"
+        },
+        {
+          "key": "2088273255933055475",
+          "postedAt": "2026-08-14T14:35:17.112Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 63300,
+              "actual": 62575.57300838414,
+              "at": "2026-08-14T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-14T14:35:17Z"
+        },
+        {
+          "key": "2090378692648206454",
+          "postedAt": "2026-08-20T10:01:32.342Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 71000,
+              "actual": 71725.38179193603,
+              "at": "2026-08-20T10:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-20T10:01:32Z"
+        },
+        {
+          "key": "2097577051033153978",
+          "postedAt": "2026-09-09T06:45:14.720Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 79752,
+              "actual": 78913.40216484082,
+              "at": "2026-09-09T06:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-09T06:45:14Z"
+        },
+        {
+          "key": "2102406467307397352",
+          "postedAt": "2026-09-22T14:35:37.286Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 86000,
+              "actual": 86311.08308583916,
+              "at": "2026-09-22T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-22T14:35:37Z"
+        },
+        {
+          "key": "2107714985673523466",
+          "postedAt": "2026-10-07T06:09:46.692Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 2600,
+              "actual": 2620.4630548154323,
+              "at": "2026-10-07T06:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "lte",
+              "chart": 7
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-10-07T06:09:46Z"
+        },
+        {
+          "key": "2053830051884302624",
+          "postedAt": "2026-05-11T13:30:17.343Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 81000,
+              "actual": 81049.04258630406,
+              "at": "2026-05-11T13:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-05-11T13:30:17Z"
+        },
+        {
+          "key": "2062395693281530191",
+          "postedAt": "2026-06-04T04:47:05.394Z",
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 62000,
+              "actual": 64291.268149409174,
+              "at": "2026-06-04T04:00:00.000Z",
+              "match": false,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "lte",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-04T04:47:05Z"
+        },
+        {
+          "key": "2063999794180157705",
+          "postedAt": "2026-06-08T15:01:12.851Z",
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 60000,
+              "actual": 63941.36335961944,
+              "at": "2026-06-08T15:00:00.000Z",
+              "match": false,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-08T15:01:12Z"
+        },
+        {
+          "key": "2070375301385785677",
+          "postedAt": "2026-06-26T05:15:12.220Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 59200,
+              "actual": 59836.47735529296,
+              "at": "2026-06-26T05:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-26T05:15:12Z"
+        },
+        {
+          "key": "2097573283096875159",
+          "postedAt": "2026-09-09T06:30:16.374Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 78913.40216484082,
+              "at": "2026-09-09T06:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-09T06:30:16Z"
+        },
+        {
+          "key": "2102112928824496230",
+          "postedAt": "2026-09-21T19:09:12.258Z",
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 86053.17874673507,
+              "at": "2026-09-21T19:00:00.000Z",
+              "match": false,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-21T19:09:12Z"
+        },
+        {
+          "key": "2103488505464726015",
+          "postedAt": "2026-09-25T14:15:15.286Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 85000,
+              "actual": 83928.39906535401,
+              "at": "2026-09-25T14:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-25T14:15:15Z"
+        },
+        {
+          "key": "2107097280004210799",
+          "postedAt": "2026-10-05T13:15:14.184Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 86058,
+              "actual": 85884.58083503482,
+              "at": "2026-10-05T13:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-10-05T13:15:14Z"
+        }
+      ]
+    },
+    {
+      "handle": "Trader_XO",
+      "name": "Trader_XO",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2063264642504221013",
+          "postedAt": "2026-06-06T14:19:59.033Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 60000,
+              "actual": 60777.6074926415,
+              "at": "2026-06-06T14:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-06-06T14:19:59Z"
+        }
+      ]
+    },
+    {
+      "handle": "Zac_Markovich",
+      "name": "Zac_Markovich",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2072168839522001149",
+          "postedAt": "2026-07-01T04:02:05.034Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 59000,
+              "actual": 59111.52241823526,
+              "at": "2026-07-01T04:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-07-01T04:02:05Z"
+        },
+        {
+          "key": "2073475595896606878",
+          "postedAt": "2026-07-04T18:34:40.032Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 63000,
+              "actual": 63256.71977920726,
+              "at": "2026-07-04T18:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-07-04T18:34:40Z"
+        },
+        {
+          "key": "2102954504627052707",
+          "postedAt": "2026-09-24T02:53:19.565Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 84092.35744951612,
+              "at": "2026-09-24T02:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-24T02:53:19Z"
+        }
+      ]
+    },
+    {
+      "handle": "CryptoWizardd",
+      "name": "CryptoWizardd",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2079239545711694221",
+          "postedAt": "2026-07-20T16:18:32.757Z",
+          "held": 2,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 65000,
+              "actual": 65552.03421705609,
+              "at": "2026-07-20T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 3
+            },
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 1900,
+              "actual": 1900.8178841969047,
+              "at": "2026-07-20T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 4
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-07-20T16:18:32Z"
+        }
+      ]
+    },
+    {
+      "handle": "CryptoGodJohn",
+      "name": "CryptoGodJohn",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2083901286093553849",
+          "postedAt": "2026-08-02T13:02:38.275Z",
+          "held": 2,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "SOL",
+              "kind": "price",
+              "value": 72,
+              "actual": 72.87357683962115,
+              "at": "2026-08-02T13:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 5
+            },
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 1850,
+              "actual": 1855.139718460716,
+              "at": "2026-08-02T13:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 4
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-02T13:02:38Z"
+        },
+        {
+          "key": "2051130417848217611",
+          "postedAt": "2026-05-04T02:42:54.432Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 79836.5624667911,
+              "at": "2026-05-04T02:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 1
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-05-04T02:42:54Z"
+        },
+        {
+          "key": "2099940849102516706",
+          "postedAt": "2026-09-15T19:18:08.097Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 75000,
+              "actual": 75965.38663268033,
+              "at": "2026-09-15T19:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-15T19:18:08Z"
+        }
+      ]
+    },
+    {
+      "handle": "amitisinvesting",
+      "name": "amitisinvesting",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2102012476967583841",
+          "postedAt": "2026-09-21T12:30:02.669Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 85000,
+              "actual": 84824.33784541108,
+              "at": "2026-09-21T12:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-09-21T12:30:02Z"
+        }
+      ]
+    },
+    {
+      "handle": "ZeroHedge_",
+      "name": "ZeroHedge_",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2105698669827645777",
+          "postedAt": "2026-10-01T16:37:39.533Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 84217,
+              "actual": 84123.5798753524,
+              "at": "2026-10-01T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 6
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-10-01T16:37:39Z"
+        },
+        {
+          "key": "2069834927827227117",
+          "postedAt": "2026-06-24T17:27:57.124Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 60000,
+              "actual": 59789.48619571827,
+              "at": "2026-06-24T17:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "lte",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-06-24T17:27:57Z"
+        }
+      ]
+    },
+    {
+      "handle": "PlayBookTrades",
+      "name": "PlayBookTrades",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2092120796324069664",
+          "postedAt": "2026-08-25T05:24:02.225Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 80332.74384336048,
+              "at": "2026-08-25T05:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "comment",
+          "archivedAt": "2026-08-25T05:24:02Z"
+        }
+      ]
+    },
+    {
+      "handle": "FirstSquawk",
+      "name": "FirstSquawk",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2043278039531098317",
+          "postedAt": "2026-04-12T10:40:21.551Z",
+          "held": 2,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 71607,
+              "actual": 71546.72822274083,
+              "at": "2026-04-12T10:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 1
+            },
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 2213.9,
+              "actual": 2214.53340412427,
+              "at": "2026-04-12T10:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 0
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-04-12T10:40:21Z"
+        },
+        {
+          "key": "2043305684939538644",
+          "postedAt": "2026-04-12T12:30:12.730Z",
+          "held": 2,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 71422,
+              "actual": 71436.27901883595,
+              "at": "2026-04-12T12:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 1
+            },
+            {
+              "token": "ETH",
+              "kind": "price",
+              "value": 2203.8,
+              "actual": 2203.934445389458,
+              "at": "2026-04-12T12:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 0
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-04-12T12:30:12Z"
+        }
+      ]
+    },
+    {
+      "handle": "astekz",
+      "name": "astekz",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2059496730840707375",
+          "postedAt": "2026-05-27T04:47:38.888Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 75000,
+              "actual": 75399.71021464323,
+              "at": "2026-05-27T04:00:00.000Z",
+              "match": true,
+              "shorthand": true,
+              "reviewed": true,
+              "cmp": "eq",
+              "chart": 2
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-05-27T04:47:38Z"
+        }
+      ]
+    },
+    {
+      "handle": "CryptoCaesarTA",
+      "name": "CryptoCaesarTA",
+      "group": "Archived posts",
+      "posts": [
+        {
+          "key": "2092167748839149747",
+          "postedAt": "2026-08-25T08:30:36.577Z",
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0,
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "value": 80000,
+              "actual": 79722.30111409762,
+              "at": "2026-08-25T08:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "cmp": "gte",
+              "chart": 3
+            }
+          ],
+          "archiveKind": "post",
+          "archivedAt": "2026-08-25T08:30:36Z"
+        }
+      ]
+    }
+  ]
+}

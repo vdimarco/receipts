@@ -2,9 +2,9 @@
 
 A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, right where you read them.
 
-[Hackathon walkthrough](DEMO.md) · [Landing page](https://receipts-blush.vercel.app) · [Run locally](#run-it) · [Account records](#account-scores) · [Audit and scaling plan](docs/AUDIT.md)
+[Watch the narrated demo](https://youtu.be/FL-hfgneDnc) · [Hackathon walkthrough](DEMO.md) · [Landing page](https://receipts-blush.vercel.app) · [Run locally](#run-it) · [Account records](#account-scores) · [Audit and scaling plan](docs/AUDIT.md)
 
-**Try it offline.** Open `site/index.html` to watch the demo. Select **Leaderboard** to explore 175 listed accounts, compare 36 ranked records and inspect the figures behind them, or **Explore the checks** for the original 37-account study. With [Bun](https://bun.sh) 1.4+, run `bun run demo` to replay a saved CoinGecko check. See why one market cap held up, one missed and a forecast was excluded. No API key, X login or wallet required.
+**Try it offline.** Open `site/index.html` to watch the demo. Select **Leaderboard** to explore 536 listed accounts, compare 41 ranked records and inspect the figures behind them, or **Explore the checks** for the original 37-account study. With [Bun](https://bun.sh) 1.4+, run `bun run demo` to replay a saved CoinGecko check. See why one market cap held up, one missed and a forecast was excluded. No API key, X login or wallet required.
 
 "$WIF up 40% today. Market cap just hit $3B. Whales are accumulating." Receipts marks each claim in the post:
 
@@ -18,6 +18,12 @@ When market data is available, the card adds price, 24h move, market cap, distan
 Built for the Long Tail hackathon (CoinGecko API and Superteam, AI Agents track). Work started on 12 December 2026. `src/fig.ts` and `src/ledger.ts` come from my Treasury Watch build of 2 December 2026, made during the same hackathon.
 
 **Who it's for:** anyone reading crypto Twitter before they buy: traders, researchers, journalists, and community moderators who need to know whether a post's numbers are real.
+
+## Did the prediction come true?
+
+[Open Forecasts](https://receipts-blush.vercel.app/forecasts.html#post-2086718408121299318) or open `site/forecasts.html` offline. Expand **@CryptoXDElon**. Bitcoin started at $65,248.67. The first hourly reading below the $60,000 target was $59,402.03 on November 20. Of five dated calls, one hit, three missed and one was still open at 16:00 UTC on December 15. The demo’s $1,000 HYPE target has no deadline, so it stays unscored.
+
+In the extension, select **Check forecast** on a supported dated USD target. Each click requests at most one CoinGecko chart. Select **Update forecast** to revisit an open call. Live checks cover up to 89 elapsed days. The [archived examples](docs/FORECASTS.md) can cover longer periods. Hourly samples can miss brief crossings. [Forecast results](docs/EXTENSION-FORECASTS.md) stay separate from rankings, signed receipts and Solana memos.
 
 ## Account scores
 
@@ -46,12 +52,14 @@ Open `site/leaderboard.html` after unpacking the project. Search by name or hand
 
 | Coverage | What the expanded archive contains |
 |---|---|
-| Listed | 175 accounts across the watchlist, saved receipts and December 15 searches |
-| Sampled | 121 accounts with 1,401 distinct posts. The other 54 have no collected posts. |
-| Checked | 73 accounts with 624 checked posts. Of 854 numbers, 739 held up and 115 missed. |
-| Ranked | 36 accounts have at least ten checked posts each. [26 have 100K+ followers](https://receipts-blush.vercel.app/leaderboard.html?record=major) in the December 15 X snapshot. |
+| Listed | 536 accounts across the watchlist, saved receipts, December 15 searches and a previously saved X archive |
+| Sampled | 483 accounts with 1,918 distinct posts. The other 53 have no collected posts. |
+| Checked | 441 accounts with **1,141 checked posts**. Of 1,439 numbers, 1,236 held up and 203 missed. |
+| Ranked | 41 accounts have at least ten checked posts each. [27 have 100K+ followers](https://receipts-blush.vercel.app/leaderboard.html?record=major) in the December 15 X snapshot. |
 
 [Open the live board](https://receipts-blush.vercel.app/leaderboard.html). On mobile, tap **Filters** to change the view or tap an account for its post history and dated follower count where available. **View figures** shows the claim, observed value and time for a pilot check. The [pilot method](docs/PILOT.md) explains the targeted sampling, manual review, USD assumptions and limitations of hourly observations.
+
+Of the checked posts, 65 come from a [saved X archive](examples/supplement-counts.json) with author attribution limited to saved screen names. Their status links and labels reflect that limitation.
 
 The expanded board removes the two documented false matches from the study counts, then includes the four separately archived receipts. It marks those exclusions in the post histories. Other historical checks have not been repeated. The original study and saved results remain intact. An account without a verdict has no accuracy percentage.
 

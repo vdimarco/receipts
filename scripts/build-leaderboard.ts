@@ -12,10 +12,12 @@ type Comparison = {
   value: number; actual: number; at: string; match: boolean; reviewed?: boolean; shorthand?: boolean;
 };
 type Evidence = {
+  archiveKind?: "post" | "comment";
   key: string; date?: string; held?: number; off?: number; olderData?: number;
   opinion?: number; unknown?: number; exclusion?: string; receipt?: string; postedAt?: string; checks?: Comparison[];
 };
 type PilotPost = {
+  archiveKind?: "post" | "comment";
   key: string; postedAt: string; held: number; off: number;
   olderData: number; unknown: number; opinion: number; checks?: Comparison[];
 };
@@ -23,11 +25,13 @@ type Pilot = { checkedAt: string; accounts: (Profile & { posts: PilotPost[] })[]
 type Reach = { followers: number; asOf: string; source: string; url: string };
 type Publication = { batches: Pilot[]; reach: Record<string, Reach> };
 
+export const BOARD_BATCHES = ["pilot", "expansion", "radar", "supplement"] as const;
+
 function publication(input?: Pilot | Publication | false): Publication {
   if (input === false) return { batches: [], reach: {} };
   if (input) return "batches" in input ? input : { batches: [input], reach: {} };
   return {
-    batches: ["pilot", "expansion"].map(name => JSON.parse(readFileSync(`examples/${name}-counts.json`, "utf8"))),
+    batches: BOARD_BATCHES.map(name => JSON.parse(readFileSync(`examples/${name}-counts.json`, "utf8"))),
     reach: JSON.parse(readFileSync("examples/board-reach.json", "utf8")),
   };
 }
@@ -160,7 +164,8 @@ export function leaderboardSnapshot(local?: Store, input?: Pilot | Publication |
           if (checks && (checks.length !== held + off || checks.filter(c => c.match).length !== held)) {
             throw new Error("Inconsistent pilot evidence " + key);
           }
-          const evidence = { key, date: postedAt.slice(0, 10), postedAt: checks ? postedAt : undefined, checks };
+          const evidence = { key, date: postedAt.slice(0, 10), postedAt: checks ? postedAt : undefined,
+            checks, archiveKind: row.archiveKind };
           profile.evidence.push(evidence);
           byId.set(id, evidence);
           store.posts[id] = { handle, key, postedAt, checkedAt, held, off, olderData, unknown, opinion };

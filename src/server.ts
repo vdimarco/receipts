@@ -2,7 +2,9 @@
 import { account, boardReader, readAccount, recordQuery } from "./board.ts";
 import { readChain, type ChainRead } from "./chain.ts";
 import { check, configFromEnv, type CheckConfig, type CheckInput, type CheckResult } from "./check.ts";
+import { checkForecast, forecastPreview } from "./forecast-check.ts";
 import { postedFromId } from "./grade.ts";
+import { parsePredictions } from "./predictions.ts";
 import { realDeps, type Deps } from "./ledger.ts";
 import { b58encode, loadKeypair, type ReceiptOut } from "./receipt.ts";
 import { hasFailedSource, MIN_POSTS, parseStatusUrl, recordCheck, recordNote, recordVote } from "./scores.ts";
@@ -49,6 +51,7 @@ export function startServer({ cfg, dataPath, wallets = [], chainRpc, port = 0, l
   const local = openScores(dataPath, () => { localBoard = undefined; });
   const cache = new Map<string, { expires: number; body: Checked }>();
   const active = new Map<string, Promise<Checked>>();
+  const forecasts = new Map<string, ReturnType<typeof checkForecast>>();
 
   // Keep the raw records for evidence links and reuse the same ranking across pages.
   type ChainView = ChainRead & { board: ReturnType<typeof boardReader> };
@@ -123,7 +126,7 @@ export function startServer({ cfg, dataPath, wallets = [], chainRpc, port = 0, l
             partial: view?.wallets.some((w) => !!w.error) ?? false,
           });
         }
-        if (req.method !== "POST" || !["/check", "/vote", "/note"].includes(pathname)) return error("not found", 404);
+        if (req.method !== "POST" || !["/check", "/forecast", "/vote", "/note"].includes(pathname)) return error("not found", 404);
         if (!/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type") ?? "")) return error("send JSON", 415);
         const body: any = await req.json().catch(() => undefined);
         if (!body || typeof body !== "object" || Array.isArray(body)) return error("send a JSON object");
@@ -131,7 +134,7 @@ export function startServer({ cfg, dataPath, wallets = [], chainRpc, port = 0, l
         if (!post && (body.url !== undefined || pathname !== "/check")) return error("bad status URL");
         const url = post && `https://x.com/${post.handle}/status/${post.id}`;
         const postKey = post && `${post.handle.toLowerCase()}/${post.id}`;
-        if (pathname !== "/check") {
+        if (pathname === "/vote" || pathname === "/note") {
           const ok = await local.write(postKey!, (store) => pathname === "/vote"
             ? recordVote(store, url, body.voter, body.vote)
             : recordNote(store, url));
@@ -146,6 +149,26 @@ export function startServer({ cfg, dataPath, wallets = [], chainRpc, port = 0, l
           return error("postedAt must be a valid past timestamp");
         }
         const postedAt = time === undefined ? undefined : new Date(time).toISOString();
+        const published = postedAt && post ? new Date(postedAt) : undefined;
+        const targets = published ? parsePredictions(text, published) : [];
+        if (pathname === "/forecast") {
+          if (!published) return error("A forecast needs a publication time.");
+          // Re-parse the post. The client can choose a target, never supply the price or deadline.
+          const target = targets.find(p => p.index === body.index);
+          if (!target) return error("No dated forecast at that index.");
+          const key = JSON.stringify([postKey, postedAt, text, target.index]);
+          let task = forecasts.get(key);
+          if (!task) {
+            if (forecasts.size >= 2) return error("Forecast checker busy. Try again shortly.", 429);
+            const { bounded, signal } = withDeadline(deps);
+            task = checkForecast(target, published, cfg.cg, bounded)
+              .then(result => { signal.throwIfAborted(); return result; })
+              .finally(() => forecasts.delete(key));
+            forecasts.set(key, task);
+          }
+          const result = await task;
+          return json(result, "error" in result ? 422 : 200);
+        }
         // The post identity is part of both the result hash and the Solana memo.
         const key = JSON.stringify([postKey, postedAt, text]);
         const hit = cache.get(key);
@@ -165,7 +188,9 @@ export function startServer({ cfg, dataPath, wallets = [], chainRpc, port = 0, l
           }
           response = await job;
         }
-        return json({ ...response, account: post && account(local.store, post.handle) });
+        // Detection is local. These hints sit outside the signed fact-check result.
+        const hints = targets.length ? targets.map(p => forecastPreview(p, published!, deps.now())) : undefined;
+        return json({ ...response, account: post && account(local.store, post.handle), forecasts: hints });
       } catch (e) {
         if (e instanceof Error && e.name === "TimeoutError") return error("Provider timed out. Try again shortly.", 504);
         log?.(`Request failed: ${e}`);

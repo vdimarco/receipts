@@ -118,6 +118,34 @@ async function main() {
     assert.equal(await board.locator(".expanded li").count(), 10);
     await capture(board, "ranked-fixture", 1280, 960);
 
+    // A dated forecast is checked only after a real click. Repaints reuse the result.
+    await feed.evaluate(() => {
+      const article = document.createElement("article");
+      const link = document.createElement("a");
+      link.href = "/forecast/status/900000";
+      const time = document.createElement("time");
+      time.dateTime = new Date(Date.now() - 3 * 3600_000).toISOString();
+      time.textContent = "3h";
+      link.append(time);
+      const text = document.createElement("div");
+      text.lang = "en";
+      text.textContent = "$SOL will hit $250 within 2 hours";
+      article.append(link, text);
+      document.body.append(article);
+    });
+    const forecast = feed.locator(".rcpt-forecast");
+    const action = forecast.getByRole("button", { name: /Check forecast/ });
+    await action.waitFor();
+    await action.evaluate(button => button.click());
+    assert.match(await forecast.innerText(), /Excluded from account scores/);
+    await action.click();
+    await forecast.getByText("Hit", { exact: true }).waitFor();
+    await forecast.locator("summary").click();
+    assert.match(await forecast.innerText(), /First observed hit · \$255/);
+    assert.equal(await forecast.locator("a").getAttribute("href"), "https://www.coingecko.com/en/coins/solana/historical_data");
+    await forecast.evaluate(element => element.closest(".rcpt-bar").remove());
+    await forecast.getByText("Hit", { exact: true }).waitFor();
+
     // Judges can explore a downloaded copy without X, a server or API credentials.
     const site = await browser.newPage();
     const requests = [];
@@ -314,9 +342,63 @@ async function main() {
     await site.locator(".account button").first().click();
     await site.getByText(/No posts were collected/).waitFor();
     await capture(site, "leaderboard-empty", 320, 844);
+
+    // Inspect the published archive through both navigation paths without following external links.
+    const nav = site.getByRole("navigation", { name: "Main" });
+    await nav.getByRole("link", { name: "Forecasts" }).click();
+    await site.locator("#forecasts details").first().waitFor();
+    const archive = await site.evaluate(() => window.RECEIPTS_FORECASTS);
+    const entries = site.locator("#forecasts details");
+    assert.equal(await entries.count(), archive.rows.length);
+    assert.equal(await site.locator("#period time").getAttribute("datetime"), archive.asOf);
+    await capture(site, "forecasts-mobile", 320, 844);
+    const hit = archive.rows.find(item => item.status === "hit");
+    const expanded = entries.filter({ hasText: "@" + hit.handle });
+    assert(await expanded.locator(".evidence").isHidden());
+    await expanded.locator("summary").press("Enter");
+    assert(await expanded.locator(".evidence").isVisible());
+    assert.equal(await expanded.getByRole("link", { name: /Original post on X/ }).getAttribute("href"), hit.postUrl);
+    assert.match(hit.postUrl, /^https:\/\/x\.com\/.+\/status\/\d+$/);
+    const sampled = expanded.locator(".readings li");
+    assert.equal(await sampled.count(), hit.observations.length);
+    for (const [i, point] of hit.observations.entries()) {
+      const sample = sampled.nth(i);
+      assert.equal(await sample.locator("time").getAttribute("datetime"), point.at);
+      assert.equal(await sample.getByRole("link", { name: /CoinGecko/ }).getAttribute("href"), point.url);
+      assert.match(point.url, /^https:\/\/www\.coingecko\.com\/en\/coins\/.+\/historical_data$/);
+    }
+    assert(await site.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const [filter, label] of [["Hits", "Hit"], ["Misses", "Miss"], ["Pending", "Pending"], ["Unscorable", "Unscorable"]]) {
+      const control = site.locator("#outcomes").getByRole("button", { name: new RegExp(filter + "$") });
+      await control.click();
+      assert.equal(await control.getAttribute("aria-pressed"), "true");
+      const n = archive.rows.filter(item => (item.status === "inconclusive" ? "unscorable" : item.status) === label.toLowerCase()).length;
+      assert.deepEqual(await entries.locator(".result").allTextContents(), Array(n).fill(label));
+    }
+    const find = site.getByLabel("Account or token");
+    await find.fill("@" + hit.handle);
+    assert(await site.locator("#empty").isVisible());
+    await site.getByRole("button", { name: "Reset" }).click();
+    assert.equal(await find.inputValue(), "");
+    assert.equal(await entries.count(), archive.rows.length);
+    await find.fill("@" + hit.handle.toLowerCase());
+    assert.equal(await entries.count(), 1);
+    assert(await expanded.locator(".evidence").isVisible());
+    await find.fill("$" + hit.asset);
+    assert.equal(await entries.count(), archive.rows.filter(item => item.asset === hit.asset).length);
+    await nav.getByRole("link", { name: "Receipts" }).click();
+    await nav.getByRole("link", { name: "Forecasts" }).click();
+    await entries.first().waitFor();
+    await capture(site, "forecasts", 1280, 960);
+    await nav.getByRole("link", { name: "Receipts" }).click();
+    await site.getByRole("link", { name: "Inspect the Bitcoin forecast" }).click();
+    await site.locator("#post-" + hit.id + "[open] .readings").waitFor();
+    assert.match(await expanded.innerText(), /59,402\.03/);
+    await nav.getByRole("link", { name: "Leaderboard" }).click();
+    await site.locator("#board .account").first().waitFor();
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts, receipt details, video, offline study, setup, comparison, CSV and leaderboard filters.");
+    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts, receipt details, video, offline study, setup, comparison, CSV, leaderboard filters, opt-in forecast checks and the forecast archive.");
   } finally {
     await browser.close();
   }

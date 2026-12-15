@@ -167,12 +167,17 @@
     function appendPosts() {
       for (const p of posts.slice(shown, shown + 5)) {
         const row = el("li");
-        const source = link(p.date || "Post " + p.key, "https://x.com/" + a.handle + "/status/" + p.key);
+        const account = p.archiveKind ? "i" : a.handle;
+        const source = link(p.date || "Post " + p.key, "https://x.com/" + account + "/status/" + p.key);
         source.setAttribute("aria-label", source.textContent + " · Open post " + p.key + " on X");
         const outcome = el("div", postResult(p), "outcome");
+        if (p.archiveKind) {
+          const kind = p.archiveKind === "comment" ? "Archived comment" : "Archived post";
+          outcome.append(el("p", kind + " · Author based on the saved handle only"));
+        }
         if (p.checks?.length) outcome.append(figures(p));
         row.append(source, outcome);
-        if (p.receipt) row.append(link("Saved receipt", "https://github.com/vdimarco/receipts/blob/main/examples/" + p.receipt + ".result.json"));
+        if (p.receipt) row.append(link("Saved receipt", "https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/examples/" + p.receipt + ".result.json"));
         list.append(row);
       }
       shown += 5;

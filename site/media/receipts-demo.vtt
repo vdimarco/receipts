@@ -1,0 +1,70 @@
+WEBVTT
+
+00:00.160 --> 00:02.450
+One post. Two market caps.
+
+00:02.570 --> 00:04.440
+One’s off by billions.
+
+00:04.640 --> 00:05.930
+Hover over Solana.
+
+00:06.010 --> 00:07.830
+Receipts checks CoinGecko,
+
+00:07.880 --> 00:11.470
+and that $34 billion figure
+is within one percent.
+
+00:11.750 --> 00:12.970
+But look at HYPE.
+
+00:13.190 --> 00:15.250
+The post says $18 billion.
+
+00:15.430 --> 00:18.260
+CoinGecko shows $14.25 billion.
+
+00:18.940 --> 00:21.830
+That $1,000 target? No deadline.
+
+00:22.050 --> 00:24.330
+We check dated predictions separately.
+
+00:25.000 --> 00:26.370
+Timing matters.
+
+00:26.750 --> 00:28.920
+The post went up at 9:21.
+
+00:29.260 --> 00:33.330
+Receipts uses the last CoinGecko
+reading before that, at nine.
+
+00:33.860 --> 00:36.830
+In our first study, we checked 17 posts.
+
+00:37.100 --> 00:39.160
+Nobody qualified for a ranking.
+
+00:39.770 --> 00:41.630
+Three clean posts are a start.
+
+00:41.990 --> 00:44.320
+You need 10 checked posts to rank.
+
+00:45.020 --> 00:47.670
+Save a fingerprint of the result on Solana.
+
+00:48.000 --> 00:50.870
+If the record changes,
+the hashes won’t match.
+
+00:52.170 --> 00:54.720
+We’ve now checked over 1,000 posts.
+
+00:55.530 --> 00:57.030
+To replay this one offline,
+
+00:57.240 --> 00:59.250
+type bun run demo.

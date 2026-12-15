@@ -84,7 +84,7 @@ export class CoinGecko {
     return this.cfg.apiKey && (this.cfg.plan ?? "pro") === "pro" ? PRO_BASE : PUBLIC_BASE;
   }
 
-  private get(label: string, path: string): Promise<CallRecord> {
+  private get(label: string, path: string, maxAttempts = 2): Promise<CallRecord> {
     const plan = this.cfg.plan ?? "pro";
     const headers: Record<string, string> = {};
     let auth: CallRecord["auth"] = "none";
@@ -92,7 +92,7 @@ export class CoinGecko {
       headers[plan === "pro" ? "x-cg-pro-api-key" : "x-cg-demo-api-key"] = this.cfg.apiKey;
       auth = plan === "pro" ? "coingecko-pro-key" : "coingecko-demo-key";
     }
-    return this.ledger.request({ kind: "coingecko", label, method: "GET", url: this.base() + path, headers, auth, maxAttempts: 2, backoffMs: 4000 });
+    return this.ledger.request({ kind: "coingecko", label, method: "GET", url: this.base() + path, headers, auth, maxAttempts, backoffMs: 4000 });
   }
 
   /** Ticker -> coin id. Picks the best-ranked coin with that exact symbol; reports when the choice is unclear. */
@@ -127,6 +127,11 @@ export class CoinGecko {
     const rec = await this.get(`history ${id}`, `/coins/${encodeURIComponent(id)}/market_chart/range?vs_currency=usd&from=${from}&to=${to}`);
     if (!rec.ok) return undefined;
     return parseHistory(rec.response, rec, postedAt);
+  }
+
+  /** A single user-requested look at later prices. The spot history parser discards those. */
+  forecastPrices(id: string, from: number, to: number): Promise<CallRecord> {
+    return this.get(`forecast ${id}`, `/coins/${encodeURIComponent(id)}/market_chart/range?vs_currency=usd&from=${from}&to=${to}`, 1);
   }
 
   /** Total crypto market cap and its 24-hour move, now. */

@@ -380,6 +380,8 @@ export function parseClaims(text: string): Claim[] {
       if (
         tok.index >= at + dollarAt ||
         between.length > 60 ||
+        // A timed arrow such as "BTC → $100K by November" is a future target.
+        (between.includes("→") && /^\s*(?:by|before|within)\b/i.test(s.slice(m.index + m[0].length))) ||
         (NOT_THIS_COIN_BETWEEN.test(between) && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
         NOT_A_PRICE_AFTER.test(s.slice(m.index + lead + raw.length))
       ) {

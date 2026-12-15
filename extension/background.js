@@ -28,6 +28,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     call("/check", post({ text: msg.text, postedAt: msg.postedAt, url: msg.url }), reply);
     return true;
   }
+  if (msg?.type === "forecast") {
+    call("/forecast", post({ text: msg.text, postedAt: msg.postedAt, url: msg.url, index: msg.index }), reply);
+    return true;
+  }
   if (msg?.type === "health") {
     call("/health", undefined, reply);
     return true;

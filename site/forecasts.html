@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d0e">
+  <meta name="description" content="Follow archived crypto price forecasts from the original X post to the deadline. Inspect the CoinGecko readings behind each result.">
+  <title>Price forecasts · Receipts</title>
+  <link rel="icon" href="brand.svg">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="forecasts.css">
+  <script defer src="forecasts-data.js"></script>
+  <script defer src="forecasts.js"></script>
+</head>
+<body>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="index.html"><img src="brand.svg" width="31" height="31" alt="">Receipts</a>
+    <a href="leaderboard.html">Leaderboard</a>
+    <a href="#method">How it works</a>
+  </nav>
+  <main class="wrap">
+    <header>
+      <p class="micro" id="period">Archived posts on X</p>
+      <h1>Price forecasts</h1>
+      <p>Did the price reach its target by the deadline? Open a forecast to see the original post and the <a href="https://www.coingecko.com/">CoinGecko</a> readings. These results never affect the <a href="leaderboard.html">account rankings</a>.</p>
+    </header>
+    <noscript>Enable JavaScript to explore the archived forecasts.</noscript>
+    <div id="archive" hidden>
+      <div id="outcomes" role="group" aria-label="Filter by result"></div>
+      <form id="filters" role="search" aria-label="Find a forecast">
+        <label>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input id="search" type="search" aria-label="Account or token" placeholder="Account or token" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="reset">Reset</button>
+        <span id="count" role="status"></span>
+      </form>
+      <div class="columns headings" aria-hidden="true">
+        <span>Posted by</span><span>Price target</span><span>Deadline · UTC</span><span>Result</span>
+      </div>
+      <div id="forecasts"></div>
+    </div>
+    <p id="empty" role="status" hidden></p>
+    <details id="method">
+      <summary>How Receipts checks a forecast</summary>
+      <p>Each row follows one price target from an archived X post. An account may quote someone else’s prediction. Open the original post for context.</p>
+      <p>Receipts starts with a CoinGecko price recorded at publication or up to two hours earlier. It checks subsequent USD prices through the deadline or the snapshot time, whichever came first. The starting price cannot count as a hit. Each result shows the key readings, with links to the asset’s price history.</p>
+      <dl>
+        <dt class="hit">Hit</dt><dd>A reading met the stated condition. Touching the target counts unless the post said “above” or “below.”</dd>
+        <dt class="missed">Miss</dt><dd>The deadline passed with no qualifying reading and no gaps over two hours. Prices could still have crossed between samples.</dd>
+        <dt class="pending">Pending</dt><dd>The forecast was still open at the time of this snapshot.</dd>
+        <dt class="unscorable">Unscorable</dt><dd>The forecast lacks a clear deadline, the starting price already met the target, or the evidence cannot settle the result.</dd>
+      </dl>
+      <p>Only hits and misses count as resolved. This snapshot stays fixed until the archive is rebuilt. Account rankings cover factual claims checked at publication time.</p>
+    </details>
+  </main>
+</body>
+</html>

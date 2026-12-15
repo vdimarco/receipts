@@ -6,12 +6,26 @@
   <title>Receipts · Check crypto claims on X</title>
   <meta name="description" content="A Chrome extension that checks prices, moves and market caps in posts on X against CoinGecko. Inspect the data behind each mark.">
   <meta property="og:title" content="Receipts · Check crypto claims on X">
-  <meta property="og:description" content="Inspect a real market cap check, watch the one-minute demo and explore 328 claims from 37 crypto accounts.">
+  <meta property="og:description" content="Explore 1,141 checked posts and see which price predictions came true. Watch the one-minute demo or open a receipt.">
   <meta property="og:image" content="https://receipts-blush.vercel.app/media/poster.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#090d0e">
   <link rel="icon" href="brand.svg">
   <link rel="stylesheet" href="site.css">
+  <style>
+    nav.wrap { flex-wrap: wrap; row-gap: 12px; }
+    @media (max-width: 850px) { nav .repo { display: none; } }
+    @media (min-width: 601px) and (max-width: 730px) {
+      nav.wrap { gap: 16px; font-size: .9rem; }
+      nav .brand { font-size: 1.5rem; }
+    }
+    @media (max-width: 600px) {
+      nav.wrap { justify-content: space-between; }
+      nav .brand { order: -2; flex: 1 0 65%; }
+      nav .setup { order: -1; }
+      nav a[href="#how"] { display: inline; }
+    }
+  </style>
   <script defer src="site.js"></script>
   <script defer src="study-data.js"></script>
   <script defer src="study.js"></script>
@@ -27,14 +41,15 @@
     <a class="brand" href="#top"><img src="brand.svg" width="31" height="31" alt="">Receipts</a>
     <a href="#how">How it works</a>
     <a href="leaderboard.html">Leaderboard</a>
-    <a class="repo" href="https://github.com/vdimarco/receipts">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a href="forecasts.html">Forecasts</a>
+    <a class="repo" href="https://github.com/vdimarco/receipts/tree/codex/long-tail-2026">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
     <a class="setup" href="#install">Set up</a>
   </nav>
   <main class="wrap">
     <header class="hero">
       <div>
         <h1>Check crypto<br>claims on X<br><span>as you scroll.</span></h1>
-        <p>A Chrome extension that checks prices, moves and market caps against CoinGecko, right under each post.</p>
+        <p>A Chrome extension that checks prices, moves and market caps against CoinGecko, right under each post. Revisit dated predictions to see how they turned out.</p>
         <div class="actions">
           <a class="watch" href="#demo">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M3 2a1 1 0 0 1 1.5-.9l14 8a1 1 0 0 1 0 1.8l-14 8A1 1 0 0 1 3 18Z"/></svg>
@@ -75,11 +90,26 @@
           </details>
           <div class="source">
             <span class="barcode" aria-hidden="true"></span>
-            <a href="https://github.com/vdimarco/receipts/blob/main/examples/havochl.calls.json" aria-label="CoinGecko archived requests and responses">CoinGecko <svg aria-hidden="true"><use href="#external"/></svg></a>
+            <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/examples/havochl.calls.json" aria-label="CoinGecko archived requests and responses">CoinGecko <svg aria-hidden="true"><use href="#external"/></svg></a>
           </div>
         </article>
       </div>
     </header>
+
+    <section class="snapshot" aria-label="15 December 2026 snapshot">
+      <div>
+        <p class="micro">At publication · 15 Dec 2026 snapshot</p>
+        <h3>1,141 posts checked</h3>
+        <p>We compared 1,439 figures with <a href="https://www.coingecko.com/">CoinGecko</a> data. Each post counts once, even when it quotes several prices.</p>
+        <a href="leaderboard.html">Inspect the rankings <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+      </div>
+      <div>
+        <p class="micro">In hindsight · 15 Dec 2026, 16:00 UTC</p>
+        <h3>Did Bitcoin fall below $60,000?</h3>
+        <p>It did. After the prediction, the first hourly reading below the target was $59,402.03 on November 20.</p>
+        <a href="forecasts.html#post-2086718408121299318">Inspect the Bitcoin forecast <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+      </div>
+    </section>
 
     <section class="split" id="demo">
       <div>
@@ -87,15 +117,16 @@
         <p>Hover or focus a highlighted number on X to see the comparison. Open the sources below the post to trace it back to CoinGecko.</p>
         <details class="transcript">
           <summary>Read the demo</summary>
-          <p>In <a href="media/havochl.png">one post</a>, the $34B Solana market cap checks out. The $18B Hyperliquid claim misses. A $1,000 price target is a forecast, so Receipts skips it.</p>
+          <p>In <a href="media/havochl.png">one post</a>, the $34B Solana market cap checks out. The $18B Hyperliquid claim misses. The $1,000 HYPE target has no deadline. Receipts checks <a href="forecasts.html">dated predictions</a> separately.</p>
           <p>The post appeared at 09:21 UTC. The most recent CoinGecko observations available before it were from 09:00. Each mark links to the source behind the comparison.</p>
-          <p>In the study, 17 posts had checkable numbers. No account qualified for a rank. Even @DefiIgnas, with three clean posts, needed seven more checked posts.</p>
-          <p>With an optional Solana memo, you can tell whether a saved result has changed. Run <code>bun run demo</code> to replay the first example offline.</p>
+          <p>In the first study, 17 posts had checkable numbers. No account qualified for a rank. Even @DefiIgnas, with three clean posts, needed seven more checked posts.</p>
+          <p>With an optional Solana memo, you can tell whether a saved result has changed. We’ve since checked 1,141 posts. Run <code>bun run demo</code> to replay the first example offline.</p>
         </details>
       </div>
-      <video width="1280" height="720" poster="media/poster.jpg" controls preload="none" playsinline aria-label="Receipts on X, one-minute silent demo">
+      <video width="1280" height="720" poster="media/poster.jpg" controls preload="none" playsinline aria-label="Receipts on X, one-minute narrated demo">
         <source src="media/receipts-demo.mp4" type="video/mp4">
         <source src="media/receipts-demo.webm" type="video/webm">
+        <track kind="captions" src="media/receipts-demo.vtt" srclang="en" label="English">
         <a href="media/receipts-demo.mp4">Download the demo</a>
       </video>
     </section>
@@ -113,12 +144,12 @@
       <div class="chart" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="study">
         <div>
-          <h3>36 accounts now ranked</h3>
-          <p>Each ranked account has at least ten checked posts. On December 15, 26 of them had 100,000 or more followers.</p>
+          <h3>41 accounts now ranked</h3>
+          <p>Each ranked account has at least ten checked posts. On December 15, 27 of them had 100,000 or more followers.</p>
           <p>Expand an account to inspect the posts. A post is clean when all its checked numbers held up.</p>
           <p class="note">These original counts include two false matches, a fund price and a one-year return. Both cases are now covered by tests.</p>
-          <a class="full-board" href="leaderboard.html?record=major">See the 26 accounts with 100K+ followers <svg aria-hidden="true"><use href="#chevron"/></svg></a>
-          <a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-results.json">Original records <svg aria-hidden="true"><use href="#external"/></svg></a>
+          <a class="full-board" href="leaderboard.html?record=major">See the 27 accounts with 100K+ followers <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+          <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/examples/kol-results.json">Original records <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
         <div class="records" id="records" hidden>
           <div class="filter">
@@ -138,7 +169,7 @@
             <button id="next">Next <svg aria-hidden="true"><use href="#chevron"/></svg></button>
           </div>
         </div>
-        <noscript><a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-grades.md">Open the account report</a></noscript>
+        <noscript><a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/examples/kol-grades.md">Open the account report</a></noscript>
       </div>
     </section>
 
@@ -152,12 +183,12 @@
           <summary>Which numbers count?</summary>
           <p>Prices must be within 5%. For claims above or below a threshold, the checker allows a 1% margin. For moves with a stated window, the tolerance is 25% of the claim or a fixed number of percentage points, whichever is larger. The floors are 1.5 points for 24 hours, 3 for 7 days and 5 for 30 days. Token market cap, FDV, volume and liquidity use 15%.</p>
           <p>Posts over an hour old require historical observations at or before publication. Pattern matching can still miss or misread a claim.</p>
-          <a href="https://github.com/vdimarco/receipts#tolerances">See all tolerances <svg aria-hidden="true"><use href="#external"/></svg></a>
+          <a href="https://github.com/vdimarco/receipts/tree/codex/long-tail-2026#tolerances">See all tolerances <svg aria-hidden="true"><use href="#external"/></svg></a>
         </details>
         <details>
           <summary>How do account records work?</summary>
           <p>Each post with at least one checked number counts once. A single miss makes the post unclean. Stale figures count as misses. After ten checked posts, the score uses the lower end of a 90% Wilson interval on the share of clean posts. Larger samples earn more points at the same clean rate.</p>
-          <p>In <a href="media/dusts.png">one briefing</a>, five prices held up and six moves missed. All eleven numbers count as one checked post. Votes and Community Notes don’t change the score. Records cover only the posts checked and say nothing about forecasting ability.</p>
+          <p>In <a href="media/dusts.png">one briefing</a>, five prices held up and six moves missed. All eleven numbers count as one checked post. Votes and Community Notes don’t change the score. Records cover only the posts checked. <a href="forecasts.html">Price forecasts</a> are checked separately against later observations.</p>
         </details>
         <details id="solana">
           <summary>What does a Solana receipt prove?</summary>
@@ -172,8 +203,8 @@
       <div>
         <h2>Try Receipts.</h2>
         <p>Unzip the project and open a terminal in its folder. With <a href="https://bun.sh">Bun 1.4+</a> installed, run the command for your chosen demo.</p>
-        <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/main.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
-        <a class="guide" href="https://github.com/vdimarco/receipts#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/long-tail-2026.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
+        <a class="guide" href="https://github.com/vdimarco/receipts/tree/codex/long-tail-2026#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
       </div>
       <div class="terminal">
         <div class="modes" hidden>
@@ -186,7 +217,7 @@
         <div id="offline">
           <code>bun run demo</code>
           <p>Replay one check with saved CoinGecko data. No API key, X login or wallet needed.</p>
-          <a href="https://github.com/vdimarco/receipts/blob/main/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>
+          <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
         <div id="chrome">
           <code>bun run start</code>
@@ -199,7 +230,7 @@
   <footer class="wrap">
     <a class="brand" href="#top"><img src="brand.svg" width="25" height="25" alt="">Receipts</a>
     <span>Long Tail hackathon · <a href="https://www.coingecko.com/en/api">CoinGecko API</a> × Superteam</span>
-    <a href="https://github.com/vdimarco/receipts">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a href="https://github.com/vdimarco/receipts/tree/codex/long-tail-2026">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
   </footer>
 </body>
 </html>
