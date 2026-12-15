@@ -19,35 +19,64 @@
     <main>
       <h1>Account records</h1>
       <div class="intro">
-        <span>Accounts need <span id="minimum">10</span> checked posts to rank. Each post counts once.</span>
+        <span>An account needs <span id="minimum">10</span> checked posts to rank. Each post counts once.</span>
         <button id="explain" aria-controls="method" aria-expanded="false">How ranking works <span class="arrow"></span></button>
       </div>
       <div id="method" hidden>
         <p>A <strong>checked post</strong> has at least one number we could verify or contradict. It’s <strong>clean</strong> when all its checked numbers held up. A stale figure still counts as a miss. We leave out forecasts and claims we couldn’t check.</p>
         <p>The bars show progress toward eligibility. Once eligible, accounts are ordered by a conservative estimate of their clean post rate (the lower end of a 90% Wilson interval). More evidence makes a difference. At the same clean rate of 100%, 10 posts score 78.7 points and 50 score 94.9 out of 100.</p>
-        <p>Equal displayed scores share a rank. Votes and Community Notes have no effect. These records describe the posts in this sample. They can’t tell you who predicts the market best.</p>
+        <p><strong>Accuracy</strong> is the share of checked numbers that held up. A post can have several correct numbers and one miss. That post contributes to accuracy but doesn’t count as clean.</p>
+        <p>Equal displayed scores share a rank. Ranks and totals cover the selected source and period, even when you filter or sort the table. Time limits use publication dates and exclude undated posts. Votes and Community Notes have no effect. These records describe the posts in this sample. They can’t tell you who predicts the market best.</p>
       </div>
-      <dl id="summary">
-        <div><dt>Accounts</dt><dd id="accounts">–</dd></div>
-        <div><dt>Checked posts</dt><dd id="checkedPosts">–</dd></div>
-        <div><dt>Checked numbers</dt><dd id="numbers">–</dd></div>
-        <div><dt>Ranked</dt><dd id="ranked">–</dd></div>
-      </dl>
       <div class="toolbar">
         <div role="group" aria-label="Data source">
           <button id="local" aria-pressed="true">This computer</button>
           <button id="chain" aria-pressed="false">Solana</button>
         </div>
+        <label class="period">Published
+          <select id="days">
+            <option value="0">All time</option>
+            <option value="7">Last 7 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="90">Last 90 days</option>
+          </select>
+        </label>
+      </div>
+      <p id="wallets" hidden></p>
+      <dl id="summary" aria-label="Totals for this source and period">
+        <div><dt>Accounts</dt><dd id="accounts">–</dd></div>
+        <div><dt>Checked posts</dt><dd id="checkedPosts">–</dd></div>
+        <div><dt>Checked numbers</dt><dd id="numbers">–</dd></div>
+        <div><dt>Ranked</dt><dd id="ranked">–</dd></div>
+      </dl>
+      <div class="filters">
         <label class="search">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 6 6"/></svg>
           <input type="search" id="query" placeholder="Find an account" aria-label="Find an account" maxlength="16" autocomplete="off" spellcheck="false">
         </label>
+        <select id="filter" aria-label="Account status">
+          <option value="all">All accounts</option>
+          <option value="ranked">Ranked</option>
+          <option value="qualifying">Building a record</option>
+          <option value="unchecked">No checked posts</option>
+          <option value="misses">With misses</option>
+        </select>
+        <select id="sort" aria-label="Sort accounts by">
+          <option value="rank">Rank, then checks</option>
+          <option value="checked">Most checked posts</option>
+          <option value="accuracy">Highest accuracy</option>
+          <option value="misses">Most misses</option>
+          <option value="handle">Account A–Z</option>
+        </select>
+        <button id="reset" type="button" disabled>Reset</button>
       </div>
-      <p id="wallets" hidden></p>
       <p id="status" role="status">Loading records…</p>
-      <table hidden aria-label="Account records">
+      <table hidden aria-label="Account leaderboard">
         <thead>
-          <tr><th>Rank</th><th>Account</th><th>Clean posts</th><th>Numbers held</th><th id="scoreTitle">Rank score</th><th><span class="sr-only">View record</span></th></tr>
+          <tr>
+            <th>Rank</th><th>Account</th><th>Clean posts</th><th>Accuracy</th><th>Misses</th>
+            <th id="scoreTitle">Rank score</th><th><span class="sr-only">View record</span></th>
+          </tr>
         </thead>
         <tbody id="rows"></tbody>
       </table>

@@ -2,7 +2,7 @@
 
 Draft for Superteam Earn. The one-minute walkthrough uses archived post excerpts and CoinGecko data.
 
-[Try the offline demo](DEMO.md). Open `site/index.html` to explore the study. Run `bun run demo` with Bun 1.4+ to replay one check with recorded CoinGecko data and verify the two historical response hashes. Neither path needs an API key or wallet.
+[Try the offline demo](DEMO.md). Open `site/index.html` to explore the study or choose **Leaderboard** to compare accounts and follow the posts behind their numbers. Run `bun run demo` with Bun 1.4+ to replay one check with recorded CoinGecko data and verify the two historical response hashes. Neither path needs an API key or wallet.
 
 - **Project name:** Receipts
 - **One line:** Receipts checks crypto claims on X against CoinGecko, shows the evidence under the post and can publish a result hash on Solana.
@@ -15,6 +15,8 @@ Draft for Superteam Earn. The one-minute walkthrough uses archived post excerpts
 Receipts marks prices, moves and market caps while you read X. Hover or focus a mark to inspect the comparison and its source. For posts over an hour old, the checker requires historical data. Accounts can rank after ten distinct checked posts. Each post counts once, and a clean post has no misses among its checked numbers. Votes and observed Community Notes are displayed separately.
 
 The 14 Dec 2026 study found 328 claims in 177 posts from 37 accounts. The original checker graded 19 numbers across 17 posts, including two known false matches. No account had more than three checked posts, so none qualify for a rank. See [the archived study](examples/kol-grades.md).
+
+The expanded leaderboard includes four additional saved receipts and excludes the two documented false matches. Of 119 listed accounts, 59 have posts in the archive and 14 have checked numbers. Anyone can compare up to three accounts or export the filtered table.
 
 **How the checker uses CoinGecko**
 

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d0e">
+  <meta name="description" content="Compare crypto accounts by the evidence behind their numbers. Explore checked posts, see misses and track progress toward a rank.">
+  <title>Account leaderboard · Receipts</title>
+  <link rel="icon" href="brand.svg">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="leaderboard.css">
+  <script defer src="leaderboard-data.js"></script>
+  <script defer src="leaderboard.js"></script>
+</head>
+<body>
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" id="home" href="https://github.com/vdimarco/receipts"><img src="brand.svg" alt="" width="31" height="31">Receipts</a>
+    <a href="#method" id="explain">How it works</a>
+    <a href="index.html#results" id="study" hidden>Original study</a>
+  </nav>
+  <main class="wrap">
+    <header>
+      <p class="micro" id="period"></p>
+      <h1>Account leaderboard</h1>
+      <p id="intro"></p>
+      <dl class="stats">
+        <div><dt>Accounts listed</dt><dd id="listed"></dd></div>
+        <div><dt>With posts</dt><dd id="sampled"></dd></div>
+        <div><dt>Posts collected</dt><dd id="posts"></dd></div>
+        <div><dt>Checked posts</dt><dd id="checked"></dd></div>
+        <div><dt>Numbers checked</dt><dd id="numbers"></dd></div>
+        <div><dt>Ranked accounts</dt><dd id="ranked"></dd></div>
+      </dl>
+    </header>
+    <noscript>This interactive table requires JavaScript. <a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-grades.md">Read the original study</a>.</noscript>
+    <form id="filters" role="search" aria-label="Filter accounts">
+      <label>Find an account<input type="search" id="search" placeholder="Name or @handle" autocomplete="off" spellcheck="false"></label>
+      <label>Record<select id="status"></select></label>
+      <label id="groupLabel">Group<select id="group"><option value="">All groups</option></select></label>
+      <label>Sort by<select id="sort">
+        <option value="rank">Rank &amp; progress</option>
+        <option value="checked">Most checked posts</option>
+        <option value="numbers">Most checked numbers</option>
+        <option value="accuracy">Number accuracy</option>
+        <option value="misses">Most misses</option>
+        <option value="posts">Most posts collected</option>
+        <option value="handle">Handle A–Z</option>
+      </select></label>
+    </form>
+    <div class="utilities">
+      <span role="status" id="count"></span>
+      <button type="reset" form="filters">Reset</button>
+      <button id="export" type="button">Export CSV <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+    </div>
+    <div class="selection" hidden>
+      <span id="selected"></span>
+      <button id="compare">Compare</button>
+      <button id="clear">Clear</button>
+    </div>
+    <table id="board" aria-label="Account records">
+      <thead>
+        <tr><th scope="col">Account</th><th scope="col">Posts</th><th scope="col">Clean posts</th><th scope="col">Numbers held</th><th scope="col">Misses</th><th scope="col">Score or progress</th><th scope="col">Compare</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <p id="empty" hidden></p>
+    <div class="pages" id="pager">
+      <span id="page"></span>
+      <button id="prev">Previous</button>
+      <button id="next">Next</button>
+    </div>
+    <details id="method">
+      <summary>How ranking and coverage work</summary>
+      <p>Each checked post counts once, regardless of how many numbers it contains. A post is clean when all its checked numbers held up. A figure that matched older data still counts as a miss. Number accuracy is the share of checked numbers that held up.</p>
+      <p id="rule"></p>
+      <p>A clean 22-number briefing counts as one post. Ten clean posts out of ten score 78.7 points. Fifty out of fifty score 94.9. Both samples have perfect records, but the larger one provides more evidence.</p>
+      <p>Opinions, forecasts, unverified claims, votes and Community Notes cannot change the score. The selection of posts may be uneven. This board describes only the sample, and says nothing about forecasting ability.</p>
+      <div id="sources" hidden>
+        <p>The <a href="https://github.com/vdimarco/receipts/blob/main/accounts/crypto-kols.txt">watchlist</a> has 115 handles. The study collected 614 posts from 55 of them. A separate set of <a href="https://github.com/vdimarco/receipts/blob/main/examples/leaderboard.md">four saved receipts</a> adds four more accounts. An account without posts has no data in this archive.</p>
+        <p>The expanded board uses the original per-post counts with two documented false matches removed. The $SPY fund price and one-year Bitcoin move appear as exclusions in their post histories. Other historical verdicts have not been rechecked. A listing does not confirm a person’s identity.</p>
+      </div>
+    </details>
+    <dialog id="comparison" aria-labelledby="dialogTitle">
+      <div class="dialog-title"><h2 id="dialogTitle">Compare records</h2><form method="dialog"><button autofocus>Close</button></form></div>
+      <div id="comparisonBody"></div>
+    </dialog>
+  </main>
+</body>
+</html>

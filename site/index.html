@@ -26,7 +26,7 @@
   <nav class="wrap" aria-label="Main">
     <a class="brand" href="#top"><img src="brand.svg" width="31" height="31" alt="">Receipts</a>
     <a href="#how">How it works</a>
-    <a href="#results">Study</a>
+    <a href="leaderboard.html">Leaderboard</a>
     <a class="repo" href="https://github.com/vdimarco/receipts">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
     <a class="setup" href="#install">Set up</a>
   </nav>
@@ -117,6 +117,7 @@
           <p>Each account needs ten checked posts. The 19 numbers came from 17 posts, with at most three per account.</p>
           <p>Expand an account to inspect the posts. A post is clean when all its checked numbers held up.</p>
           <p class="note">These original counts include two false matches, a fund price and a one-year return. Both cases are now covered by tests.</p>
+          <a class="full-board" href="leaderboard.html">Explore the full leaderboard <svg aria-hidden="true"><use href="#chevron"/></svg></a>
           <a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-results.json">Original records <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
         <div class="records" id="records" hidden>
@@ -149,7 +150,7 @@
       <div class="faq">
         <details>
           <summary>Which numbers count?</summary>
-          <p>Prices must be within 5% or on the stated side of a threshold. For moves with a stated window, the tolerance is 25% of the claim or a fixed number of percentage points, whichever is larger. The floors are 1.5 points for 24 hours, 3 for 7 days and 5 for 30 days. Token market cap, FDV, volume and liquidity use 15%.</p>
+          <p>Prices must be within 5%. For claims above or below a threshold, the checker allows a 1% margin. For moves with a stated window, the tolerance is 25% of the claim or a fixed number of percentage points, whichever is larger. The floors are 1.5 points for 24 hours, 3 for 7 days and 5 for 30 days. Token market cap, FDV, volume and liquidity use 15%.</p>
           <p>Posts over an hour old require historical observations at or before publication. Pattern matching can still miss or misread a claim.</p>
           <a href="https://github.com/vdimarco/receipts#tolerances">See all tolerances <svg aria-hidden="true"><use href="#external"/></svg></a>
         </details>

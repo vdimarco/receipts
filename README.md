@@ -4,7 +4,7 @@ A Chrome extension that checks the numbers in crypto posts on X against CoinGeck
 
 [Hackathon walkthrough](DEMO.md) · [Landing page](https://receipts-blush.vercel.app) · [Run locally](#run-it) · [Account records](#account-scores) · [Audit and scaling plan](docs/AUDIT.md)
 
-**Try it offline.** Open `site/index.html` to watch the demo and explore 37 accounts. With [Bun](https://bun.sh) 1.4+, run `bun run demo` to replay a saved CoinGecko check. See why one market cap held up, one missed and a forecast was excluded. No API key, X login or wallet required.
+**Try it offline.** Open `site/index.html` to watch the demo. Select **Leaderboard** to explore 119 listed accounts and compare records, or **Explore the checks** for the original 37-account study. With [Bun](https://bun.sh) 1.4+, run `bun run demo` to replay a saved CoinGecko check. See why one market cap held up, one missed and a forecast was excluded. No API key, X login or wallet required.
 
 "$WIF up 40% today. Market cap just hit $3B. Whales are accumulating." Receipts marks each claim in the post:
 
@@ -21,7 +21,7 @@ Built for the Long Tail hackathon (CoinGecko API and Superteam, AI Agents track)
 
 ## Account scores
 
-Open **Account records** from the extension popup. Choose **This computer** for saved checks or **Solana** for recent v2 memos from the configured wallets. Search by handle and expand a row to see recent posts, including links to X. You can also run `bun run src/leaderboard.ts`.
+Open **Account records** from the extension popup. Choose **This computer** for saved checks or **Solana** for recent v2 memos from the configured wallets. Filter by the last 7, 30 or 90 days of publication or choose all time. Sort by rank, checked posts, number accuracy, misses or handle. Expand any row to page through checked posts, just the misses or all recorded posts. Each entry links to X. You can also run `bun run src/leaderboard.ts`.
 
 **The unit of ranking is a post.** A 22-number briefing is one observation. Rechecking the same status for the same handle updates that observation.
 
@@ -39,6 +39,27 @@ Ten clean posts out of ten score **78.7 points**. Fifty out of fifty score **94.
 Forecasts, opinions and unknowns do not affect either denominator. One checkable number and two forecasts can yield a clean post. If none can be checked, the post contributes no evidence to the rank. The [archived study](examples/kol-grades.md) has 37 accounts and **zero eligible accounts**.
 
 Scores are stored in `data/scores.json` by default. Set `RECEIPTS_DATA` to change it. **Use one writer per file.** Stop the server before grading into its store, or give the batch a separate `--data` path. The server loads scores at startup. The new rules work with existing post counts. Recheck a post to apply parser fixes to an old verdict.
+
+### Explore the full leaderboard
+
+Open `site/leaderboard.html` after unpacking the project. Search by name or handle, filter by record or group, and select up to three accounts to compare. **Export CSV** saves all matching accounts, including those on other pages. The numbers above the table cover the full snapshot. Sorting and filtering never renumber ranks.
+
+| Coverage | What the expanded archive contains |
+|---|---|
+| Listed | 115 watchlist handles and 4 additional receipt examples |
+| Sampled | 59 accounts with 618 distinct posts. The other 60 have no collected posts. |
+| Checked | 14 accounts with 19 checked posts. 46 numbers held up and 8 missed, including 4 that matched earlier data. |
+| Ranked | None. The largest sample is 3 checked posts. |
+
+The expanded board removes the two documented false matches from the study counts, then includes the four separately archived receipts. It marks those exclusions in the post histories. Other historical checks have not been repeated. The original study and saved results remain intact. An account without a verdict has no accuracy percentage.
+
+To make a separate report for a larger batch, pass the path of a saved score file. The command creates a new self-contained directory under `out/`. It does not upload the report, modify the public snapshot or contact a provider.
+
+```sh
+bun run build:leaderboard --report data/batch.json
+```
+
+Open the printed HTML path. Anyone with a copy of the report can see its handles, post IDs, dates and counts. Post text, voter IDs and wallet details are omitted. To compare very large stores, use the paginated extension instead of loading the whole report into a browser.
 
 ### Grading many accounts at once
 
@@ -70,7 +91,7 @@ No language model reads or writes a number. Every figure in a verdict carries th
 
 | Claim | Checks out when |
 |---|---|
-| Price | within 5%, or above/below as stated ("broke $250") |
+| Price | within 5%, or within a 1% margin on the specified side of an above/below threshold ("broke $250") |
 | Percent move | same direction, and within 25% of the claim or a fixed number of points by timeframe (24h: 1.5, 7d: 3, 30d: 5), whichever is larger |
 | Market cap, FDV, volume, liquidity | within 15% |
 | Rank | "top 50": rank 50 or better; "#12": within 2 places |

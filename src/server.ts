@@ -1,13 +1,11 @@
 // Local API for the extension. Bind only to loopback, keep provider keys here.
+import { account, boardReader, readAccount, recordQuery } from "./board.ts";
 import { readChain, type ChainRead } from "./chain.ts";
 import { check, configFromEnv, type CheckConfig, type CheckInput, type CheckResult } from "./check.ts";
 import { postedFromId } from "./grade.ts";
 import { realDeps, type Deps } from "./ledger.ts";
 import { b58encode, loadKeypair, type ReceiptOut } from "./receipt.ts";
-import {
-  describe, hasFailedSource, MIN_POSTS, parseStatusUrl, postsFor, recordCheck, recordNote, recordVote,
-  scoreAccounts, scoreFor, validHandle, type Store,
-} from "./scores.ts";
+import { hasFailedSource, MIN_POSTS, parseStatusUrl, recordCheck, recordNote, recordVote } from "./scores.ts";
 import { openScores } from "./server-store.ts";
 
 const CHECK_TTL = 10 * 60_000;
@@ -35,32 +33,6 @@ function withDeadline(deps: Deps) {
   return { bounded, signal };
 }
 
-function board(store: Store) {
-  const accounts = scoreAccounts(store);
-  const summary = { accounts: accounts.length, ranked: 0, checkedPosts: 0, numbers: 0 };
-  for (const a of accounts) {
-    if (a.ranked) summary.ranked++;
-    summary.checkedPosts += a.checkedPosts;
-    summary.numbers += a.numbers;
-  }
-  return { accounts, summary };
-}
-
-function account(store: Store, handle: string, includePosts = false) {
-  const a = scoreFor(store, handle);
-  const data = a ? { ...a, line: describe(a) } : { handle, line: `@${handle}: no checked numbers yet` };
-  if (!includePosts) return data;
-  const recent = postsFor(store, handle)
-    .filter((p) => p.held + p.off > 0)
-    .sort((x, y) => y.checkedAt.localeCompare(x.checkedAt) || y.key.localeCompare(x.key))
-    .slice(0, 10)
-    .map((p) => ({
-      url: `https://x.com/${p.handle}/status/${p.key}`, held: p.held, off: p.off, olderData: p.olderData,
-      postedAt: p.postedAt, checkedAt: p.checkedAt,
-    }));
-  return { ...data, recent };
-}
-
 interface Options {
   cfg: CheckConfig;
   dataPath: string;
@@ -73,20 +45,22 @@ interface Options {
 export function startServer({ cfg, dataPath, wallets = [], chainRpc, port = 0, log }: Options) {
   const deps = cfg.deps ?? realDeps;
   const now = () => deps.now().getTime();
-  let localBoard: ReturnType<typeof board> | undefined;
+  let localBoard: ReturnType<typeof boardReader> | undefined;
   const local = openScores(dataPath, () => { localBoard = undefined; });
   const cache = new Map<string, { expires: number; body: Checked }>();
   const active = new Map<string, Promise<Checked>>();
 
   // Keep the raw records for evidence links and reuse the same ranking across pages.
-  type ChainView = ChainRead & { board: ReturnType<typeof board> };
+  type ChainView = ChainRead & { board: ReturnType<typeof boardReader> };
   let chain: { expires: number; view: ChainView } | undefined;
   let reading: Promise<ChainView> | undefined;
   async function chainView() {
     if (chain && chain.expires > now()) return chain.view;
     return reading ??= readChain(wallets, { rpcUrl: chainRpc || cfg.receipt?.rpcUrl, fetch: withDeadline(deps).bounded.fetch })
       .then((read) => {
-        const view = { ...read, board: board(read.store) };
+        // Memos have a check time but no publication time. Use the X status ID when possible.
+        for (const post of Object.values(read.store.posts)) post.postedAt = postedFromId(post.key);
+        const view = { ...read, board: boardReader(read.store) };
         chain = { expires: now() + CHAIN_TTL, view };
         return view;
       })
@@ -138,26 +112,15 @@ export function startServer({ cfg, dataPath, wallets = [], chainRpc, port = 0, l
         if (req.method === "GET" && (pathname === "/leaderboard" || pathname === "/account")) {
           const source = params.get("source") ?? "local";
           if (source !== "local" && source !== "chain") return error("bad source");
-          if (pathname === "/account") {
-            const handle = params.get("handle");
-            if (!validHandle(handle)) return error("bad handle");
-            const store = source === "chain" ? (await chainView()).store : local.store;
-            return json(account(store, handle, params.get("posts") === "1"));
-          }
-          const offset = Number(params.get("offset") ?? 0);
-          const limit = Number(params.get("limit") ?? 50);
-          if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100) {
-            return error("offset must be nonnegative and limit must be 1–100");
-          }
-          const q = (params.get("q") ?? "").trim().replace(/^@/, "").toLowerCase();
+          const query = recordQuery(params, pathname === "/account");
+          if ("error" in query) return error(query.error);
           const view = source === "chain" ? await chainView() : undefined;
-          const { accounts, summary } = view?.board ?? (localBoard ??= board(local.store));
-          const filtered = q ? accounts.filter((a) => a.handle.toLowerCase().includes(q)) : accounts;
+          if (query.kind === "account") return json(readAccount(view?.store ?? local.store, query, now()));
+          const read = view?.board ?? (localBoard ??= boardReader(local.store));
           return json({
-            source, minPosts: MIN_POSTS, summary, offset, limit, total: filtered.length,
+            source, minPosts: MIN_POSTS, ...read(query, now()),
             wallets: view?.wallets ?? wallets.map((address) => ({ address })),
             partial: view?.wallets.some((w) => !!w.error) ?? false,
-            accounts: filtered.slice(offset, offset + limit).map((a) => ({ ...a, line: describe(a) })),
           });
         }
         if (req.method !== "POST" || !["/check", "/vote", "/note"].includes(pathname)) return error("not found", 404);

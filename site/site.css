@@ -139,6 +139,7 @@ video { display: block; width: 100%; height: auto; background: #060807; border: 
 .chart i { background: var(--color); }
 .study { margin-top: 38px; padding-top: 38px; border-top: 1px solid var(--rule); display: grid; grid-template-columns: 31% 1fr; gap: 4%; }
 .study > div:first-child { padding-right: 12%; border-right: 1px solid var(--rule); }
+.full-board { display: block; margin-bottom: .8em; font-weight: 700; }
 .note { font-size: .92rem; color: #acb5b9; margin-bottom: 1em; }
 .filter { justify-content: space-between; gap: 12px; }
 .filter label { flex: 1; max-width: 76%; position: relative; }
@@ -215,11 +216,14 @@ footer .brand { font-size: 1.45rem; }
   .split > div:first-child p { max-width: 60ch; }
   footer { flex-wrap: wrap; }
 }
+@media (max-width: 700px) {
+  nav .repo { display: none; }
+}
 @media (max-width: 620px) {
   nav { font-size: .85rem; gap: 11px; padding-block: 16px; }
   nav .brand { font-size: 1.25rem; gap: 6px; }
   nav .brand img { width: 23px; height: 23px; }
-  .repo, .filter span { display: none; }
+  .filter span { display: none; }
   .setup { padding: 6px 11px; }
   .actions { margin-top: 22px; font-size: clamp(.82rem, 3.65vw, .98rem); justify-content: space-between; gap: .3em; }
   .actions .watch { gap: .45em; padding-inline: .9em; }
@@ -241,10 +245,13 @@ footer .brand { font-size: 1.45rem; }
   .terminal > div:not(.modes) { padding-block: 1.2rem; }
   footer span { order: 1; flex-basis: 100%; font-size: .82rem; }
 }
+@media (max-width: 455px) {
+  nav a[href="#how"] { display: none; }
+}
 @media (max-width: 370px) {
   nav { gap: 10px; font-size: .8rem; }
   nav .brand { font-size: 1.16rem; }
-  .actions .watch span, nav a[href="#results"] { display: none; }
+  .actions .watch span { display: none; }
   .receipt { font-size: 3.74vw; }
   .receipt summary { grid-template-columns: 1.35fr 1fr 1.3fr .8em; }
   .byline time { font-size: .88em; }
