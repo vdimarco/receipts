@@ -34,11 +34,13 @@ The replay ends with **fictional examples**. Ten clean posts out of ten earn 78.
 
 ## 4. Compare two records
 
-Open **Leaderboard** from the landing page. Search for `@DefiIgnas`, select **Compare**, then search for `@ScarlettMetaX` and select that account too. Choose the **Compare** button. Three clean posts give the first account more progress toward a rank than the second account’s 22 matching numbers on one post.
+Open **Leaderboard** from the landing page. Search for `@CoinDesk` and expand the row. All 12 checked posts were clean. Select **View figures** to see the quoted price and the CoinGecko reading. Open the date to check the original X post. On mobile, **Filters** reveals the record, group and sort menus.
+
+Search for `@DefiIgnas`, select **Compare**, then search for `@ScarlettMetaX` and select that account too. Choose the **Compare** button. Three clean posts give the first account more progress toward a rank than the second account’s 22 matching numbers on one post.
 
 Reset the filters, choose **With misses** and sort by **Most misses**. Expand `@DustsCapital` to see how many misses matched earlier data and follow the saved receipt. Export the filtered CSV to inspect the counts offline.
 
-The expanded board covers 119 listed accounts. It adds four saved examples to the study and excludes its two known false matches. Only 59 accounts have collected posts. None have enough checked posts to rank.
+The [expanded board](docs/PILOT.md) covers 157 listed accounts. Of the 27 ranked accounts, 25 are publishers or commentators and two are market feeds. The **Ranked without feeds** filter keeps the overall ranks visible.
 
 ## Optional live extension
 

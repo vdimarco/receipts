@@ -7,10 +7,19 @@ import { parsePosts } from "../src/grade.ts";
 import { loadStore, MIN_POSTS, parseStatusUrl, scoreAccounts, validHandle, type Store } from "../src/scores.ts";
 
 type Profile = { handle: string; name: string; group: string };
+type Comparison = {
+  token: string; kind: "price" | "market_cap" | "change"; cmp: "eq" | "gte" | "lte"; window?: string;
+  value: number; actual: number; at: string; match: boolean; reviewed?: boolean; shorthand?: boolean;
+};
 type Evidence = {
   key: string; date?: string; held?: number; off?: number; olderData?: number;
-  opinion?: number; unknown?: number; exclusion?: string; receipt?: string;
+  opinion?: number; unknown?: number; exclusion?: string; receipt?: string; postedAt?: string; checks?: Comparison[];
 };
+type PilotPost = {
+  key: string; postedAt: string; held: number; off: number;
+  olderData: number; unknown: number; opinion: number; checks?: Comparison[];
+};
+type Pilot = { checkedAt: string; accounts: (Profile & { posts: PilotPost[] })[] };
 
 const exclusions = new Map([
   ["saylor/2125574561735520444", "One-year move misread as a daily change"],
@@ -30,8 +39,17 @@ function roster() {
   return list;
 }
 
-/** Publish counts and public status IDs only. Never export votes, hashes, text or arbitrary URLs. */
-export function leaderboardSnapshot(local?: Store) {
+// Reject impossible calendar dates that Date.parse would otherwise roll into the next month.
+function timestamp(iso: string) {
+  if (typeof iso !== "string" || !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(iso)
+    || !Number.isFinite(Date.parse(iso)) || new Date(iso.slice(0, 10)).toISOString().slice(0, 10) !== iso.slice(0, 10)) {
+    throw new Error("Invalid pilot timestamp");
+  }
+  return new Date(iso).toISOString();
+}
+
+/** Publish public status IDs, counts and numeric comparisons. Pass false to reproduce the pre-pilot archive. */
+export function leaderboardSnapshot(local?: Store, pilot?: Pilot | false) {
   const profiles = new Map<string, Profile & { evidence: Evidence[] }>();
   const byId = new Map<string, Evidence>();
   const add = (profile: Profile) => {
@@ -42,11 +60,17 @@ export function leaderboardSnapshot(local?: Store) {
   const store = local ?? loadStore("examples/kol-results.json");
   const receipts = new Map<string, string>();
   if (!local) {
+    const statuses = new Set<string>();
+    const reserve = (key: string) => {
+      if (statuses.has(key)) throw new Error("Duplicate status ID " + key);
+      statuses.add(key);
+    };
     roster().forEach(add);
     const batch = parsePosts(readFileSync("examples/kol-posts.jsonl", "utf8"));
     if (batch.skipped) throw new Error("Unexpected skipped posts in the archive");
     for (const post of batch.posts) {
       const { handle, id } = parseStatusUrl(post.url)!;
+      reserve(id);
       const evidence = { key: id, date: post.postedAt?.slice(0, 10) };
       add({ handle, name: "", group: "Archive" }).evidence.push(evidence);
       byId.set(handle.toLowerCase() + "/" + id, evidence);
@@ -60,12 +84,50 @@ export function leaderboardSnapshot(local?: Store) {
     }
     const samples = exampleStore().store.posts;
     for (const [id, post] of Object.entries(samples)) {
-      if (store.posts[id] || byId.has(id)) throw new Error("Duplicate archived post " + id);
+      reserve(post.key);
       store.posts[id] = post;
     }
     for (const [name, url] of Object.entries(EXAMPLES)) {
       const status = parseStatusUrl(url)!;
       receipts.set(status.id, name);
+    }
+    if (pilot !== false) {
+      const data: Pilot = pilot ?? JSON.parse(readFileSync("examples/pilot-counts.json", "utf8"));
+      if (!Array.isArray(data?.accounts)) throw new Error("Invalid pilot accounts");
+      const checkedAt = timestamp(data.checkedAt);
+      const handles = new Set<string>();
+      for (const account of data.accounts) {
+        const { handle, name, group, posts } = account ?? {};
+        if (!validHandle(handle) || typeof name !== "string" || typeof group !== "string" || !group.trim() || !Array.isArray(posts)) {
+          throw new Error("Invalid pilot account");
+        }
+        const user = handle.toLowerCase();
+        if (handles.has(user)) throw new Error("Duplicate pilot account " + handle);
+        handles.add(user);
+        const profile = add({ handle, name, group });
+        for (const row of posts) {
+          const { key, held, off, olderData, unknown, opinion } = row ?? {};
+          if (typeof key !== "string" || key.startsWith("0") || parseStatusUrl(`https://x.com/${handle}/status/${key}`)?.id !== key) {
+            throw new Error("Invalid pilot status ID");
+          }
+          reserve(key);
+          const postedAt = timestamp(row.postedAt);
+          if (postedAt > checkedAt) throw new Error("Pilot post after check " + key);
+          if (![held, off, olderData, unknown, opinion].every(n => Number.isSafeInteger(n) && n >= 0) || olderData > off) {
+            throw new Error("Invalid pilot counts for " + key);
+          }
+          const id = user + "/" + key;
+          const checks = row.checks?.map(({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand}) =>
+            ({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand}));
+          if (checks && (checks.length !== held + off || checks.filter(c => c.match).length !== held)) {
+            throw new Error("Inconsistent pilot evidence " + key);
+          }
+          const evidence = { key, date: postedAt.slice(0, 10), postedAt: checks ? postedAt : undefined, checks };
+          profile.evidence.push(evidence);
+          byId.set(id, evidence);
+          store.posts[id] = { handle, key, postedAt, checkedAt, held, off, olderData, unknown, opinion };
+        }
+      }
     }
   }
 
@@ -112,7 +174,7 @@ if (import.meta.main) {
   const { archive, minimum, accounts } = snapshot;
   const rows = accounts.map(a => "  " + JSON.stringify(a)).join(",\n");
   writeFileSync(join(dir, "leaderboard-data.js"), [
-    "// Generated by bun run build:leaderboard. Contains public handles, status IDs and counts.",
+    "// Generated by bun run build:leaderboard. Public handles, status IDs, counts and market comparisons.",
     `const leaderboardData = { archive: ${archive}, minimum: ${minimum}, accounts: [`, rows, "] };", "",
   ].join("\n"));
   console.log(`${accounts.length} accounts · ${dir}/leaderboard.html`);

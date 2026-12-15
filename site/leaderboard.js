@@ -28,6 +28,7 @@
   const statuses = {
     all: ["All accounts", () => true],
     ranked: ["Ranked", a => !!a.rank],
+    ...(archive ? { publishers: ["Ranked without feeds", a => !!a.rank && a.group !== "Market feeds"] } : {}),
     qualifying: ["Building a record", a => !a.rank && a.checked > 0],
     misses: ["With misses", a => a.off > 0],
     unchecked: ["No verdicts", a => a.evidence.length && !a.checked],
@@ -58,9 +59,10 @@
     id("home").href = "index.html";
     id("study").hidden = id("sources").hidden = false;
   }
-  id("period").textContent = archive ? "Archive · 14 Nov – 14 Dec 2026" : "Saved checks · Offline report";
-  id("intro").textContent = (ranked ? "" : "No account has qualified yet. ") +
-    "Each account needs " + minimum + " checked posts to rank. Open a record to inspect its evidence.";
+  id("period").textContent = archive ? "Snapshot · 15 Dec 2026" : "Saved checks · Offline report";
+  const intro = (ranked ? "" : "No account has qualified yet. ") +
+    "Ranking requires " + minimum + " checked posts. Open an account to see its evidence.";
+  id("intro").textContent = intro;
   id("rule").textContent = "After " + minimum + " distinct checked posts, the score is the lower end of a 90% Wilson interval on the share of clean posts, out of 100. Equal displayed scores share a rank. Filtering and sorting preserve ranks across the whole sample.";
   function openMethod() { if (location.hash === "#method") id("method").open = true; }
   window.addEventListener("hashchange", openMethod);
@@ -77,6 +79,30 @@
     if (post.opinion) parts.push(post.opinion + " opinion, forecast or history");
     return parts.join(" · ") || "No verdict";
   }
+  function figures(post) {
+    const details = el("details", undefined, "figures");
+    const time = iso => iso.slice(11, 16) + " UTC";
+    details.append(el("summary", "View figures"));
+    details.append(el("p", "Posted at " + time(post.postedAt) + " · CoinGecko observations"));
+    for (const c of post.checks) {
+      const change = c.kind === "change";
+      const label = change ? c.window + " move" : c.kind === "market_cap" ? "market cap" : "price";
+      const amount = n => {
+        const digits = n.toLocaleString("en-US", { maximumFractionDigits: Math.abs(n) < 1 ? 5 : 2 });
+        return change ? digits + "%" : "$" + digits;
+      };
+      const line = el("p");
+      const direction = c.cmp === "gte" ? "above " : c.cmp === "lte" ? "below " : "";
+      line.append(el("strong", c.token + " " + label + " · " + (c.match ? "Held" : "Miss"), c.match ? "pass" : "fail"));
+      const stamp = c.at.slice(0, 10) === post.date ? time(c.at) : c.at.slice(0, 10) + " " + time(c.at);
+      line.append(el("span", "Claimed " + direction + amount(c.value) + (c.shorthand ? " (USD assumed)" : "")),
+        el("span", "Observed " + amount(c.actual) + " at " + stamp));
+      if (c.reviewed) line.append(el("small", "Claim identified during review"));
+      details.append(line);
+    }
+    return details;
+  }
+
   function evidence(a, cell) {
     const profile = el("div", undefined, "profile");
     profile.append(link("@" + a.handle, "https://x.com/" + a.handle), el("span", a.group));
@@ -106,7 +132,9 @@
         const row = el("li");
         const source = link(p.date || "Post " + p.key, "https://x.com/" + a.handle + "/status/" + p.key);
         source.setAttribute("aria-label", source.textContent + " · Open post " + p.key + " on X");
-        row.append(source, el("span", postResult(p)));
+        const outcome = el("div", postResult(p), "outcome");
+        if (p.checks?.length) outcome.append(figures(p));
+        row.append(source, outcome);
         if (p.receipt) row.append(link("Saved receipt", "https://github.com/vdimarco/receipts/blob/main/examples/" + p.receipt + ".result.json"));
         list.append(row);
       }
@@ -148,7 +176,11 @@
     toggle.setAttribute("aria-controls", detail.id);
     toggle.setAttribute("aria-expanded", "false");
     toggle.append(el("strong", "@" + a.handle));
-    if (a.name && a.name !== a.handle) toggle.append(el("small", a.name));
+    if (a.group === "Market feeds") toggle.append(el("small", "Market feed"));
+    else if (a.name && a.name !== a.handle) toggle.append(el("small", a.name));
+    const summary = a.checked ? ratio(a.clean, a.checked) + " clean posts" :
+      (a.evidence.length ? a.evidence.length + (a.evidence.length === 1 ? " post" : " posts") : "Watchlist");
+    toggle.append(el("span", (a.group === "Market feeds" ? "Feed · " : "") + summary, "compactMeta"));
     toggle.onclick = () => {
       detail.hidden = !detail.hidden;
       toggle.setAttribute("aria-expanded", String(!detail.hidden));
@@ -173,7 +205,11 @@
     if (numbers(a)) held.append(el("small", pct(a)));
     metric("Misses", numbers(a) ? a.off : "–", a.off ? "has-misses" : "");
     const progress = metric("Score or progress", undefined, "progress");
-    if (a.rank) progress.append(el("strong", "#" + a.rank + " · " + points(a)));
+    if (a.rank) {
+      const score = el("strong", "#" + a.rank);
+      score.append(el("span", " · ", "dot"), el("b", points(a)));
+      progress.append(score);
+    }
     else if (!a.checked) progress.append(el("small", a.evidence.length ? "No verdicts" : "No posts"));
     else {
       const bar = el("progress");
@@ -191,7 +227,9 @@
       else selected.delete(a);
       updateSelection();
     };
-    metric("Compare", undefined, "pick").append(box);
+    const target = el("label");
+    target.append(box);
+    metric("Compare", undefined, "pick").append(target);
     body.append(row, detail);
   }
 
@@ -201,7 +239,7 @@
     body.replaceChildren();
     for (const a of matches.slice(offset, offset + pageSize)) addRow(a);
     id("count").textContent = matches.length ?
-      (offset + 1) + "–" + Math.min(offset + pageSize, matches.length) + " of " + matches.length + " · Compare up to 3 accounts" : "No matches";
+      (offset + 1) + "–" + Math.min(offset + pageSize, matches.length) + " of " + matches.length : "No matches";
     id("page").textContent = "Page " + (page + 1) + " of " + Math.ceil(matches.length / pageSize);
     id("prev").disabled = !page;
     id("next").disabled = offset + pageSize >= matches.length;
@@ -214,7 +252,23 @@
       : "No accounts match these filters. Clear the search or reset all filters.";
     updateSelection();
   }
+  const refine = id("refine");
+  refine.onclick = () => refine.setAttribute("aria-expanded", String(refine.getAttribute("aria-expanded") !== "true"));
   function refresh() {
+    const changed = [...id("filterOptions").querySelectorAll("select")].filter(select => select.selectedIndex > 0).length;
+    if (archive) {
+      const withoutFeeds = id("status").value === "publishers";
+      id("intro").textContent = withoutFeeds
+        ? "Showing ranked publishers and commentators. Ranks include two market feeds hidden here."
+        : intro;
+      if (location.protocol.startsWith("http")) {
+        const url = new URL(location.href);
+        if (withoutFeeds) url.searchParams.set("record", "publishers");
+        else url.searchParams.delete("record");
+        if (url.href !== location.href) history.replaceState(null, "", url);
+      }
+    }
+    refine.firstChild.textContent = changed ? "Filters (" + changed + ") " : "Filters ";
     const query = id("search").value.trim().replace(/^@/, "").toLowerCase();
     const group = id("group").value;
     const test = statuses[id("status").value][1];
@@ -226,7 +280,8 @@
   }
   id("filters").oninput = refresh;
   id("filters").onsubmit = event => event.preventDefault();
-  id("filters").onreset = () => queueMicrotask(refresh);
+  // The browser restores form values after the reset event and its microtasks.
+  id("filters").onreset = () => requestAnimationFrame(refresh);
   function navigate(direction) {
     show(page + direction);
     id("filters").scrollIntoView({ block: "start" });
@@ -268,5 +323,6 @@
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
+  if (archive && new URLSearchParams(location.search).get("record") === "publishers") id("status").value = "publishers";
   refresh();
 })();

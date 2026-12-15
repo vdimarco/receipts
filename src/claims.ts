@@ -62,7 +62,7 @@ export function num(s: string, unit?: string): number {
 // $TICKER: a letter first, so "$50M" is not a ticker.
 const TICKER = /\$([A-Za-z][A-Za-z0-9]{1,9})\b/g;
 const BARE = /(?<!\$)\b([A-Z]{2,6})(?=\s+\$\d)/g;
-const LABEL = /^(?:FDV|MCAP|MC|CAP|VOL|VOLUME|LIQ|LP|ATH|PRICE|AT|NOW|IS|HIT|HITS|OVER|ABOVE|BELOW|UNDER|TO|USD)$/;
+const LABEL = /^(?:FDV|MCAP|MC|CAP|VOL|VOLUME|LIQ|LP|ATH|PRICE|AT|NOW|IS|HIT|HITS|OVER|ABOVE|BELOW|UNDER|TO|USD|WITH|GAINS|PAST|OF)$/;
 // Coin names and the big tickers written without "$": "Bitcoin at $94,000", "ETH up 4%".
 // Names match in any case; bare tickers only in capitals, so "link in bio" or "sol" in a sentence are not coins.
 const COIN_NAMES: Record<string, string> = {
@@ -150,8 +150,37 @@ export const FORECAST_OR_HISTORY = /\b(?:targets?|retest|tests?|testing|floors?|
 const STOCK_POST = /\b(?:shares?|stocks?|ipo|nasdaq|nyse|s&p|opening bell|at the open|open for|wall street|price target|earnings|underwriters?)\b/i;
 const MAJOR_SET = new Set(["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "AVAX", "LINK", "TRX", "DOT", "TON", "HYPE", "SUI"]);
 // Words between a coin and a price that mean the price is about something else: "$4,000 in gold", "range that is $4,000 wide".
-const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:in|of|for|from|to|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
+const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:in|of|for|from|to|with|gains|past|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
 const NOT_A_PRICE_AFTER = /^\s*(?:away|price target|target|worth|for every|per\b|wide|range|level|zone|support|resistance|in (?:gold|silver|market value|value|fees|revenue|volume|losses|profits?)\b)/i;
+const NONSPOT_PRICE = /\b(?:chances?|odds|probabilit(?:y|ies)|predictions?|bets?|betting|unless|tomorrow|yesterday|by (?:the )?(?:end|month[- ]end|year[- ]end)|(?:at|as of) \d{1,2}:\d{2})\b|\?/i;
+
+// "Bitcoin falls below $53,000, its lowest level since August 2024" reports a
+// current price threshold. The historical comparison itself is not checked.
+function spotHeadline(c: Claim, text: string, at: number): boolean {
+  if (c.kind !== "price" || !c.token || c.token.index < at) return false;
+  const lead = text.slice(at, c.token.index);
+  if (!/^[ \t*#\p{Extended_Pictographic}\uFE0F]*(?:(?:breaking|just in|just now):[ \t*#]*)?$/iu.test(lead)) return false;
+  const action = text.slice(c.token.index + (c.token.len ?? c.token.ref.length), c.index).trim();
+  const toPrice = /^(?:falls|drops|dips|slips|slides|plunges|rises|climbs|jumps|surges) to$/i.test(action);
+  const toLow = /^(?:falls|drops|slips) to (?:a )?\d+(?:\.\d+)?[- ](?:day|week|month) low of$/i.test(action);
+  if (!toPrice && !toLow && !/^(?:(?:falls|drops|slips|dips|breaks) below|(?:rises|climbs|breaks) above|trades at|hits|reaches)$/i.test(action)) return false;
+  // Read the rest of the line because the sentence splitter stops at the dot in t.co.
+  let after = text.slice(c.index + c.raw.length).split("\n", 1)[0].trimEnd().replace(/\s+https:\/\/t\.co\/[a-z0-9]+$/i, "");
+  const tag = after.match(/\s+\$([a-z0-9]+)$/i);
+  if (tag && tag[1].toUpperCase() === c.token.ref) after = after.slice(0, tag.index);
+  if (toLow) return /^(?: [-–—] [A-Z]{2,8})?[.!]?$/.test(after);
+  // A bare "to $X" is usually a target. Require a present-tense move and a
+  // complete headline, trading-session label or separate market-news clause.
+  if (toPrice && !FORECAST_OR_HISTORY.test(after)) {
+    if (/^[.!]?$/.test(after)) return true;
+    if (/^ in (?:(?:mon|tues|wednes|thurs|fri|satur|sun)day )?(?:(?:early|late|morning|afternoon|evening|night) )?(?:trade|trading)[.!]?$/i.test(after)) return true;
+    if (/^, [a-z][\w&'-]*(?: [a-z][\w&'-]*){0,2} (?:leads|lifts|drags|pushes|sends|rises|falls|gains|rallies|drops|climbs)\b[^$%?;]*$/i.test(after)) return true;
+  }
+  const comparison = /^(?:,?\s+(?:for (?:the )?)?first time|,\s+(?:hitting )?(?:its |the )?(?:lowest|highest)(?: level| price)?)\s+since\s+/i.exec(after);
+  if (!comparison) return false;
+  const date = after.slice(comparison[0].length).trim();
+  return /^(?:(?:19|20)\d{2}|(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?: \d{1,2}(?:st|nd|rd|th)?,?)?(?: (?:19|20)\d{2})?)[.!]?$/i.test(date);
+}
 
 /** True when a percentage next to "up"/"down" is not a price move that a 24h, 7d or 30d change can settle. */
 function notAMove(s: string, start: number, end: number): boolean {
@@ -164,6 +193,26 @@ function sentences(text: string): { s: string; at: number }[] {
   const re = /[^.!?\n]+(?:\.(?=\d)[^.!?\n]*)*[.!?\n]*/g;
   for (const m of text.matchAll(re)) if (m[0].trim()) out.push({ s: m[0], at: m.index! });
   return out;
+}
+
+// Only the first labeled price in a single-coin "Price Update" can cross a paragraph.
+// The header may name the same asset twice ("$BTC Bitcoin") and end with a UTC clock.
+function bulletinPrice(text: string, tokens: TokenRef[]): Claim | undefined {
+  const token = tokens[0];
+  if (!token || token.kind !== "ticker" || tokens.some((t) => t.ref !== token.ref)) return;
+  let end = 0;
+  for (const t of tokens) {
+    if (!/^[ \t]*$/.test(text.slice(end, t.index))) break;
+    end = t.index + (t.len ?? t.ref.length);
+  }
+  if (!end) return;
+  const header = /^[ \t]+price[ \t]+update[ \t\p{Extended_Pictographic}\uFE0F]*(?:\d{1,2}:\d{2}[ \t]+UTC)?[ \t]*\r?\n(?:[ \t]*\r?\n)+/iu.exec(text.slice(end));
+  if (!header) return;
+  const at = end + header[0].length;
+  const label = /^[ \t\p{Extended_Pictographic}\uFE0F]*price:[ \t]*(\$(\d+(?:,\d{3})*(?:\.\d+)?))(?:[ \t]+USD)?[ \t]*(?:\r?\n|$)/iu.exec(text.slice(at));
+  if (!label || num(label[2]) <= 0) return;
+  const anchor = label[1];
+  return { kind: "price", raw: anchor, anchor, index: at + label[0].indexOf(anchor), value: num(label[2]), cmp: "eq", token };
 }
 
 export function parseClaims(text: string): Claim[] {
@@ -184,18 +233,20 @@ export function parseClaims(text: string): Claim[] {
     const inSent = tokens.filter((t) => t.index >= sent.at && t.index < sent.at + sent.s.length);
     const before = inSent.filter((t) => t.index <= at);
     if (before.length) return before[before.length - 1];
-    if (inSent.length) return inSent[0];
+    // "Spot volume hits $1B while Bitcoin ..." does not describe BTC volume.
+    if (inSent.length) return /\b(?:as|while|whereas|but|although)\b/i.test(text.slice(at, inSent[0].index)) ? undefined : inSent[0];
     // No token in this sentence: the post is still talking about the last token it named,
     // but only within the same paragraph. A blank line starts a new section ("Sentiment",
     // "Key stories"), and its numbers are not about the token above it.
-    const paraStart = Math.max(text.lastIndexOf("\n\n", at), text.lastIndexOf("\n\r\n", at));
-    const earlier = tokens.filter((t) => t.index < at && t.index > paraStart);
-    if (earlier.length) return earlier[earlier.length - 1];
-    if (paraStart >= 0) return undefined;
+    const earlier = tokens.findLast((t) => t.index < at);
+    if (/\n[ \t\r]*\n/.test(text.slice(earlier?.index ?? 0, at))) return undefined;
+    if (earlier) return earlier;
     const distinct = new Set(tokens.map((t) => t.ref));
     return distinct.size === 1 ? tokens[0] : undefined;
   };
 
+  const bulletin = bulletinPrice(text, tokens);
+  if (bulletin) add(bulletin);
   for (const sent of sentences(text)) {
     const { s, at } = sent;
     const first = claims.length;
@@ -308,6 +359,7 @@ export function parseClaims(text: string): Claim[] {
       if (/\bbetween\s*$/i.test(pre) || /\bbetween\s+\$[\d,.]+k?\s+and\s*$/i.test(pre)) continue;
       const anchor = raw.slice(raw.indexOf("$"));
       const value = num(m[2], m[3]);
+      const candidate: Claim = { kind: "price", raw: anchor, anchor, index: at + dollarAt, value, cmp, token: tok };
       const after = s.slice(m.index + m[0].length, m.index + m[0].length + 16);
       // "$46K support | $51.1K resistance": a chart level, not a claim about the price.
       if (/^\s*(support|resistance|level|zone)\b/i.test(after)) continue;
@@ -319,7 +371,7 @@ export function parseClaims(text: string): Claim[] {
       if (
         tok.index >= at + dollarAt ||
         between.length > 60 ||
-        NOT_THIS_COIN_BETWEEN.test(between) ||
+        (NOT_THIS_COIN_BETWEEN.test(between) && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
         NOT_A_PRICE_AFTER.test(s.slice(m.index + lead + raw.length))
       ) {
         add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });
@@ -334,16 +386,18 @@ export function parseClaims(text: string): Claim[] {
         continue;
       }
       // "puts us at $1,000", "target $5": a forecast, which data can't check.
-      if (/\b(would|could|will|might|target|tp\d?|puts? (us|it) at|going to|gonna|heading to|eoy|end of year|to \$?$)\b/i.test(pre)) {
+      if (NONSPOT_PRICE.test(s) || /\b(would|could|will|might|target|tp\d?|puts? (us|it) at|going to|gonna|heading to|eoy|end of year)\b/i.test(pre)) {
         add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });
         continue;
       }
-      add({ kind: "price", raw: anchor, anchor, index: idx + raw.indexOf("$"), value, cmp, token: tok });
+      add(candidate);
     }
 
     // Apply the same forecast and historical context to every claim kind in this sentence.
     if (FORECAST_OR_HISTORY.test(s)) {
-      for (const c of claims.slice(first)) asVague(c);
+      for (const c of claims.slice(first)) {
+        if (!spotHeadline(c, text, at)) asVague(c);
+      }
     }
     for (const re of VAGUE) {
       const g = new RegExp(re.source, "gi");
@@ -387,7 +441,7 @@ function markMarketWide(text: string, claims: Claim[]): void {
     if (!last) continue;
     const phraseAt = lineStart + last.index!;
     // A token named between the phrase and the number ("total market cap … $SOL +3%") keeps the claim.
-    if (c.token && c.token.index > phraseAt) continue;
+    if (c.token && c.token.index > phraseAt && c.token.index < c.index) continue;
     c.scope = "market";
     c.token = undefined;
     if (c.kind === "change" && c.windowAssumed) c.window = "24h";

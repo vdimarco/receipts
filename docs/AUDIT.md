@@ -85,7 +85,11 @@ The original video displayed obsolete rankings, and the primary action skipped t
 
 Playwright checked the local site in two Chromium builds across 29 viewport widths from 320 to 1920 pixels. After fixing a narrow navigation wrap and sideways scrolling, the layout checks passed. Axe reported no violations on the desktop page or the mobile page with details open after inline links gained underlines. Both MP4 and WebM played and sought to 8, 45 and 59 seconds. The offline browser test also checks the example verdicts, playback, account search, paging and setup modes. These checks do not cover physical devices or assistive technology.
 
-### Expanded leaderboard
+### December 15 pilot
+
+The [pilot audit](PILOT.md) records the additional 563 posts, review decisions and limitations of the historical observations. The combined board has 27 ranked accounts and preserves the ten-post threshold. The compact mobile view keeps rank, score and clean-post counts visible. Expanding a row restores the other metrics and the underlying post links.
+
+### Expanded leaderboard before the pilot
 
 The static directory contains the 115 watchlist handles and four additional examples. Of 119 accounts, 60 have no sampled posts, 45 have posts but no counted verdict, and 14 have checked numbers. All 618 post IDs are distinct. The expanded counts subtract two documented false positives from the original 19 numbers and add 37 numbers from four receipts. This gives 46 matches and eight misses across 19 posts. It is a historical summary with two corrections, not a fresh market-data run.
 

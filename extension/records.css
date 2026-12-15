@@ -106,44 +106,59 @@ nav button { border: 1px solid #48545f; border-radius: 7px; padding-inline: 18px
   dl div + div { padding-left: 2.6vw; }
 }
 @media (max-width: 760px) {
-  body { padding-top: 15px; }
-  h1 { margin-top: 28px; }
-  .intro { font-size: 1rem; }
-  dl { margin: 18px 0; padding-block: 16px; grid-template-columns: 1fr 1fr; gap: 16px 8px; font-size: .84rem; }
-  dl div + div { padding: 0; border: 0; }
+  body { width: calc(100% - 28px); padding-top: 10px; }
+  header .brand { font-size: 1.4rem; }
+  main h1 { margin-top: 14px; font-size: 1.8rem; }
+  .intro, #explain, .filters + #status { font-size: .875rem; }
+  .toolbar { margin-top: 8px; gap: 6px; }
+  dl { margin: 12px 0; padding-block: 12px; font-size: .75rem; line-height: 1.25; }
+  dl div { justify-content: flex-end; gap: 3px; }
+  dl div + div { padding-left: 2vw; }
+  dd { font-size: 1.25rem; }
+  #status { margin-top: 12px; }
   table, tbody, .expanded, .expanded td { display: block; }
   thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .record {
-    display: grid; grid-template-columns: auto 1fr 1.2fr .45fr auto;
-    grid-template-areas: "rank who who who more" "clean clean accuracy misses misses" "score score score score score";
-    align-items: start; gap: 10px 6px; padding: 12px 14px 16px; border-bottom: 1px solid var(--rule);
+    display: grid; grid-template-columns: auto 1fr 1fr 22px minmax(38px,.5fr) 44px;
+    grid-template-areas: "rank who who score score more" "clean clean accuracy accuracy misses misses";
+    align-items: start; gap: 4px; padding: 5px 4px 10px 10px; border-bottom: 1px solid var(--rule);
+    font-size: .875rem; line-height: 1.3; overflow-wrap: anywhere;
   }
-  .record td { padding: 0 !important; width: auto !important; border: 0; text-align: left !important; }
-  .record td:first-child { grid-area: rank; color: var(--muted); }
-  .record td:nth-child(2) { grid-area: who; }
-  .record td:nth-child(2) small { margin-top: 0; }
+  tbody .record td:nth-child(n) { padding: 0; width: auto; border: 0; text-align: left; }
+  .record td:first-child { grid-area: rank; margin: 5px 2px 0 0; color: var(--muted); }
+  .record td:nth-child(2) { grid-area: who; margin-top: 4px; font-size: .9rem; }
+  .record small { margin-top: 1px; font-size: .75rem; }
   .record td:nth-child(3) { grid-area: clean; }
   .record td:nth-child(4) { grid-area: accuracy; }
   .record td:nth-child(5) { grid-area: misses; }
-  .record td:nth-child(6) { grid-area: score; }
-  .record td:last-child { grid-area: more; min-width: 38px; }
-  .record td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .8rem; }
+  tbody .record td:nth-child(6) { grid-area: score; text-align: right; align-self: center; }
+  .record td:last-child { grid-area: more; }
+  .record button { min-height: 44px; }
+  .record td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .75rem; }
+  .record td:has(.progress)::before { content: "To rank"; }
+  .progress { gap: 4px; font-size: .82rem; }
+  .ticks { gap: 1px; }
+  .ticks span { height: 6px; border-radius: 1px; }
   nav { gap: 6px; font-size: .87rem; }
   nav button { padding-inline: 10px; }
 }
 @media (max-width: 620px) {
-  .toolbar { flex-direction: column; margin-top: 12px; }
+  .toolbar { flex-direction: column; }
   .period, [role=group] { width: 100%; }
   .period { justify-content: space-between; }
   .period select { width: 58%; }
   [role=group] button { flex: 1; padding: 0 8px; font-size: .94rem; }
-  .filters { grid-template-columns: 1fr auto; gap: 8px; }
-  .search { grid-column: 1; }
-  #reset { grid-area: 1 / 2; }
-  #filter, #sort { grid-column: 1 / -1; }
+  .filters { grid-template-columns: calc(50% - 3px) minmax(0,1fr) auto; gap: 6px; }
+  .filters select { font-size: .875rem; padding-inline: 6px; }
   .expanded td { padding-inline: 14px; }
   .expanded li { grid-template-columns: 1fr auto; gap: 0 8px; }
   .expanded li span:first-of-type { grid-column: 1 / -1; grid-row: 2; font-size: .86rem; }
   .post-pages { flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
   .post-count { width: 100%; }
+}
+@media (max-width: 379px) {
+  .filters { grid-template-columns: minmax(0,1fr) auto; }
+  .search { grid-column: 1; }
+  #reset { grid-area: 1 / 2; }
+  #filter, #sort { grid-column: 1 / -1; }
 }

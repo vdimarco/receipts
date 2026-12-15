@@ -6,7 +6,7 @@ Use Bun 1.4+ at the repo root. There are no runtime package dependencies. `bun r
 
 - `bun test` uses offline fixtures and loopback servers. Start with a focused file when debugging. Inspect failures before retrying.
 - `bun run demo` replays archived claims offline. `bun run build:study` regenerates `site/study-data.js` from `examples/kol-results.json`. Include any generated changes with the source.
-- `bun run build:leaderboard` rebuilds the expanded `site/leaderboard-data.js` from the checked-in roster, archive and four receipt examples. The `--report path/to/scores.json` option writes a separate offline board under `out/`. Never commit user reports.
+- `bun run build:leaderboard` rebuilds the expanded `site/leaderboard-data.js` from the roster, archive, four receipt examples and public pilot counts. Use `bun test test/pilot.test.ts` to replay the published comparisons offline. Keep raw X and market responses outside the repository. The `--report path/to/scores.json` option writes a separate offline board under `out/`. Never commit user reports.
 - `bun run src/example-scores.ts` rebuilds both Markdown reports in `examples/` from the saved data. Review the diff after scoring changes. Preserve the historical JSON.
 - `bun run typecheck` and `bun run test:browser` use optional development tools. The latter drives the real unpacked extension against a disposable local server and synthetic X markup, then opens the downloaded site offline. Set `RECEIPTS_SHOTS` to an existing directory outside the checkout to capture images.
 - Run `bun run scripts/bench-api.ts` for serial, warm loopback reads or `bun run scripts/bench-scores.ts 100000` for a synthetic score index. The million-post variant uses substantially more memory.
