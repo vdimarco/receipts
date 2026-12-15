@@ -111,6 +111,28 @@ async function main() {
     });
     await site.emulateMedia({ reducedMotion: "reduce" });
     await site.goto(pathToFileURL("site/index.html").href);
+    assert.equal(await site.title(), "Receipts · Check crypto claims on X");
+    await capture(site, "landing", 1536, 1024);
+    await capture(site, "landing-mobile", 375, 812);
+    await site.locator('blockquote a[href="#sol"]').press("Enter");
+    await site.locator("#sol[open] p").filter({ hasText: /0\.9% above/ }).waitFor();
+    await site.locator('blockquote a[href="#hype"]').click();
+    await site.locator("#hype[open] p").filter({ hasText: /20\.8% below/ }).waitFor();
+    await site.locator("#hype summary").press("Enter");
+    assert.equal(await site.locator("#hype p").isVisible(), false);
+    await site.getByRole("link", { name: /Watch demo/ }).click();
+    const video = site.locator("video");
+    await site.waitForFunction(() => document.querySelector("video").currentTime > 0);
+    const duration = await video.evaluate(player => {
+      player.pause();
+      player.currentTime = 45;
+      return player.duration;
+    });
+    assert(Math.abs(duration - 60) < 0.1);
+    await site.waitForFunction(() => {
+      const player = document.querySelector("video");
+      return !player.seeking && player.currentTime >= 45 && player.readyState >= 2;
+    });
     await site.getByRole("link", { name: /Explore the checks/ }).click();
     await site.locator("#records").waitFor();
     assert.equal(await site.locator("#count").textContent(), "1–5 of 37");
@@ -141,9 +163,16 @@ async function main() {
     assert(await site.locator("#next").isDisabled());
     await search.clear();
     assert.equal(await site.locator("#count").textContent(), "1–5 of 37");
+    await site.getByRole("link", { name: "Set up", exact: true }).click();
+    await site.locator("#offline").waitFor();
+    await site.getByRole("button", { name: "Chrome extension" }).click();
+    assert.equal(await site.locator("#chrome > code").textContent(), "bun run start");
+    assert.equal(await site.locator("#offline").isVisible(), false);
+    await site.getByRole("button", { name: "Offline demo" }).click();
+    assert.equal(await site.locator("#offline > code").textContent(), "bun run demo");
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts and offline study.");
+    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts, receipt details, video, offline study and setup.");
   } finally {
     await browser.close();
   }

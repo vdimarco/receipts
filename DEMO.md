@@ -4,7 +4,7 @@ Two market caps in one post. One held up, one missed. A price target in the same
 
 ## 1. Open the demo
 
-Download and unpack the repository, then open `site/index.html` in a browser. The receipt at the top compares the claims with CoinGecko data from the time of the post. The [2:14 silent video](site/media/receipts-demo.mp4) shows the original extension on X.
+Download and unpack the repository, then open `site/index.html` in a browser. Select **$34B** or **$18B** on the receipt. Both checks use CoinGecko’s 09:00 UTC observations, the last readings in the archive before the 09:21 post. Choose **Watch demo** for a [one-minute silent walkthrough](site/media/receipts-demo.mp4) of the claims, the source data and the ranking rule.
 
 Choose **Explore the checks**, search for `@DefiIgnas` and expand the row. All three checked posts were clean. Three posts still fall short of the ten needed to rank. Clear the search to browse all 37 accounts. The table runs offline. Following links to the original posts requires access to X.
 

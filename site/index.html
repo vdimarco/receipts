@@ -6,155 +6,199 @@
   <title>Receipts · Check crypto claims on X</title>
   <meta name="description" content="A Chrome extension that checks prices, moves and market caps in posts on X against CoinGecko. Inspect the data behind each mark.">
   <meta property="og:title" content="Receipts · Check crypto claims on X">
-  <meta property="og:description" content="See what held up in a sample of 328 claims from 37 crypto accounts.">
+  <meta property="og:description" content="Inspect a real market cap check, watch the one-minute demo and explore 328 claims from 37 crypto accounts.">
   <meta property="og:image" content="https://receipts-blush.vercel.app/media/poster.jpg">
-  <meta name="theme-color" content="#080c10">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#090d0e">
   <link rel="icon" href="brand.svg">
   <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
   <script defer src="study-data.js"></script>
   <script defer src="study.js"></script>
 </head>
-<body>
+<body id="top">
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path d="m3 12 6 6L21 5"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+  </svg>
   <nav class="wrap" aria-label="Main">
-    <a class="brand" href="#top">
-      <img src="brand.svg" width="28" height="28" alt="">Receipts
-    </a>
-    <a href="#install">Set up</a>
-    <a href="#how">Method</a>
-    <a href="#solana">Solana</a>
-    <a href="https://github.com/vdimarco/receipts">GitHub ↗</a>
+    <a class="brand" href="#top"><img src="brand.svg" width="31" height="31" alt="">Receipts</a>
+    <a href="#how">How it works</a>
+    <a href="#results">Study</a>
+    <a class="repo" href="https://github.com/vdimarco/receipts">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a class="setup" href="#install">Set up</a>
   </nav>
-  <main id="top">
-    <header class="wrap split">
+  <main class="wrap">
+    <header class="hero">
       <div>
-        <h1>Check crypto claims on X <span>as you scroll.</span></h1>
-        <p class="lead">Receipts checks prices, moves and market caps against CoinGecko. See which numbers held up and where the data came from, right under the post.</p>
+        <h1>Check crypto<br>claims on X<br><span>as you scroll.</span></h1>
+        <p>A Chrome extension that checks prices, moves and market caps against CoinGecko, right under each post.</p>
         <div class="actions">
-          <a class="button" href="#results">Explore the checks <span aria-hidden="true">↓</span></a>
-          <a class="watch" href="#demo">▷ &nbsp; Watch demo <small>2:14</small></a>
+          <a class="watch" href="#demo">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" stroke="none" d="M3 2a1 1 0 0 1 1.5-.9l14 8a1 1 0 0 1 0 1.8l-14 8A1 1 0 0 1 3 18Z"/></svg>
+            Watch demo <span>1:00</span>
+          </a>
+          <a href="#results">Explore the checks <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v19m-8-8 8 8 8-8"/></svg></a>
         </div>
       </div>
-      <article class="receipt">
-        <div class="byline">
-          <a href="https://x.com/Havochl_/status/2131680778711167218">@Havochl_ ↗</a>
-          <time datetime="2026-12-12T09:21:17Z">12 Dec 2026 · 09:21 UTC</time>
-        </div>
-        <p class="example">“$SOL mcap is at <a class="good" href="#sol">$34B</a> …<br>$HYPE mcap is <a class="bad" href="#hype">$18B</a> …”</p>
-        <p class="micro">Market cap at the time of the post</p>
-        <div class="line" id="sol"><span class="good">✓</span> Solana <b>$34.32B</b><span class="good">Checks out</span></div>
-        <div class="line" id="hype"><span class="bad">×</span> Hyperliquid <b>$14.25B</b><span class="bad">Off</span></div>
-        <div class="tear"></div>
-        <div class="byline"><span>Source · CoinGecko</span><a href="https://github.com/vdimarco/receipts/blob/main/examples/havochl.result.json">View receipt ↗</a></div>
-      </article>
+      <div class="paper">
+        <article class="receipt" aria-label="Example receipt for two market cap claims">
+          <div class="byline">
+            <a href="https://x.com/Havochl_/status/2131680778711167218">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M1 1h6.7l5.7 7.9L20.3 1h2.2l-8.1 9.3L23.5 23h-6.8l-6.1-8.5L3.2 23H1l8.6-9.9ZM4.2 2.7l13.4 18.6h2.6L6.9 2.7Z"/></svg>
+              @Havochl_ <svg aria-hidden="true"><use href="#external"/></svg>
+            </a>
+            <time datetime="2026-12-12T09:21:17Z">12 Dec 2026 · 09:21 UTC</time>
+          </div>
+          <blockquote>
+            $SOL mcap is at <a href="#sol" class="match" aria-label="$34B, inspect Solana verdict">$34B</a> …<br>
+            $HYPE mcap is <a href="#hype" class="miss" aria-label="$18B, inspect Hyperliquid verdict">$18B</a> …
+          </blockquote>
+          <p class="stamp">Market cap · 09:00 UTC</p>
+          <details id="sol" name="verdict">
+            <summary>
+              Solana <b>$34.32B</b>
+              <span class="held"><svg aria-hidden="true"><use href="#tick"/></svg> Checks out</span>
+              <svg aria-hidden="true"><use href="#chevron"/></svg>
+            </summary>
+            <p>CoinGecko’s last reading before the post was 0.9% above the claimed $34B, within the 15% tolerance for market caps.</p>
+          </details>
+          <details id="hype" name="verdict">
+            <summary>
+              Hyperliquid <b>$14.25B</b>
+              <span class="off"><svg aria-hidden="true"><use href="#cross"/></svg> Off</span>
+              <svg aria-hidden="true"><use href="#chevron"/></svg>
+            </summary>
+            <p>CoinGecko’s last reading before the post was 20.8% below the claimed $18B, outside the 15% tolerance for market caps.</p>
+          </details>
+          <div class="source">
+            <span class="barcode" aria-hidden="true"></span>
+            <a href="https://github.com/vdimarco/receipts/blob/main/examples/havochl.calls.json" aria-label="CoinGecko archived requests and responses">CoinGecko <svg aria-hidden="true"><use href="#external"/></svg></a>
+          </div>
+        </article>
+      </div>
     </header>
 
-    <section id="demo" class="wrap" aria-label="Extension demo">
-      <video width="1280" height="720" poster="media/poster.jpg" controls preload="none" playsinline aria-label="Silent demo of the original Receipts extension">
+    <section class="split" id="demo">
+      <div>
+        <h2>See it in your feed.</h2>
+        <p>Hover or focus a highlighted number on X to see the comparison. Open the sources below the post to trace it back to CoinGecko.</p>
+        <details class="transcript">
+          <summary>Read the demo</summary>
+          <p>In <a href="media/havochl.png">one post</a>, the $34B Solana market cap checks out. The $18B Hyperliquid claim misses. A $1,000 price target is a forecast, so Receipts skips it.</p>
+          <p>The post appeared at 09:21 UTC. The most recent CoinGecko observations available before it were from 09:00. Each mark links to the source behind the comparison.</p>
+          <p>In the study, 17 posts had checkable numbers. No account qualified for a rank. Even @DefiIgnas, with three clean posts, needed seven more checked posts.</p>
+          <p>With an optional Solana memo, you can tell whether a saved result has changed. Run <code>bun run demo</code> to replay the first example offline.</p>
+        </details>
+      </div>
+      <video width="1280" height="720" poster="media/poster.jpg" controls preload="none" playsinline aria-label="Receipts on X, one-minute silent demo">
         <source src="media/receipts-demo.mp4" type="video/mp4">
         <source src="media/receipts-demo.webm" type="video/webm">
         <a href="media/receipts-demo.mp4">Download the demo</a>
       </video>
-      <div class="key">
-        <span><b class="good">✓</b> Checks out</span><span><b class="bad">×</b> Off</span>
-        <span><b class="unknown">?</b> Can’t check</span><span><b>~</b> Opinion or forecast</span>
-      </div>
-      <details>
-        <summary>What the original demo shows</summary>
-        <p>The extension highlights numbers on X. Hover or focus a mark to see the comparison, then open the sources below the post to trace the request. With a wallet configured, a check can also link to a Solana transaction. The current account view requires ten checked posts to rank.</p>
-      </details>
     </section>
 
-    <section id="results" class="wrap">
+    <section id="results">
       <p class="micro">Archived study · 14 Dec 2026</p>
-      <h2>328 claims. Only 19 could be checked.</h2>
-      <p class="lead">In a sample of 614 posts, 37 accounts made claims Receipts could identify. Most were forecasts, opinions or references to the past.</p>
+      <h2>19 of 328 claims got a verdict.</h2>
+      <p>Receipts scanned 614 posts on X. Most claims were opinions, forecasts or references to the past.</p>
       <div class="counts">
-        <div><strong>285</strong>Opinion, history or forecast</div>
-        <div><strong class="unknown">24</strong>Insufficient evidence</div>
-        <div><strong class="good">18</strong>Marked as held</div>
-        <div><strong class="bad">1</strong>Marked as off</div>
+        <div><strong>285</strong>Opinion, forecast or history</div>
+        <div><strong>24</strong>Unverified</div>
+        <div><strong>18</strong>Marked as held</div>
+        <div><strong>1</strong>Marked as off</div>
       </div>
       <div class="chart" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div class="split study">
+      <div class="study">
         <div>
-          <h3>Too little evidence to rank anyone.</h3>
-          <p>The 19 numbers came from just 17 posts. No account had more than three checked posts. The extension now waits for ten, and counts each post once.</p>
-          <p>Expand an account to see the posts behind its results. A post is clean when every number we could check held up.</p>
-          <p class="small">The original run includes two known mismatches. It counted a fund price and a one-year return as wins. Both cases now have regression tests. The totals here preserve that run.</p>
-          <a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-results.json">Inspect the original records ↗</a>
+          <h3>Why no rankings?</h3>
+          <p>Each account needs ten checked posts. The 19 numbers came from 17 posts, with at most three per account.</p>
+          <p>Expand an account to inspect the posts. A post is clean when all its checked numbers held up.</p>
+          <p class="note">These original counts include two false matches, a fund price and a one-year return. Both cases are now covered by tests.</p>
+          <a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-results.json">Original records <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
         <div class="records" id="records" hidden>
-          <label for="find">Explore the 37 accounts</label>
-          <input type="search" id="find" placeholder="Find an account" autocomplete="off" spellcheck="false" maxlength="16">
+          <div class="filter">
+            <label for="find">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+              <input type="search" id="find" aria-label="Explore the 37 accounts" placeholder="Find an account" autocomplete="off" spellcheck="false" maxlength="16">
+            </label>
+            <span>37 accounts</span>
+          </div>
           <table aria-label="Archived checks by account">
             <thead><tr><th>Account</th><th>Clean posts</th><th>Numbers held</th></tr></thead>
             <tbody id="entries"></tbody>
           </table>
           <div class="pages">
             <span id="count" role="status"></span>
-            <button id="prev">Previous</button>
-            <button id="next">Next</button>
+            <button id="prev"><svg aria-hidden="true"><use href="#chevron"/></svg> Previous</button>
+            <button id="next">Next <svg aria-hidden="true"><use href="#chevron"/></svg></button>
           </div>
         </div>
-        <noscript><a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-grades.md">Open the account report ↗</a></noscript>
+        <noscript><a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-grades.md">Open the account report</a></noscript>
       </div>
     </section>
 
-    <section class="wrap" id="how">
-      <p class="micro">Inside the extension</p>
-      <h2>Follow a number back to its source.</h2>
-      <p class="lead">Receipts uses patterns to find claims and arithmetic to check them. Hover or focus a mark to see the comparison. Open the sources under the post to inspect the data.</p>
-      <div class="split examples">
-        <figure>
-          <a href="media/havochl.png"><img loading="lazy" src="media/havochl.png" alt="The market cap tooltip shows the historical value and CoinGecko request"></a>
-          <figcaption>@Havochl_ quoted a $34B cap for Solana. The historical observation was $34.32B.</figcaption>
-        </figure>
-        <figure>
-          <a href="media/dusts.png"><img loading="lazy" src="media/dusts.png" alt="A daily briefing with marks on five prices and six moves"></a>
-          <figcaption>@DustsCapital had five matching prices and six misses. Four misses matched earlier data.</figcaption>
-        </figure>
-      </div>
-      <details>
-        <summary>Which numbers count?</summary>
-        <p>Prices must be within 5% or on the stated side of a threshold. For moves with a stated window, the tolerance is 25% of the claim or a fixed number of percentage points, whichever is larger. The floors are 1.5 points for 24 hours, 3 for 7 days and 5 for 30 days. Token market cap, FDV, volume and liquidity use 15%.</p>
-        <p>For posts over an hour old, a current quote can’t settle a past claim. Missing historical data and unclear time windows are excluded. Pattern matching can still miss or misread a claim.</p>
-        <a href="https://github.com/vdimarco/receipts#tolerances">See all tolerances ↗</a>
-      </details>
-      <details>
-        <summary>How do account records work?</summary>
-        <p>Any post with at least one verifiable number counts once. A clean post has no misses among the numbers checked. Stale figures are misses. After ten checked posts, the rank score uses the lower end of a 90% Wilson interval on the share of clean posts. Votes and Community Notes don’t change it.</p>
-        <p>The records cover only the posts checked. They say nothing about future returns or forecasting ability.</p>
-      </details>
-      <details id="solana">
-        <summary>What does a Solana receipt prove?</summary>
-        <p>With a wallet configured, Receipts submits a hash to Solana. A confirmed memo lets you compare a saved result to that hash. It can’t establish that the original claim or the comparison was correct.</p>
-        <p>Account memos make the handle, post ID and counts public. The Solana view reads up to 1,000 recent transactions per configured wallet.</p>
-        <a href="https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet">First devnet receipt ↗</a>
-      </details>
-    </section>
-
-    <section id="install" class="wrap split">
+    <section class="split" id="how">
       <div>
-        <h2>Set up for Chrome.</h2>
-        <p>Start the local server with <a href="https://bun.sh">Bun 1.4+</a>. A CoinGecko key and a Solana wallet are optional.</p>
-        <p>In <code>chrome://extensions</code>, turn on Developer mode, choose <strong>Load unpacked</strong> and select the <code>extension</code> folder. Then open X.</p>
-        <a href="https://github.com/vdimarco/receipts#run-it">Full setup guide ↗</a>
+        <h2>How checks work</h2>
+        <p>Receipts finds claims with pattern matching and checks the numbers with arithmetic. When the data is missing or ambiguous, it leaves the claim unscored.</p>
       </div>
-      <pre tabindex="0"><code>git clone https://github.com/vdimarco/receipts
-cd receipts
-bun run src/server.ts</code></pre>
+      <div class="faq">
+        <details>
+          <summary>Which numbers count?</summary>
+          <p>Prices must be within 5% or on the stated side of a threshold. For moves with a stated window, the tolerance is 25% of the claim or a fixed number of percentage points, whichever is larger. The floors are 1.5 points for 24 hours, 3 for 7 days and 5 for 30 days. Token market cap, FDV, volume and liquidity use 15%.</p>
+          <p>Posts over an hour old require historical observations at or before publication. Pattern matching can still miss or misread a claim.</p>
+          <a href="https://github.com/vdimarco/receipts#tolerances">See all tolerances <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </details>
+        <details>
+          <summary>How do account records work?</summary>
+          <p>Each post with at least one checked number counts once. A single miss makes the post unclean. Stale figures count as misses. After ten checked posts, the score uses the lower end of a 90% Wilson interval on the share of clean posts. Larger samples earn more points at the same clean rate.</p>
+          <p>In <a href="media/dusts.png">one briefing</a>, five prices held up and six moves missed. All eleven numbers count as one checked post. Votes and Community Notes don’t change the score. Records cover only the posts checked and say nothing about forecasting ability.</p>
+        </details>
+        <details id="solana">
+          <summary>What does a Solana receipt prove?</summary>
+          <p>With a wallet configured, Receipts can submit a hash to Solana. A confirmed memo lets you compare a saved result to that hash. It can’t establish that the claim or comparison was correct.</p>
+          <p>Account memos make the handle, post ID and counts public. The Solana view reads up to 1,000 recent transactions per configured wallet.</p>
+          <a href="https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet">First devnet receipt <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </details>
+      </div>
+    </section>
+
+    <section id="install" class="split">
+      <div>
+        <h2>Try Receipts.</h2>
+        <p>Unzip the project and open a terminal in its folder. With <a href="https://bun.sh">Bun 1.4+</a> installed, run the command for your chosen demo.</p>
+        <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/main.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
+        <a class="guide" href="https://github.com/vdimarco/receipts#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+      <div class="terminal">
+        <div class="modes" hidden>
+          <button aria-pressed="true" aria-controls="offline">Offline demo</button>
+          <button aria-pressed="false" aria-controls="chrome">Chrome extension</button>
+          <button id="copy" aria-label="Copy command" title="Copy command">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="3"/><path d="M8 4V3h10a3 3 0 0 1 3 3v10h-1"/></svg>
+          </button>
+        </div>
+        <div id="offline">
+          <code>bun run demo</code>
+          <p>Replay one check with saved CoinGecko data. No API key, X login or wallet needed.</p>
+          <a href="https://github.com/vdimarco/receipts/blob/main/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <div id="chrome">
+          <code>bun run start</code>
+          <p>Open <code>chrome://extensions</code> and enable Developer mode. Choose <strong>Load unpacked</strong>, select the <code>extension</code> folder and open X. A CoinGecko key and Solana wallet are optional.</p>
+        </div>
+        <span id="feedback" role="status"></span>
+      </div>
     </section>
   </main>
   <footer class="wrap">
-    <span>Built for the Long Tail hackathon · CoinGecko API × Superteam</span>
-    <span>Powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a> · <a href="https://github.com/vdimarco/receipts">GitHub</a></span>
+    <a class="brand" href="#top"><img src="brand.svg" width="25" height="25" alt="">Receipts</a>
+    <span>Long Tail hackathon · <a href="https://www.coingecko.com/en/api">CoinGecko API</a> × Superteam</span>
+    <a href="https://github.com/vdimarco/receipts">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
   </footer>
-  <script>
-    function showSection() {
-      if (location.hash === "#solana") document.getElementById("solana").open = true;
-    }
-    showSection();
-    addEventListener("hashchange", showSection);
-  </script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 
 A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, right where you read them.
 
-[Hackathon walkthrough](DEMO.md) · [Original demo](https://receipts-blush.vercel.app) · [Run locally](#run-it) · [Account records](#account-scores) · [Audit and scaling plan](docs/AUDIT.md)
+[Hackathon walkthrough](DEMO.md) · [Landing page](https://receipts-blush.vercel.app) · [Run locally](#run-it) · [Account records](#account-scores) · [Audit and scaling plan](docs/AUDIT.md)
 
 **Try it offline.** Open `site/index.html` to watch the demo and explore 37 accounts. With [Bun](https://bun.sh) 1.4+, run `bun run demo` to replay a saved CoinGecko check. See why one market cap held up, one missed and a forecast was excluded. No API key, X login or wallet required.
 
