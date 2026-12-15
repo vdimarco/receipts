@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipts: check the numbers in crypto posts on X</title>
+<meta name="description" content="A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, right where you read them.">
+<style>
+  :root {
+    --bg: #fbfbf7; --ink: #1c2434; --muted: #5d6673; --line: #dfe1dc; --panel: #ffffff;
+    --green: #12965f; --red: #d72d37; --amber: #b87700; --grey: #7d8791; --accent: #1d6ec8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 72px 0 40px; }
+  h1 { font-size: 56px; line-height: 1.05; margin: 0 0 16px; letter-spacing: -0.02em; }
+  .lede { font-size: 22px; color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+  .buttons { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 12px 20px; border-radius: 10px; text-decoration: none; font-weight: 600; border: 1.5px solid var(--ink); color: var(--ink); }
+  .btn.primary { background: var(--ink); color: var(--bg); }
+  section { padding: 44px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; margin: 0 0 12px; letter-spacing: -0.01em; }
+  h3 { font-size: 19px; margin: 24px 0 6px; }
+  p { margin: 0 0 14px; max-width: 760px; }
+  .marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 18px; }
+  .mark { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .mark b { font-size: 22px; margin-right: 6px; }
+  .g { color: var(--green); } .r { color: var(--red); } .a { color: var(--amber); } .n { color: var(--grey); }
+  video, .shot { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #fff; display: block; }
+  .bar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; margin: 18px 0 10px; }
+  .bar span { display: block; }
+  ul.stats { list-style: none; padding: 0; margin: 0 0 20px; }
+  ul.stats li { margin: 6px 0; padding-left: 22px; position: relative; }
+  ul.stats li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
+  table { border-collapse: collapse; width: 100%; max-width: 640px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  th { font-size: 14px; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .two figure { margin: 0; }
+  figcaption { font-size: 15px; color: var(--muted); margin-top: 8px; }
+  pre { background: #10151f; color: #e8ebef; padding: 16px 18px; border-radius: 10px; overflow-x: auto; font-size: 14.5px; line-height: 1.55; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+  p code, li code, td code { background: #eceee8; padding: 1px 5px; border-radius: 4px; }
+  footer { padding: 36px 0 60px; color: var(--muted); font-size: 15px; border-top: 1px solid var(--line); }
+  @media (max-width: 720px) { h1 { font-size: 40px; } .lede { font-size: 19px; } .two { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Receipts</h1>
+  <p class="lede">A Chrome extension that checks the numbers in crypto posts on X against CoinGecko data, right where you read them.</p>
+  <div class="buttons">
+    <a class="btn primary" href="https://github.com/vdimarco/receipts">Get the code on GitHub</a>
+    <a class="btn" href="#demo">Watch the demo</a>
+  </div>
+  <div class="marks">
+    <div class="mark"><b class="g">✓</b>Checks out against CoinGecko.</div>
+    <div class="mark"><b class="r">✗</b>Off. Hover to see the real figure and its source.</div>
+    <div class="mark"><b class="a">?</b>Can't be checked, and the tooltip says why.</div>
+    <div class="mark"><b class="n">~</b>A forecast or opinion that market data can't settle.</div>
+  </div>
+</header>
+
+<section class="wrap" id="demo">
+  <h2>Demo</h2>
+  <video src="media/receipts-demo.mp4" controls preload="metadata" playsinline></video>
+</section>
+
+<section class="wrap" id="accounts">
+  <h2>37 major crypto accounts, graded on 14 Dec 2026</h2>
+  <p>Receipts read the last 30 days of posts from major crypto accounts on X, taken from three published lists of crypto influencers, through the official X API. In 177 posts from 37 accounts it found 328 claims about coins and the market.</p>
+  <div class="bar" aria-hidden="true">
+    <span style="flex:285;background:var(--grey)"></span>
+    <span style="flex:24;background:var(--amber)"></span>
+    <span style="flex:18;background:var(--green)"></span>
+    <span style="flex:1;background:var(--red)"></span>
+  </div>
+  <ul class="stats">
+    <li style="--c:var(--grey)"><b>285 (87%)</b> were forecasts, targets, history or opinion, which market data can't confirm or deny.</li>
+    <li style="--c:var(--amber)"><b>24</b> couldn't be tied to a coin and a time.</li>
+    <li style="--c:var(--green)"><b>18</b> were checked against CoinGecko data at the time of the post and held up.</li>
+    <li style="--c:var(--red)"><b>1</b> was off: <a href="https://x.com/rektcapital">@rektcapital</a> on 5 Dec, "Now Bitcoin is at $42k".</li>
+  </ul>
+  <p>Most numbers from big crypto accounts are calls and charts, not statements of fact. The few statements of fact mostly held up.</p>
+  <table>
+    <thead><tr><th>Rank</th><th>Account</th><th>Numbers that held up</th><th>Rank score</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><a href="https://x.com/CryptoWendyO">@CryptoWendyO</a></td><td>3 of 3</td><td>53%</td></tr>
+      <tr><td>2</td><td><a href="https://x.com/DefiIgnas">@DefiIgnas</a></td><td>3 of 3</td><td>53%</td></tr>
+      <tr><td>3</td><td><a href="https://x.com/cryptorover">@cryptorover</a></td><td>2 of 2</td><td>42%</td></tr>
+      <tr><td>4</td><td><a href="https://x.com/TrustlessState">@TrustlessState</a></td><td>2 of 2</td><td>42%</td></tr>
+      <tr><td>5</td><td><a href="https://x.com/waleswoosh">@waleswoosh</a></td><td>2 of 2</td><td>42%</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:14px">The rank score is the low end of a 90% interval on accuracy, so an account with only a few checked numbers ranks low until more of its posts are graded. Each Community Note on an account's posts takes 0.05 off. <a href="https://github.com/vdimarco/receipts/blob/main/examples/kol-grades.md">The full table</a> and the graded posts are in the repo.</p>
+</section>
+
+<section class="wrap" id="posts">
+  <h2>On real posts</h2>
+  <div class="two">
+    <figure>
+      <img class="shot" src="media/havochl.png" alt="Receipts on a post by @Havochl_: a market-cap claim checks out, with its source" loading="lazy">
+      <figcaption>@Havochl_ on 12 Dec: "$34B" market cap. CoinGecko had $34.32B at the time of the post, so it checks out.</figcaption>
+    </figure>
+    <figure>
+      <img class="shot" src="media/dusts.png" alt="Receipts on a daily briefing by @DustsCapital: prices check out, the moves are off" loading="lazy">
+      <figcaption>@DustsCapital's daily briefing: the prices check out. The six 24-hour and 7-day moves match CoinGecko from 6 to 9 hours before the post, so each counts as half a miss.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap" id="how">
+  <h2>How a claim is checked</h2>
+  <p>Receipts reads each number in a post, ties it to a coin, and compares it with CoinGecko data from the time the post went out. Pattern matching finds the claims. No language model reads or writes a number.</p>
+  <table>
+    <thead><tr><th>Claim</th><th>Checks out when</th></tr></thead>
+    <tbody>
+      <tr><td>Price</td><td>within 5%, or above or below as stated</td></tr>
+      <tr><td>Percent move</td><td>same direction, and within 25% of the claim or 1.5, 3 or 5 points for 24h, 7d or 30d</td></tr>
+      <tr><td>Market cap, FDV, volume, liquidity</td><td>within 15%</td></tr>
+      <tr><td>All-time high</td><td>price within 5% of the all-time high</td></tr>
+      <tr><td>Top-holder share</td><td>within 5 points, from Solana RPC</td></tr>
+    </tbody>
+  </table>
+  <p style="margin-top:14px">A number only counts as a miss when Receipts can tie it to a coin and a time. Forecasts, levels, history, stock posts and moves with no timeframe count as can't-check.</p>
+</section>
+
+<section class="wrap" id="solana">
+  <h2>Receipts on Solana</h2>
+  <p>Each check can be written to Solana as a Memo program transaction, so anyone can prove later that a verdict was not edited and rebuild the account scores without trusting one server:</p>
+  <pre><code>receipts:v2:&lt;sha256 of the result&gt;:&lt;handle&gt;:&lt;post id&gt;:&lt;held&gt;:&lt;off&gt;:&lt;older data&gt;</code></pre>
+  <p><a href="https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet">The first receipt on devnet</a> went out on 13 Dec 2026, in the earlier format with the hash only.</p>
+</section>
+
+<section class="wrap" id="run">
+  <h2>Run it</h2>
+  <p>Needs <a href="https://bun.sh">bun</a> 1.4 or later. There are no dependencies to install.</p>
+  <pre><code>git clone https://github.com/vdimarco/receipts
+cd receipts
+cp .env.example .env      # add COINGECKO_API_KEY; without it the public API is used
+bun run src/server.ts     # local server on http://127.0.0.1:8787</code></pre>
+  <p>Then in Chrome, open <code>chrome://extensions</code>, turn on Developer mode, click Load unpacked and pick the <code>extension/</code> folder. Open X and scroll.</p>
+</section>
+
+<footer class="wrap">
+  Built for the Long Tail hackathon (CoinGecko API × Superteam), AI Agents track. Price data from the CoinGecko API. Code on <a href="https://github.com/vdimarco/receipts">GitHub</a>.
+</footer>
+</body>
+</html>
