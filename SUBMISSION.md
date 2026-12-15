@@ -1,14 +1,14 @@
 # Superteam Earn submission draft (Long Tail, AI Agents track)
 
-Draft for Superteam Earn. The video documents the original build.
+Draft for Superteam Earn. The one-minute walkthrough uses archived post excerpts and CoinGecko data.
 
 [Try the offline demo](DEMO.md). Open `site/index.html` to explore the study. Run `bun run demo` with Bun 1.4+ to replay one check with recorded CoinGecko data and verify the two historical response hashes. Neither path needs an API key or wallet.
 
 - **Project name:** Receipts
 - **One line:** Receipts checks crypto claims on X against CoinGecko, shows the evidence under the post and can publish a result hash on Solana.
-- **Live link:** https://receipts-blush.vercel.app (landing page with the demo video and the account grades; the checker itself runs as a Chrome extension with a local server)
+- **Live link:** https://receipts-blush.vercel.app (landing page with the demo video and the archived study. Live checks use a Chrome extension and a local server)
 - **Repo:** https://github.com/vdimarco/receipts
-- **Demo video:** https://receipts-blush.vercel.app/media/receipts-demo.mp4 (2:14, also on the landing page)
+- **Demo video:** https://receipts-blush.vercel.app/media/receipts-demo.mp4 (1:00, also on the landing page)
 
 **What it does**
 

@@ -40,7 +40,7 @@ A clean-post rule makes longer posts more likely to miss. Wilson scores also dep
 | High | An account lookup sorted the whole board. The result cache grew indefinitely, and each reader rebuilt the chain view. | Incremental account index, bounded cache of 256 checks for at most ten minutes, eight distinct concurrent checks, 45-second provider budget, paged board and 60-second chain snapshot. |
 | High | X search could request ten posts, keep three and count only three against the budget. Interrupted imports could lose completed pages. | Reserve full pages, count returned resources, retain prior pages, stop stalled cursors and warn when resuming a partial account. The estimate cannot settle the actual bill. |
 | Medium | Mobile tables overflowed, tiny samples looked definitive, and hover was required to see details. | Responsive records, keyboard tooltips, inline eligibility, ten recent checked links per account, search, pagination, offline and empty states. Site explains the archived errors. Added WebM playback for Chromium without H.264. |
-| Medium | The setup and demo could imply that each number is verifiable or that Solana is mandatory. | Setup, site and reports explain the limits. The original demo and saved JSON remain historical artifacts. |
+| Medium | The setup and demo could imply that each number is verifiable or that Solana is mandatory. | Setup, site and reports explain the limits. The walkthrough reflects the current rules. The [original demo](https://github.com/vdimarco/receipts/blob/70bdc64/site/media/receipts-demo.mp4) and saved JSON remain historical artifacts. |
 
 ### Open correctness and operational risks
 
@@ -68,7 +68,15 @@ Bun 1.4.5 on Linux x86-64, Intel Core i9-14900K. These are illustrative local ru
 | 100,000 synthetic posts / 10,000 accounts | Cold index 16.93 ms, complete board 3.19 ms, JSON serialization 33.13 ms for 32.87 MiB |
 | 1,000,000 synthetic posts / 100,000 accounts | Two runs. Cold index 177–184 ms, complete board 26–28 ms, JSON serialization **308–358 ms for 331.56 MiB**, process RSS about 1.51 GiB after serialization |
 | Loopback HTTP, 100,000 synthetic posts | Two runs. Startup 54–57 ms, first page 19–27 ms. Warm p95 for ten rows 0.041–0.083 ms, one account 0.021–0.023 ms, substring search 0.356–0.474 ms. |
-| Browser | Unpacked extension in Chromium, simulated X layouts and provider responses, desktop and mobile. Static site at 320, 390, 768, 960, 1280 and 1440 pixels, navigation and 134-second playback with a seek to 45 seconds in two Chromium builds. |
+| Browser | Unpacked extension in Chromium, simulated X layouts and provider responses, desktop and mobile. Initial site review at 320, 390, 768, 960, 1280 and 1440 pixels, navigation and original 134-second playback with a seek to 45 seconds in two Chromium builds. |
+
+### Landing page follow-up
+
+The original video displayed obsolete rankings, and the primary action skipped the demo. The new one-minute walkthrough uses saved examples and shows why nobody ranked. Selecting either highlighted market cap reveals the difference from the claim and the tolerance. Both comparisons use the 09:00 UTC observations available before the 09:21 post. The archive keeps its original counts and labels two known false matches. Offline replay and live Chrome setup have separate commands.
+
+Playwright checked the local site in two Chromium builds across 29 viewport widths from 320 to 1920 pixels. After fixing a narrow navigation wrap and sideways scrolling, the layout checks passed. Axe reported no violations on the desktop page or the mobile page with details open after inline links gained underlines. Both MP4 and WebM played and sought to 8, 45 and 59 seconds. The offline browser test also checks the example verdicts, playback, account search, paging and setup modes. These checks do not cover physical devices or assistive technology.
+
+### Benchmark scope
 
 The [hackathon demo](../DEMO.md) independently replays one saved receipt against recorded CoinGecko responses. Its searchable study works offline, with all eight pages checked at 320 pixels.
 
