@@ -1,23 +1,76 @@
 import { expect, test } from "bun:test";
 import { roster } from "../scripts/live.ts";
+import { leaderboardSnapshot } from "../scripts/build-leaderboard.ts";
 import "../extension/radar-model.js";
 import "../extension/radar-roster.js";
 
 interface Lead { handle: string; id: string | null; url: string; seenAt: string }
+interface Profile { handle: string; checked: number; archive: number; followers?: number }
+interface Snapshot { minimum: number; accounts: Profile[]; ids: string[] }
 declare const ReceiptsRadar: {
-  merge(previous: unknown[], urls: string[], roster: string[], nowIso: string): Lead[];
+  merge(previous: unknown[], urls: string[], roster: string[], nowIso: string, snapshot?: Snapshot, includeTracked?: boolean): Lead[];
   group(rows: Lead[]): Array<{ handle: string; posts: Lead[]; seenAt: string }>;
+  lists(rows: Lead[], roster: string[], snapshot: Snapshot): {
+    saved: Lead[]; discovery: { handle: string; posts: Lead[] }[];
+    watchlist: (Profile & { posts: Lead[]; needed: number })[];
+  };
 };
 declare const receiptsRadarRoster: string[];
-const { merge, group } = ReceiptsRadar;
+declare const receiptsRadarSnapshot: Snapshot;
+const { merge, group, lists } = ReceiptsRadar;
 const first = "2026-12-14T20:00:00.000Z", last = "2026-12-15T20:00:00.000Z";
 const id = (n: number) => String(1800000000000000000n + BigInt(n));
 const url = (handle: string, n: number) => "https://x.com/" + handle + "/status/" + id(n);
 
 test("the bundled Radar exclusions match the current public watchlist exactly", () => {
   expect(receiptsRadarRoster).toEqual(roster().map(h => h.toLowerCase()).sort());
-  expect(receiptsRadarRoster).toHaveLength(536);
+  const { accounts, minimum } = leaderboardSnapshot();
+  expect(receiptsRadarSnapshot.minimum).toBe(minimum);
+  expect(receiptsRadarSnapshot.ids).toEqual(accounts.flatMap(a => a.evidence.map(p => p.key)).sort());
+  expect(receiptsRadarSnapshot.accounts).toEqual(accounts.map(a => ({
+    handle: a.handle, checked: a.checked, archive: a.evidence.filter(p => p.archiveKind && (p.held || p.off)).length,
+    ...(a.reach && { followers: a.reach.followers }),
+  })));
   expect(merge([], [url("Saylor", 0), url("Cz_Binance", 1)], receiptsRadarRoster, first)).toEqual([]);
+});
+
+const snapshot: Snapshot = {
+  minimum: 10, ids: [id(7)], accounts: [
+    { handle: "Publisher", checked: 8, archive: 0 },
+    { handle: "Announcer", checked: 9, archive: 2 },
+    { handle: "Major", checked: 8, archive: 0, followers: 180000 },
+    { handle: "Ranked", checked: 10, archive: 0 },
+  ],
+};
+const known = snapshot.accounts.map(a => a.handle);
+
+test("watchlist collection is opt-in, respects the threshold and keeps only unseen status IDs", () => {
+  const urls = [url("Major", 1), url("major", 1), url("MAJOR", 2), "https://x.com/Publisher",
+    url("Ranked", 3), url("NewName", 7), url("wire", 4)];
+  expect(merge([], urls, known, first, snapshot).map(p => p.handle)).toEqual(["wire"]);
+  const rows = merge([], urls, known, first, snapshot, true);
+  expect(rows.map(r => r.id)).toEqual([id(4), id(2), id(1)]);
+  expect(merge(rows, [url("Major", 5)], known, last, snapshot, false)).toEqual(rows);
+  const more = merge(rows, [url("Major", 5), url("newname", 2)], known, last, snapshot, true);
+  expect(more.map(r => r.id)).toEqual([id(5), id(4), id(1)]);
+});
+
+test("published checks alone determine watchlist order and progress, even with many local links", () => {
+  const links = Array.from({ length: 12 }, (_, n) => url("publisher", n + 10));
+  const rows = merge([], [...links, url("Wires", 2), url("Wires", 3)], known, first, snapshot, true);
+  const { discovery, watchlist } = lists(rows, known, snapshot);
+  expect(discovery.map(a => a.handle)).toEqual(["Wires"]);
+  expect(watchlist.map(a => [a.handle, a.checked, a.needed, a.archive, a.posts.length])).toEqual([
+    ["Announcer", 9, 1, 2, 0], ["Major", 8, 2, 0, 0], ["Publisher", 8, 2, 0, 12],
+  ]);
+});
+
+test("updating the snapshot moves returning authors into the watchlist and retires ranked or published links", () => {
+  const rows = merge([], [url("Publisher", 1), url("RANKED", 3), url("wire", 7), "https://x.com/Major"], [], first);
+  const result = lists(rows, known, snapshot);
+  expect(result.discovery).toEqual([]);
+  expect(result.saved.map(p => p.id)).toEqual([id(1)]);
+  expect(result.watchlist.find(a => a.handle === "Publisher")?.posts).toEqual(result.saved);
 });
 
 test("discoveries keep just canonical links, display handles and the original observation time", () => {

@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="records.css">
     <link rel="stylesheet" href="radar.css">
     <script defer src="radar-model.js"></script>
+    <script defer src="radar-roster.js"></script>
     <script defer src="radar.js"></script>
   </head>
   <body>
@@ -19,49 +20,70 @@
       <div class="heading">
         <div>
           <h1>Radar discovery</h1>
-          <p class="intro">Find crypto accounts beyond the 536 handles in the Receipts snapshot.</p>
+          <p class="intro">Discover new authors and collect public posts for the watchlist.</p>
         </div>
-        <label class="switch">
-          <input type="checkbox" id="radarEnabled" role="switch" aria-label="Scan visible Radar results" aria-describedby="scanState" disabled>
-          <span aria-hidden="true"></span> Scan visible results
-        </label>
+        <div class="switches">
+          <label class="switch">
+            <input type="checkbox" id="radarEnabled" role="switch" aria-label="Scan visible Radar results" aria-describedby="scanState" disabled>
+            <span aria-hidden="true"></span> Scan visible results
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="radarWatch" role="switch" aria-label="Include unranked watchlist posts" aria-describedby="scanState" disabled>
+            <span aria-hidden="true"></span> Include watchlist posts
+          </label>
+        </div>
       </div>
       <p id="scanState" role="status">Checking scan settings…</p>
       <dl aria-label="Saved in this browser">
         <div><dt>New accounts</dt><dd id="accounts">–</dd></div>
-        <div><dt>Unique posts</dt><dd id="posts">–</dd></div>
-        <div><dt>Accounts with 2+ posts</dt><dd id="repeat">–</dd></div>
+        <div><dt>Saved posts</dt><dd id="posts">–</dd></div>
+        <div><dt>Repeat authors</dt><dd id="repeat">–</dd></div>
       </dl>
       <div class="layout">
         <section aria-labelledby="title">
           <div class="row">
-            <h2 id="title">Shortlist</h2>
-            <button disabled id="export" type="button" title="Export all post links and discovery times">Export JSON ↓</button>
+            <h2 id="title">Local links</h2>
+            <button disabled id="export" type="button" title="Export all saved links and discovery times">Export JSON ↓</button>
             <button disabled id="clear" type="button">Clear</button>
           </div>
-          <label class="search">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
-            </svg>
-            <input id="query" type="search" aria-label="Filter accounts by handle" placeholder="Filter by handle" autocomplete="off" spellcheck="false" maxlength="16">
-          </label>
-          <p id="matches" role="status"></p>
-          <ul id="leads"></ul>
-          <button type="button" id="more" hidden>Show more accounts</button>
+          <p class="note">Save up to 2,000 links locally. Contribute opens a review step. Private checks never affect rankings.</p>
           <details id="importPanel">
             <summary>Add public X links</summary>
             <form id="importForm">
-              <label for="urls">Paste one profile or post link per line.</label>
+              <label for="urls">Paste one link per line. For watchlist accounts, add direct post links.</label>
               <textarea id="urls" rows="3" required placeholder="https://x.com/handle/status/…" spellcheck="false" autocomplete="off"></textarea>
               <button id="import" type="submit">Add links</button>
             </form>
           </details>
           <p role="status" id="feedback"></p>
-          <p class="note">Discovery saves up to 2,000 profile or post links and discovery times in this browser. Leads never affect rankings. Choose Check to open the web checker with a post link ready to review.</p>
+          <div role="group" aria-label="Account lists">
+            <button type="button" id="discover" aria-pressed="true">New accounts</button>
+            <button type="button" id="watch" aria-pressed="false">Watchlist <span id="watchCount"></span></button>
+          </div>
+          <div class="searchRow">
+            <label class="search">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+              </svg>
+              <input id="query" type="search" aria-label="Filter accounts by handle" placeholder="Filter by handle" autocomplete="off" spellcheck="false" maxlength="16">
+            </label>
+            <label id="savedFilter" hidden><input type="checkbox" id="withLinks"> Saved posts only</label>
+          </div>
+          <p id="matches" role="status"></p>
+          <ul id="leads"></ul>
+          <button type="button" id="more" hidden>Show more accounts</button>
         </section>
         <aside aria-labelledby="searchTitle">
           <h2 id="searchTitle">Search in Radar</h2>
-          <p>Copy a query, paste it into X Radar and browse the results with scanning on.</p>
+          <p>Paste a query into X Radar and browse the results. Open a result to reveal its post link.</p>
+          <div class="example">
+            <div class="row"><h3>BTC and ETH prices</h3><button type="button" class="copy" aria-label="Copy BTC and ETH prices query">Copy</button></div>
+            <code>($BTC OR $ETH) ("trading at" OR "now at" OR "price is") -target -prediction -giveaway</code>
+          </div>
+          <div class="example">
+            <div class="row"><h3>SOL, XRP and BNB prices</h3><button type="button" class="copy" aria-label="Copy SOL, XRP and BNB prices query">Copy</button></div>
+            <code>($SOL OR $XRP OR $BNB) ("trading at" OR "now at" OR "price is") -presale -target -airdrop</code>
+          </div>
           <div class="example">
             <div class="row"><h3>Market caps</h3><button type="button" class="copy" aria-label="Copy market caps query">Copy</button></div>
             <code>($BTC OR $ETH OR $SOL) ("market cap" OR mcap) -presale -giveaway</code>
@@ -69,6 +91,10 @@
           <div class="example">
             <div class="row"><h3>Daily moves</h3><button type="button" class="copy" aria-label="Copy daily moves query">Copy</button></div>
             <code>($BTC OR $ETH OR $SOL) ("last 24 hours" OR "24h change") -prediction -target</code>
+          </div>
+          <div class="example">
+            <div class="row"><h3>Trading volume</h3><button type="button" class="copy" aria-label="Copy trading volume query">Copy</button></div>
+            <code>($BTC OR $ETH OR $SOL OR $XRP) ("24h volume" OR "24-hour trading volume") -presale -airdrop</code>
           </div>
           <div class="example">
             <div class="row"><h3>Altcoin reports</h3><button type="button" class="copy" aria-label="Copy altcoin reports query">Copy</button></div>

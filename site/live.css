@@ -82,3 +82,13 @@ button.entry:hover, .entry span:last-child { color: var(--mint); }
   .controls { gap: 1em; font-size: .88rem; }
   #check { padding-inline: .8em; }
 }
+
+#share { margin-top: .85rem; border-top: 1px solid var(--rule); font-size: .93rem; }
+#share summary { display: flex; align-items: center; gap: .55rem; min-height: 44px; color: var(--mint); cursor: pointer; font-weight: 600; }
+#share summary::before { content: "+"; }
+#share[open] summary::before { content: "−"; }
+#share p { font-size: .94em; line-height: 1.55; margin: .15rem 0 .6rem; }
+#share a { display: block; font: .83em/1.6 var(--mono); color: var(--white); overflow-wrap: anywhere; text-decoration: underline; }
+#send { margin-top: .9rem; padding: .7em 1em; color: var(--mint); border: 1px solid currentColor; border-radius: 7px; }
+#send:hover { background: #142920; }
+#sent:not(:empty) { margin-top: .8em; }

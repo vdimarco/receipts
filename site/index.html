@@ -6,7 +6,7 @@
   <title>Receipts · Check crypto claims on X</title>
   <meta name="description" content="A Chrome extension that checks prices, moves and market caps in posts on X against CoinGecko. Inspect the data behind each mark.">
   <meta property="og:title" content="Receipts · Check crypto claims on X">
-  <meta property="og:description" content="536 accounts tracked. 1,918 posts scanned. 1,141 posts checked. 41 accounts ranked. Explore the evidence behind each number.">
+  <meta property="og:description" content="108 accounts ranked across two samples. Explore 44 accounts in the December 2026 study and 64 Bitcoin price feeds from January 2022.">
   <meta property="og:image" content="https://receipts-blush.vercel.app/media/poster.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#090d0e">
@@ -98,24 +98,29 @@
           </div>
         </article>
       </div>
-      <ul class="coverage" aria-label="Coverage on 15 December 2026">
-        <li><strong>536</strong> accounts tracked</li>
-        <li><strong>1,918</strong> posts scanned</li>
-        <li><strong>1,141</strong> posts checked</li>
-        <li><strong>41</strong> accounts ranked</li>
+      <ul class="coverage" aria-label="Coverage across the December 2026 and January 2022 samples">
+        <li><strong>602</strong> accounts listed</li>
+        <li><strong>2,829</strong> posts collected</li>
+        <li><strong>2,052</strong> posts checked</li>
+        <li><strong>108</strong> accounts ranked</li>
       </ul>
+      <div class="cohorts">
+        <span>Ranked separately</span>
+        <a href="leaderboard.html?record=ranked">44 accounts · Dec 2026 ↗</a>
+        <a href="leaderboard.html?sample=feeds">64 BTC price feeds · Jan 2022 ↗</a>
+      </div>
     </header>
 
-    <section id="results" class="snapshot" aria-label="Results as of 15 December 2026">
+    <section id="results" class="snapshot" aria-label="December 2026 sample results">
       <div>
-        <p class="micro">15 Dec 2026 · Powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a></p>
-        <h2>1,439 numbers checked</h2>
+        <p class="micro">Dec 2026 sample · Powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a></p>
+        <h2>1,469 numbers checked</h2>
         <div class="breakdown">
           <div class="bar" aria-hidden="true"></div>
-          <span><strong>1,236</strong> within tolerance</span>
-          <span><strong>203</strong> outside (14.1%)</span>
+          <span><strong>1,263</strong> within tolerance</span>
+          <span><strong>206</strong> outside (14.0%)</span>
         </div>
-        <p class="post-result">In <strong>955 posts</strong>, every checked number held up. In <strong>186 posts</strong>, at least one fell outside tolerance.</p>
+        <p class="post-result">In <strong>978 posts</strong>, every checked number held up. In <strong>189 posts</strong>, at least one fell outside tolerance.</p>
         <div class="explore">
           <a href="leaderboard.html?record=ranked">Compare ranked accounts <svg aria-hidden="true"><use href="#chevron"/></svg></a>
           <a href="leaderboard.html?record=major">27 with 100K+ followers <svg aria-hidden="true"><use href="#chevron"/></svg></a>
@@ -140,7 +145,7 @@
         <details class="transcript">
           <summary>Demo highlights</summary>
           <p>At 09:21 UTC, <a href="media/havochl.png">one post</a> put Solana’s market cap at $34B and Hyperliquid’s at $18B. CoinGecko’s last readings at 09:00 put Solana within tolerance and Hyperliquid $3.75B below the claim.</p>
-          <p>We tracked 536 accounts, scanned 1,918 posts and checked 1,141 of them against CoinGecko. Each of the <a href="leaderboard.html?record=ranked">41 ranked accounts</a> had at least 10 checked posts.</p>
+          <p>In the December 15 demo, we tracked 536 accounts, scanned 1,918 posts and checked 1,141 of them against CoinGecko. Each of the <a href="leaderboard.html?record=ranked">41 ranked accounts</a> had at least 10 checked posts.</p>
           <p>Across 1,439 figures, 203 fell outside tolerance. Those misses came from 186 posts. The other 955 checked posts were clean.</p>
           <p>Of five <a href="forecasts.html">dated forecasts</a>, one hit, three missed and one remained open on December 15. The first hourly reading below the $60,000 Bitcoin target was $59,402.03 on November 20. A prediction without a deadline stays unscored. Forecasts never affect account rankings.</p>
           <p><a href="https://youtu.be/sW6LCJ6bQN8">Watch the original hackathon submission</a></p>
@@ -158,13 +163,14 @@
       <div>
         <h2>How checks work</h2>
         <p>As you scroll, Receipts finds numbers, identifies the asset and looks up the market data for that time. It skips claims without enough evidence.</p>
-        <p class="sample">We sampled posts from <strong>483</strong> of the <strong>536</strong> accounts we track. We checked at least one number for <strong>441</strong> accounts. The <strong>41</strong> with 10 or more checked posts qualified for a rank.</p>
+        <p class="sample">In our December sample, <strong>485</strong> of <strong>538</strong> accounts had posts. We checked at least one number for <strong>443</strong> accounts. The <strong>44</strong> with 10 or more checked posts qualified for a rank.</p>
       </div>
       <div class="faq">
         <details>
           <summary>Download the evidence</summary>
-          <p>Start with the <a href="posts.csv" download>1,918 posts (CSV)</a>. Each row links to X and lists the outcome. The <a href="figures.csv" download>1,385 comparisons (CSV)</a> include the claim, CoinGecko reading and timestamp for 1,122 posts.</p>
-          <p>Four more posts link to receipts covering 37 figures. For 15 posts we have counts only, covering 17 figures. Together these total 1,439 comparisons across 1,141 checked posts.</p>
+          <p>The December sample has <a href="posts.csv" download>1,944 posts (CSV)</a>. Each row links to X and lists the outcome. The <a href="figures.csv" download>1,415 comparisons (CSV)</a> include the claim, CoinGecko reading and timestamp for 1,148 posts.</p>
+          <p>Four more posts link to receipts covering 37 figures. For 15 posts we have counts only, covering 17 figures. Together these total 1,469 comparisons across 1,167 checked posts. For 91 posts, only the archived screen name identifies the author.</p>
+          <p>The separate <a href="leaderboard.html?sample=feeds">January 2022 archive</a> compares 885 BTC quotes from 64 price feeds against Coinbase. These feeds can be automated. The archive does not establish that the accounts are active today.</p>
           <p>Price reports are overrepresented. A miss means the available reading fell outside tolerance. Brief moves can happen between readings.</p>
         </details>
         <details>
@@ -193,7 +199,7 @@
         <p>Check posts as you scroll, or <a href="live.html">try the checker</a> without installing anything.</p>
         <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-live.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
         <a class="guide" href="https://github.com/vdimarco/receipts/tree/codex/receipts-live#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <p class="privacy"><strong>Find new accounts.</strong> In the extension, open Radar discovery and turn on Scan visible results. Browse a crypto query in <a href="https://x.com/i/radar">X Radar</a>. Your shortlist stays in Chrome.</p>
+        <p class="privacy"><strong>Help build a record.</strong> Open Radar discovery to find new authors and follow accounts approaching 10 checks. Your shortlist stays in Chrome. Choose <b>Contribute</b> and confirm the public link to send it for review.</p>
         <p class="privacy"><strong>What gets shared?</strong> Hosted checks send Receipts only the URLs of visible crypto posts on X. These links can reveal what you read. The extension sends no post text or cookies. These checks stay out of the public feed and rankings.</p>
       </div>
       <div class="terminal">

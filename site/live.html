@@ -35,6 +35,13 @@
             <button type="button" id="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 3v7h7"/></svg> Replay example</button>
           </div>
           <div id="notice" role="status">Your checks stay out of the public feed and rankings.</div>
+          <details id="share" hidden>
+            <summary>Contribute this post</summary>
+            <p>Send the public link below to Receipts for review. We keep suggestions for up to 30 days. Reviewed links and findings may appear on the leaderboard.</p>
+            <a id="share-url" rel="noreferrer" target="_blank"></a>
+            <button id="send" type="button">Send link for review</button>
+            <div id="sent" role="status"></div>
+          </details>
           <noscript>Enable JavaScript to check a post or replay the example.</noscript>
         </form>
       </div>

@@ -41,10 +41,10 @@ test("the offline stream uses archived observations and deduplicates an X frame"
   expect(demo.evidence.map(e => e.observed === undefined ? null : +(e.observed / 1e9).toFixed(2))).toEqual([34.32, 14.25, null]);
 });
 
-test("the submitted snapshot is usable as a watchlist without a provider call", () => {
+test("the December snapshot is usable as a watchlist without a provider call", () => {
   const accounts = roster();
   const all = planStreamRules(accounts);
-  expect(accounts.length).toBe(536);
+  expect(accounts.length).toBe(538);
   expect(all.length).toBeGreaterThan(1);
   expect(all.every(r => r.value.length <= 1024)).toBeTrue();
   const names = all.flatMap(r => Array.from(r.value.matchAll(/from:(\w+)/g), m => m[1]));

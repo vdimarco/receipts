@@ -144,6 +144,53 @@
     return data;
   }
 
+  // A private check never opts the visitor into sharing. Render the actual
+  // canonical link before confirmation, dropping tracking and share parameters.
+  const share = $("share"), send = $("send");
+  let suggested, sending = false;
+  function updateShare() {
+    const match = /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/(\w{1,15})\/status\/([1-9]\d{14,19})\/?(?:[?#]\S*)?$/i.exec($("url").value.trim());
+    const url = !$("url").disabled && match ? "https://x.com/" + match[1] + "/status/" + match[2] : "";
+    if (url === suggested) return;
+    suggested = url;
+    share.open = false;
+    share.hidden = !url;
+    $("share-url").href = $("share-url").textContent = url;
+    $("sent").textContent = "";
+    send.hidden = false;
+    send.disabled = sending;
+  }
+  function clearPreview() {
+    if (!result.querySelector(".preview")) return;
+    notice.textContent = hint;
+    result.replaceChildren(node("div", "Ready to check", "byline"), node("h2", "Your receipt"),
+      node("p", "Check a link or claim to compare it with market data."), node("div", null, "source"), node("span", null, "barcode"));
+  }
+  $("url").addEventListener("input", () => { updateShare(); clearPreview(); });
+  send.onclick = async () => {
+    const url = suggested;
+    updateShare();
+    if (!url || suggested !== url || !share.open || sending || send.hidden) return;
+    sending = send.disabled = true;
+    $("sent").textContent = "Sending link…";
+    try {
+      const received = await api("/api/contribute", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }), signal: AbortSignal.timeout(12000),
+      });
+      if (!received.accepted) throw new Error("Couldn’t confirm receipt. Please try again.");
+      if (url === suggested) {
+        $("sent").textContent = "Received for review. Rankings stay unchanged until review.";
+        send.hidden = true;
+        clearPreview();
+      }
+    } catch (error) {
+      if (url === suggested) $("sent").textContent = error.name === "Error" ? error.message : "Couldn’t send this link. Please try again.";
+    } finally {
+      sending = send.disabled = false;
+    }
+  };
+
   function setMode(claim) {
     $("post-mode").setAttribute("aria-pressed", String(!claim));
     $("claim-mode").setAttribute("aria-pressed", String(claim));
@@ -152,6 +199,8 @@
     $("check").querySelector("span").textContent = claim ? "Check claim" : "Check post";
     notice.className = "";
     notice.textContent = hint;
+    updateShare();
+    clearPreview();
     $(claim ? "text" : "url").focus();
   }
 
@@ -271,11 +320,17 @@
   }
   document.addEventListener("visibilitychange", refresh);
   // A Radar link fills in the field locally. Only a submit sends it to the checker.
-  const prefill = new URLSearchParams(location.hash.slice(1)).get("post");
+  const params = new URLSearchParams(location.hash.slice(1));
+  const prefill = params.get("contribute") || params.get("post");
   if (prefill && /^https:\/\/x\.com\/\w{1,15}\/status\/[1-9]\d{14,19}$/.test(prefill)) {
     $("url").value = prefill;
     notice.textContent = "Review this link, then choose Check post. It won’t affect rankings.";
-    const label = node("div", "Radar discovery", "byline");
+    updateShare();
+    if (params.has("contribute")) {
+      share.open = true;
+      notice.textContent = "Confirm the link below to contribute it. Checking it is optional.";
+    }
+    const label = node("div", "Radar discovery", "byline preview");
     label.append(link("@" + prefill.split("/")[3], prefill));
     const source = node("div", null, "source");
     source.append(node("span", null, "barcode"), node("small", "Awaiting your check"));

@@ -19,7 +19,8 @@
   // Require the matching byline and crypto context in the same result.
   function result(anchor) {
     const handle = profilePath.exec(anchor.pathname)?.[1];
-    if (!handle || anchor.origin !== location.origin || !visible(anchor)) return;
+    if (!handle || anchor.origin !== location.origin || !visible(anchor) ||
+        anchor.closest('article article, blockquote, [data-testid="quoteTweet"]')) return;
     const byline = new RegExp("(^|\\s)@\\s*" + handle + "(?!\\w)", "i");
     let header;
     for (let card = anchor.parentElement, depth = 0; card && card.tagName !== "MAIN" && depth < 5; card = card.parentElement, depth++) {
@@ -80,7 +81,7 @@
     update();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || (!changes.radarEnabled && !changes.enabled)) return;
+    if (area !== "local" || (!changes.radarEnabled && !changes.enabled && !changes.radarWatch)) return;
     if (changes.enabled) enabled = changes.enabled.newValue;
     if (changes.radarEnabled) discovery = changes.radarEnabled.newValue;
     update();

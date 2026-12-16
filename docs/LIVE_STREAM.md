@@ -29,7 +29,7 @@ bun run live plan --watchlist accounts/crypto-kols.txt
 
 The demo uses an in-memory database, a simulated X connection and saved CoinGecko responses. It reconstructs the two market-cap claims and the undated target in the December 12 example. It sends the same post twice and checks that exactly one post counts. SOL is within tolerance, HYPE is outside tolerance and the target stays unscored. The replay uses a placeholder author ID that never enters the live database.
 
-The planner prints a JSON object containing the proposed rules. Both commands work offline. By default the planner uses all 536 handles in the December 15 snapshot, grouped into 13 rules. The optional watchlist accepts one handle per line, optionally followed by a vertical bar and a name. The included shorter list contains 115 accounts. A handle is a discovery hint. Once posts arrive, rankings use the numeric X author ID.
+The planner prints a JSON object containing the proposed rules. Both commands work offline. By default the planner uses all 538 handles in the December 16 snapshot. The optional watchlist accepts one handle per line, optionally followed by a vertical bar and a name. The included shorter list contains 115 accounts. A handle is a discovery hint. Once posts arrive, rankings use the numeric X author ID.
 
 ## Enable a paid run
 
@@ -60,3 +60,19 @@ The worker keeps results in `data/live.sqlite`. Each X post ID counts once acros
 - This is a single-machine pilot. For larger deployments, separate the X reader from the verifiers with a durable queue, share request budgets and cached observations across workers, and publish aggregates from a database with idempotent writes. Follow X's plan and connection limits.
 
 For a repeatable load test, `bun run scripts/bench-live.ts 1000` sends 11,000 synthetic events for 1,000 fixture accounts through the decoder, checkers, cache and SQLite. The benchmark shares one asset and one clock tick across all posts. It measures local processing only. Live throughput also depends on X delivery, distinct assets, provider quotas and network latency.
+
+## Review contributed links
+
+The hosted service accepts an explicit `POST /api/contribute` with the canonical public X post URL as its only field. On Railway the inbox requires a mounted volume. It has a 50,000-link limit and a shared limit of 30 submissions per minute. Suggestions and provisional results expire after 30 days with hourly cleanup. Repeats do not extend retention. A conflicting author quarantines the status ID. Private checks use an independent route.
+
+At startup and then hourly, the review worker takes up to 60 unseen links and 12 public CoinGecko chart requests. It prioritizes authors closest to ten checked posts. It uses public X oEmbed and public USD charts without provider keys. A batch shares a chart per supported asset and UTC week. Each post gets its own timestamp cutoff, with no observation more than two hours old. Price, market cap, explicit moves and 24-hour volume are supported. Provisional evidence records the numeric comparisons and the source URL, fetch time and response hash. The worker skips unavailable historical ranges and known forecast or published IDs. It defers provider failures for up to three attempts and stops a pass on throttling. It stores no post text. The aggregate `GET /api/review-status` reports the latest completed pass, including counts awaiting review and retrying.
+
+For local review, export links from the extension. Run the following commands from the repository root. The import accepts a Radar JSON export or a whitespace-separated file of canonical public status URLs. Profile links are skipped. Only the run command makes public requests.
+
+```sh
+bun run review import receipts-radar.json
+bun run review run
+bun run review export > data/review.jsonl
+```
+
+Use the export command on the host containing the database. Keep the file private. Review each URL and its provisional checks against the original public post and market source. Include misses under the same sampling rules as matches. Only reviewed evidence belongs in a new published batch following the [coverage method](COVERAGE.md). Run the leaderboard builder, rebuild the Radar roster, and run the replay tests before release. Intake never opens a paid stream or changes a public rank.

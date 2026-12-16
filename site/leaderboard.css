@@ -221,3 +221,14 @@ h3 { font-size: 1.12rem; letter-spacing: -.025em; color: var(--mint); overflow-w
   .history .outcome { min-width: 100%; overflow-wrap: anywhere; }
   .history select { font-size: 1rem; }
 }
+
+#samples:not([hidden]) { display: flex; align-items: center; gap: .6em 1.4em; margin-top: 1.35rem; flex-wrap: wrap; }
+#samples strong { font-weight: 550; }
+#samples div { display: inline-flex; gap: .25em; padding: 3px; border: 1px solid var(--rule); border-radius: .6rem; }
+#samples a { display: inline-flex; min-height: 40px; align-items: center; padding: .35em .85em; border-radius: .4rem; font-weight: 650; font-size: .92rem; }
+#samples [aria-current] { background: var(--mint); color: #071711; }
+@media (max-width: 650px) {
+  #samples:not([hidden]) { margin-top: .9em; font-size: .86rem; }
+  #samples div { width: 100%; }
+  #samples a { flex: 1 0 auto; padding-inline: .36em; font-size: clamp(.77rem, 3.55vw, .91rem); justify-content: center; }
+}

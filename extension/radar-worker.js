@@ -4,7 +4,8 @@ importScripts("radar-model.js", "radar-roster.js");
 (() => {
   const page = chrome.runtime.getURL("radar.html");
   const isRadar = url => /^https:\/\/x\.com\/i\/radar(?:\/\d+)?\/?(?:[?#]|$)/.test(url);
-  const defaults = { enabled: true, radarEnabled: false, radarPosts: [] };
+  const defaults = { enabled: true, radarEnabled: false, radarWatch: false, radarPosts: [] };
+  const tracked = new Set(receiptsRadarRoster);
   const opening = new Map();
   let writes = Promise.resolve();
   const invalid = { ok: false, error: "Expected a Radar result or a public X link." };
@@ -19,11 +20,11 @@ importScripts("radar-model.js", "radar-roster.js");
     const manual = sender.url === page;
     if (msg.type === "radar-clear" && manual) {
       opening.clear();
-      await chrome.storage.local.set({ radarPosts: [], radarEnabled: false });
+      await chrome.storage.local.set({ radarPosts: [], radarEnabled: false, radarWatch: false });
       return { ok: true };
     }
     if (msg.type === "radar-arrival" && !opening.size) return invalid;
-    const { enabled, radarEnabled, radarPosts } = await chrome.storage.local.get(defaults);
+    const { enabled, radarEnabled, radarWatch, radarPosts } = await chrome.storage.local.get(defaults);
     let urls;
     if (manual && msg.type === "radar-import") {
       if (!Array.isArray(msg.urls) || msg.urls.length > 2000) return { ok: false, error: "Add up to 2,000 links at a time." };
@@ -54,15 +55,16 @@ importScripts("radar-model.js", "radar-roster.js");
         urls = [url];
       } else return invalid;
     }
-    const rows = ReceiptsRadar.merge(radarPosts, urls, receiptsRadarRoster, new Date().toISOString());
+    const rows = ReceiptsRadar.merge(radarPosts, urls, receiptsRadarRoster, new Date().toISOString(),
+      receiptsRadarSnapshot, manual || radarWatch === true);
     const old = new Set(radarPosts.map(p => p.url.toLowerCase()));
-    const added = rows.filter(row => !old.has(row.url.toLowerCase())).length;
-    if (added || rows.length !== radarPosts.length) await chrome.storage.local.set({ radarPosts: rows });
-    return { ok: true, added };
+    const added = rows.filter(row => !old.has(row.url.toLowerCase()));
+    if (added.length || rows.length !== radarPosts.length) await chrome.storage.local.set({ radarPosts: rows });
+    return { ok: true, added: added.length, tracked: added.filter(row => tracked.has(row.handle.toLowerCase())).length };
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && (changes.enabled || changes.radarEnabled)) opening.clear();
+    if (area === "local" && (changes.enabled || changes.radarEnabled || changes.radarWatch)) opening.clear();
   });
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (!msg?.type?.startsWith("radar-")) return;

@@ -348,6 +348,22 @@
     bar.append(credits);
   }
 
+  // The public link stays in a fragment until the reader confirms sharing
+  // on Receipts. Never attach local results, text, votes or browser data.
+  function contribution(bar, textEl, url) {
+    const post = /^https:\/\/(?:x|twitter)\.com\/(\w{1,15})\/status\/([1-9]\d{14,19})$/.exec(url);
+    if (!post || post[1].toLowerCase() === "i" || privateSurface(textEl) ||
+        textEl.closest('article article, blockquote, [data-testid="quoteTweet"]')) return;
+    const canonical = "https://x.com/" + post[1] + "/status/" + post[2];
+    const row = el("div", "rcpt-credits rcpt-contribute");
+    const link = el("a", "", "Contribute this post ↗");
+    link.href = "https://receipts-blush.vercel.app/live.html#contribute=" + encodeURIComponent(canonical);
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    row.append(link, el("span", "rcpt-dim", "Review the public link before sending."));
+    bar.append(row);
+  }
+
   function render(textEl, body, r) {
     const { result, receipt } = body;
     const sources = new Map(result.sources.map((s) => [s.id, s]));
@@ -388,6 +404,7 @@
     if (r && result.verdicts.length) accountRows(bar, r);
     for (const hint of body.forecasts ?? []) forecastRow(bar, r, hint);
     providerCredits(bar, body);
+    if (c.checks || c.off) contribution(bar, textEl, r?.url);
     bar.addEventListener("click", (e) => e.stopPropagation());
     textEl.after(bar);
   }
@@ -395,16 +412,19 @@
   // A hosted result is for a public status ID. Its excerpt may differ from the
   // DOM, so show the comparison under the post without attaching marks to text.
   const cryptoTerms = /\$[a-z][a-z0-9]{1,14}\b|\b(?:crypto|bitcoin|ethereum|solana|btc|eth|sol|xrp|bnb|doge|hype|usdt|usdc|defi|altcoins?|memecoins?|fdv)\b/i;
+  function privateSurface(textEl) {
+    return /^\/(?:messages|i\/chat|chat)(?:\/|$)/.test(location.pathname) ||
+      textEl.closest('article')?.querySelector('[data-testid="icon-lock"],[aria-label*="protected" i]');
+  }
   function canShare(textEl, text, url) {
     if (!url || !/\/status\/[1-9]\d{14,19}$/.test(url) || !/\d/.test(text) || !cryptoTerms.test(text)) return false;
-    if (document.hidden || /^\/(?:messages|i\/chat|chat)(?:\/|$)/.test(location.pathname) ||
-        textEl.closest('article')?.querySelector('[data-testid="icon-lock"],[aria-label*="protected" i]')) return false;
+    if (document.hidden || privateSurface(textEl)) return false;
     const rect = textEl.getBoundingClientRect();
     return rect.height > 0 && rect.width > 0 && rect.bottom > 0 && rect.top < innerHeight &&
       rect.left < innerWidth && rect.right > 0 && getComputedStyle(textEl).visibility === "visible";
   }
 
-  function renderHosted(textEl, { mode, record }) {
+  function renderHosted(textEl, { mode, record }, url) {
     const bar = el("div", "rcpt-bar rcpt-hosted");
     const head = el("div", "rcpt-head");
     head.append(el("b", "rcpt-brand", "Receipts"), el("span", "rcpt-dim", mode === "archive" ? "Archived post" : "Public post"));
@@ -435,6 +455,7 @@
     source.rel = "noopener noreferrer";
     credits.append(source, el("span", "rcpt-dim", [...times].join(" · ")));
     if (times.size) bar.append(credits);
+    if (mode === "public" && (record.held || record.off)) contribution(bar, textEl, url);
     bar.addEventListener("click", event => event.stopPropagation());
     textEl.after(bar);
   }
@@ -486,7 +507,7 @@
       }
       if (r.state === "pending") placeholder(textEl, r.id);
       else if (r.state === "failed") failedCard(textEl, r.error, r.retryable ? key : undefined);
-      else if (hosted) renderHosted(textEl, r.body);
+      else if (hosted) renderHosted(textEl, r.body, r.url);
       // A post with a cashtag but no number to check (often a quoted post) gets no card.
       else if (r.body.result.verdicts.length || r.body.forecasts?.length) {
         render(textEl, r.body, r);

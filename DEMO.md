@@ -1,5 +1,7 @@
 # Receipts walkthrough
 
+The [updated leaderboard](docs/COVERAGE.md) covers 108 ranked accounts across two samples. The video captures the following December 15 results.
+
 **536 accounts tracked · 1,918 posts scanned · 1,141 posts checked · 41 accounts ranked**
 
 Receipts compared 1,439 numbers on X with CoinGecko. **203 fell outside tolerance (14.1%)** and 1,236 held up. Of the checked posts, 955 passed every check and 186 had at least one miss.
@@ -22,13 +24,13 @@ That gives the account one checked post with one miss. Each post counts once, ho
 
 ## 2. Compare records
 
-Open **Leaderboard**. The 536 tracked accounts include 53 on the [watchlist](accounts/crypto-kols.txt) with no posts in this sample. Of the 483 accounts with posts, 441 have at least one check. **41 accounts** qualified for a rank with at least ten distinct checked posts. The [100K+ followers view](https://receipts-blush.vercel.app/leaderboard.html?record=major) contains **27** of them. Follower counts never affect the [score](README.md#account-scores).
+Open **Leaderboard**. The December 16 update has 538 tracked accounts. These include 53 on the [watchlist](accounts/crypto-kols.txt) with no posts in this sample. Of the 485 accounts with posts, 443 have at least one check. **44 accounts** qualified for a rank with at least ten distinct checked posts. The [100K+ followers view](https://receipts-blush.vercel.app/leaderboard.html?record=major) contains **27** of them. Follower counts never affect the [score](README.md#account-scores).
 
 1. Search for `@WatcherGuru`. Expand the row, choose **With misses** and open **View figures** on [December 14](https://x.com/WatcherGuru/status/2132606462535016766). The post reported ETH below $1,400 at 22:39 UTC. The 22:00 snapshot showed $1,423.70, outside the 1% threshold margin.
 2. Select that account for comparison. Search for `@CoinDesk`, select it and choose **Compare**. In this sample, @CoinDesk had 12 clean posts out of 12. @WatcherGuru had seven out of 13.
 3. Use **Export CSV** to save all rows matching the current filters. On mobile, open **Filters** to change the view.
 
-The [sample](docs/PILOT.md) favors price reports. Hourly readings can miss brief crossings. For 65 posts, the only author evidence is a saved screen name. Their links use the status ID.
+The [sample](docs/COVERAGE.md) favors price reports. Hourly readings can miss brief crossings. For 91 posts, the only author evidence is a saved screen name. Their links use the status ID.
 
 ## 3. Follow a prediction
 

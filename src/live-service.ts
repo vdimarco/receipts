@@ -1,5 +1,6 @@
 import { check } from "./check.ts";
 import { parseClaims } from "./claims.ts";
+import type { ContributionInbox } from "./contributions.ts";
 import type { Deps } from "./ledger.ts";
 import { liveMarket } from "./live-market.ts";
 import type { Evidence, LiveStore } from "./live-store.ts";
@@ -16,6 +17,7 @@ type Mode = "public" | "claim" | "replay" | "archive";
 interface Result { mode: Mode; record: PublicRecord }
 type Options = {
   store: LiveStore;
+  inbox?: ContributionInbox;
   state(): "standby" | "connecting" | "streaming" | "paused";
   watchlist: number;
   signal: AbortSignal;
@@ -56,6 +58,31 @@ export async function liveService(opts: Options) {
   // open an X connection, use the operator's paid API key, or affect a rank.
   const market = liveMarket({ maxCalls: Number.MAX_SAFE_INTEGER, perMinute: 24, signal: opts.signal, deps: opts.deps });
   let inFlight = 0, windowStart = 0, requests = 0;
+  const attempts: number[] = [];
+  async function contribute(req: Request) {
+    if (!opts.inbox) return error("Contributions are temporarily unavailable.", 503);
+    const now = Date.now();
+    while (attempts.length && attempts[0] <= now - 60_000) attempts.shift();
+    if (attempts.length >= 30) return error("Please wait a minute before contributing another post.", 429);
+    attempts.push(now);
+    if (req.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return error("Send a JSON object.", 415);
+    if (Number(req.headers.get("content-length")) > 512) return error("Input too long.", 413);
+    // Bun caps every request at 12 KiB. Check the actual size too, even for chunked uploads.
+    const bytes = await req.arrayBuffer();
+    if (bytes.byteLength > 512) return error("Input too long.", 413);
+    let input;
+    try { input = JSON.parse(new TextDecoder().decode(bytes)); }
+    catch { return error("Send a JSON object."); }
+    if (!input || typeof input !== "object" || Object.keys(input).length !== 1 || !Object.hasOwn(input, "url")) {
+      return error("Send only a public X post link.");
+    }
+    const result = opts.inbox.submit(input.url);
+    if (result === "invalid") return error("Use a public link in the form https://x.com/handle/status/ID.");
+    if (result === "full") return error("The review inbox is full. Please try again later.", 503);
+    // Do not disclose which links others have already submitted.
+    return Response.json({ accepted: true }, { status: 202 });
+  }
+
   async function checkInput(input: unknown, deadline: AbortSignal): Promise<Result | Response> {
     if (!input || typeof input !== "object" || Array.isArray(input)) return error("Provide a post URL or claim.");
     const data = input as Record<string, unknown>;
@@ -123,6 +150,7 @@ export async function liveService(opts: Options) {
       return Response.json({ state: opts.state(), watchlist: opts.watchlist, updatedAt: new Date().toISOString(),
         summary: store.summary(), recent, leaderboard: store.leaderboard(15).map(({ authorId, ...entry }) => entry) });
     }
+    if (req.method === "POST" && path === "/api/contribute") return contribute(req);
     if (req.method !== "POST" || path !== "/api/check") return error("Unknown route.", 404);
     if (req.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return error("Send a JSON object.", 415);
     if (Number(req.headers.get("content-length")) > 12288) return error("Input too long.", 413);
@@ -144,10 +172,11 @@ export async function liveService(opts: Options) {
     const origin = req.headers.get("origin");
     const same = origin === new URL(req.url).origin;
     const local = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin ?? "");
-    // Unpacked Chrome extension IDs vary by device. This read-only public
-    // interface accepts no cookies, wallet operations or operator credentials.
+    // Unpacked Chrome extension IDs vary by device. Allow private checks from
+    // the extension, but keep the separate contribution action on the website.
     const extension = /^chrome-extension:\/\/[a-p]{32}$/.test(origin ?? "");
     if (origin && !same && !local && !extension && origin !== publicOrigin) return error("Use the Receipts website.", 403);
+    if (new URL(req.url).pathname === "/api/contribute" && (!origin || extension)) return error("Use the Receipts website.", 403);
     const res = await route(req).catch(() => error("This check is temporarily unavailable. Try again in a minute.", 503));
     if (origin) res.headers.set("access-control-allow-origin", origin);
     res.headers.set("access-control-allow-methods", "GET, POST, OPTIONS");

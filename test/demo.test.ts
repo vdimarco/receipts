@@ -3,9 +3,9 @@ import { demo } from "../scripts/demo.ts";
 
 test("offline demo opens with the current leaderboard and real ranked accounts", async () => {
   const [board] = (await demo()).split("\n\n");
-  expect(board).toStartWith("Receipts · Current leaderboard\n536 accounts tracked · 1,918 posts scanned · 1,141 posts checked · 41 accounts ranked");
-  expect(board).toContain("483 accounts with posts · 441 with checks · 10 checked posts required to rank");
-  expect(board).toContain("1,439 comparisons · 203 outside tolerance · 955 clean posts");
+  expect(board).toStartWith("Receipts · Current leaderboard\n538 accounts tracked · 1,944 posts scanned · 1,167 posts checked · 44 accounts ranked");
+  expect(board).toContain("485 accounts with posts · 443 with checks · 10 checked posts required to rank");
+  expect(board).toContain("1,469 comparisons · 206 outside tolerance · 978 clean posts");
   expect(board).toContain("#1 @BTC_NewsBot · 50/50 clean posts · 94.9 points");
   expect(board).toContain("#2 @SwapHunt · 25/25 clean posts · 90.2 points");
 });

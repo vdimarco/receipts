@@ -15,20 +15,20 @@ test("public CSVs tie every itemized reading to its post and account for saved c
   }
   const posts = read(data.posts), figures = read(data.figures);
   const byUrl = new Map(posts.map(p => [p.post_url, p]));
-  expect(posts).toHaveLength(1918);
+  expect(posts).toHaveLength(1944);
   expect(byUrl.size).toBe(posts.length);
-  expect(posts.filter(p => p.result === "clean")).toHaveLength(955);
-  expect(posts.filter(p => p.result === "has_miss")).toHaveLength(186);
-  expect(posts.filter(p => p.author_note === "saved_handle_only")).toHaveLength(65);
-  expect(posts.reduce((n, p) => n + Number(p.outside_tolerance), 0)).toBe(203);
-  for (const [kind, count, checks] of [["counts_only", 15, 17], ["receipt", 4, 37], ["itemized", 1122, 1385]] as const) {
+  expect(posts.filter(p => p.result === "clean")).toHaveLength(978);
+  expect(posts.filter(p => p.result === "has_miss")).toHaveLength(189);
+  expect(posts.filter(p => p.author_note === "saved_handle_only")).toHaveLength(91);
+  expect(posts.reduce((n, p) => n + Number(p.outside_tolerance), 0)).toBe(206);
+  for (const [kind, count, checks] of [["counts_only", 15, 17], ["receipt", 4, 37], ["itemized", 1148, 1415]] as const) {
     const group = posts.filter(p => p.evidence === kind);
     expect(group).toHaveLength(count);
     expect(group.reduce((n, p) => n + Number(p.checked_figures), 0)).toBe(checks);
   }
-  expect(figures).toHaveLength(1385);
-  expect(figures.filter(f => f.direction !== "eq")).toHaveLength(984);
-  expect(figures.filter(f => f.margin_only === "1")).toHaveLength(357);
+  expect(figures).toHaveLength(1415);
+  expect(figures.filter(f => f.direction !== "eq")).toHaveLength(994);
+  expect(figures.filter(f => f.margin_only === "1")).toHaveLength(361);
   const held = new Map<string, number>();
   for (const f of figures) {
     expect(byUrl.get(f.post_url)?.evidence).toBe("itemized");

@@ -9,7 +9,7 @@ Use Bun 1.4+ at the repo root. There are no runtime package dependencies. `bun r
 
 - `bun test` uses offline fixtures and loopback servers. Start with a focused file when debugging. Inspect failures before retrying.
 - `bun run demo` replays archived claims offline. `bun run build:study` regenerates `site/study-data.js` from `examples/kol-results.json`. Include any generated changes with the source.
-- `bun run build:leaderboard` rebuilds the expanded `site/leaderboard-data.js` from the roster, archive, four receipt examples and the public batches, including `examples/radar-counts.json` and `examples/supplement-counts.json`. The expansion and the dated X follower counts live in `examples/expansion-counts.json` and `examples/board-reach.json`. Use `bun test test/pilot.test.ts` to replay the published comparisons offline. Keep raw X and market responses outside the repository. The `--report path/to/scores.json` option writes a separate offline board under `out/`. Never commit user reports.
+- `bun run build:leaderboard` rebuilds the expanded `site/leaderboard-data.js` from the roster, archive, four receipt examples and the public batches, including `examples/radar-counts.json`, `examples/supplement-counts.json` and `examples/financial-counts.json`. The separate January feed sample comes from `examples/feeds-2022.json`. Run `bun test test/feed-archive.test.ts` to check it. The expansion and the dated X follower counts live in `examples/expansion-counts.json` and `examples/board-reach.json`. Use `bun test test/pilot.test.ts` to replay the published comparisons offline. Keep raw X and market responses outside the repository. The `--report path/to/scores.json` option writes a separate offline board under `out/`. Never commit user reports.
 - Run `bun run scripts/build-forecasts.ts` to rebuild the forecast archive from the compact observations.
 - `bun run src/example-scores.ts` rebuilds both Markdown reports in `examples/` from the saved data. Review the diff after scoring changes. Preserve the historical JSON.
 - `bun run typecheck` and `bun run test:browser` use optional development tools. The latter drives the real unpacked extension against a disposable local server and synthetic X markup, then opens the downloaded site offline. Set `RECEIPTS_SHOTS` to an existing directory outside the checkout to capture images.
@@ -23,6 +23,7 @@ npm install --no-save --package-lock=false --ignore-scripts typescript@7.0.2 @ty
 
 ## Conventions
 
+- Check the opt-in contribution path with `bun test test/contributions.test.ts test/review.test.ts`. The hosted process runs keyless checks of queued contributions on startup and hourly. Keep user exports and review databases under ignored `data/`.
 - Radar discovery is opt-in and keeps links local. After a snapshot roster change, run `bun run scripts/build-radar-roster.ts` and `bun test test/radar-model.test.ts` to verify the bundled exclusions.
 - Keep the Manifest V3 extension build-free. Use text nodes for untrusted content. Keep provider keys on the local server. The popup and records page share `extension/records.css`.
 - Keep claim interpretation in `src/claims.ts` and verdict rules in `src/verify.ts`. Missing or ambiguous evidence cannot count as a win or a loss. Preserve source references on figures.

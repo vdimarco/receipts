@@ -325,9 +325,12 @@ async function main() {
     const within = records.reduce((n, a) => n + a.held, 0);
     const major = ranked.filter(a => a.reach?.followers >= 100_000);
     const withMisses = records.reduce((n, a) => n + a.checked - a.clean, 0);
+    const past = await site.evaluate(() => ({
+      accounts: historicalFeeds.accounts.length, posts: historicalFeeds.accounts.reduce((n, a) => n + a.checked, 0),
+    }));
     assert.deepEqual(labels, [
-      count(totals.listed) + " accounts tracked", count(totals.posts) + " posts scanned",
-      count(totals.checked) + " posts checked", count(totals.ranked) + " accounts ranked",
+      count(totals.listed + past.accounts) + " accounts listed", count(totals.posts + past.posts) + " posts collected",
+      count(totals.checked + past.posts) + " posts checked", count(totals.ranked + past.accounts) + " accounts ranked",
     ]);
     assert.deepEqual(sample, [totals.sampled, totals.listed, records.filter(a => a.checked > 0).length, totals.ranked].map(count));
     assert.deepEqual(postCounts, [totals.checked - withMisses, withMisses].map(n => count(n) + " posts"));
@@ -335,7 +338,7 @@ async function main() {
     assert(snapshot.includes(count(within) + " within tolerance"));
     assert(snapshot.includes(count(outside) + " outside (" + (outside / totals.numbers * 100).toFixed(1) + "%)"));
     assert(snapshot.includes(count(major.length) + " with 100K+ followers"));
-    assert.match(await site.locator("#sources").textContent(), /65 archived posts.*saved handle alone/);
+    assert.match(await site.locator("#sources").textContent(), /91 archived posts.*saved handle alone/);
     assert.equal(totals.listed, records.length);
     assert.equal(totals.ranked, ranked.length);
     assert(totals.listed > 119 && totals.sampled > 59 && totals.ranked >= 25);
@@ -466,6 +469,18 @@ async function main() {
     await site.getByText(/No posts were collected/).waitFor();
     await capture(site, "leaderboard-empty", 320, 844);
 
+    await site.locator("#january").click();
+    await site.locator("#january[aria-current=page]").waitFor();
+    assert.equal(await site.locator("#ranked").innerText(), String(past.accounts));
+    assert.equal(await site.locator("#provider").textContent(), "Coinbase BTC-USD");
+    assert.equal(await site.locator("#sources").isVisible(), false);
+    await site.locator("#search").fill("yourcryptolife");
+    await site.locator("#board .account button").first().click();
+    await site.locator("#board .figures summary").first().click();
+    assert((await site.locator("#board .figures a").first().getAttribute("href")).startsWith("https://api.exchange.coinbase.com/"));
+    for (const width of [320, 390, 1280]) await capture(site, "feed-history-" + width, width, 844);
+    await site.locator("#december").click();
+    await site.locator("#december[aria-current=page]").waitFor();
     // Inspect the published archive through both navigation paths without following external links.
     const nav = site.getByRole("navigation", { name: "Main" });
     await nav.getByRole("link", { name: "Forecasts" }).click();

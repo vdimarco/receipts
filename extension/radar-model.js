@@ -22,8 +22,11 @@
       a.handle.localeCompare(b.handle);
   }
 
-  function merge(previous, urls, roster, nowIso) {
+  function merge(previous, urls, roster, nowIso, snapshot, includeTracked = false) {
     const known = new Set(roster.map(h => h.toLowerCase()));
+    const published = new Set(snapshot?.ids);
+    const unranked = new Set(snapshot?.accounts.filter(a => a.checked < snapshot.minimum).map(a => a.handle.toLowerCase()));
+    const savedIds = new Set();
     const byId = new Map(), profiles = new Map();
     function add(row) {
       if (!row) return;
@@ -44,12 +47,22 @@
     }
     for (const saved of Array.isArray(previous) ? previous : []) {
       const row = entry(saved?.url, saved?.seenAt);
-      if (row && row.id === saved.id && typeof saved.handle === "string" && row.handle.toLowerCase() === saved.handle.toLowerCase()) add(row);
+      if (row && row.id === saved.id && typeof saved.handle === "string" && row.handle.toLowerCase() === saved.handle.toLowerCase()) {
+        add(row);
+        if (row.id) savedIds.add(row.id);
+      }
     }
     for (const url of urls) add(entry(url, nowIso));
     // Radar can expose only the author's profile until a result is opened.
     // Once a status is available, keep just its evidence for this author.
-    const posts = [...byId.values()].filter(row => row && !known.has(row.handle.toLowerCase()));
+    // Never assign a published ID to a new author. Known profiles already
+    // exist on the watchlist, so keep only additional unranked status links.
+    // Switching capture off leaves explicitly saved links intact.
+    const posts = [...byId.values()].filter(row => {
+      if (!row || published.has(row.id)) return false;
+      const key = row.handle.toLowerCase();
+      return !known.has(key) || (unranked.has(key) && (includeTracked || savedIds.has(row.id)));
+    });
     for (const post of posts) profiles.delete(post.handle.toLowerCase());
     for (const [key, row] of profiles) if (!known.has(key)) posts.push(row);
     return posts.sort(newest).slice(0, 2000);
@@ -65,5 +78,21 @@
     return [...accounts.values()].sort((a, b) => b.posts.length - a.posts.length || b.seenAt.localeCompare(a.seenAt));
   }
 
-  globalThis.ReceiptsRadar = { merge, group };
+  function lists(rows, roster, snapshot) {
+    // Reconcile old local storage on extension updates before showing/exporting
+    // links. The snapshot alone determines progress, never local post counts.
+    const saved = merge(rows, [], roster, undefined, snapshot);
+    const groups = group(saved);
+    const known = new Set(roster.map(h => h.toLowerCase()));
+    const discovery = groups.filter(a => !known.has(a.handle.toLowerCase()));
+    const byHandle = new Map(groups.map(g => [g.handle.toLowerCase(), g.posts]));
+    const watchlist = snapshot.accounts.filter(a => a.checked < snapshot.minimum).map(a => ({
+      ...a, posts: byHandle.get(a.handle.toLowerCase()) ?? [],
+      needed: snapshot.minimum - a.checked,
+    })).sort((a, b) => a.needed - b.needed || a.archive - b.archive ||
+      (b.followers ?? 0) - (a.followers ?? 0) || a.handle.localeCompare(b.handle));
+    return { saved, groups, discovery, watchlist };
+  }
+
+  globalThis.ReceiptsRadar = { merge, group, lists };
 })();

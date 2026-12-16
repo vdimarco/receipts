@@ -86,7 +86,7 @@ test("all batches reproduce from pre-publication observations and only distinct 
   expect(new Set(major.map(a => a.handle.toLowerCase())).size).toBeGreaterThanOrEqual(25);
 });
 
-for (const name of ["radar", "supplement"] as const) {
+for (const name of ["radar", "supplement", "financial"] as const) {
   test(name + " prices have contemporaneous USD chart references and never reuse forecast posts", () => {
     type SourcePost = Post & {
       displayedAt?: string; archivedAt?: string; archiveKind?: "post" | "comment"; checks: (Check & { chart: number })[];
@@ -122,7 +122,7 @@ for (const name of ["radar", "supplement"] as const) {
         expect(post.postedAt, label).toBe(postedFromId(post.key)!);
         const recordedAt = name === "radar" ? post.displayedAt : post.archivedAt;
         expect(Math.abs(Date.parse(recordedAt!) - Date.parse(post.postedAt)), label).toBeLessThanOrEqual(1000);
-        if (name === "supplement") {
+        if (name !== "radar") {
           expect(["post", "comment"], label).toContain(post.archiveKind ?? "");
           expect(post, label).not.toHaveProperty("displayedAt");
         } else {

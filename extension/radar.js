@@ -1,11 +1,13 @@
 // Only the worker updates the shortlist. Opening an external link always takes a click.
 (() => {
   const $ = id => document.getElementById(id);
-  const defaults = { radarEnabled: false, radarPosts: [], enabled: true };
+  const defaults = { radarEnabled: false, radarWatch: false, radarPosts: [], enabled: true };
   const toggle = $("radarEnabled");
+  const watchToggle = $("radarWatch");
   const pageSize = 20;
   const number = n => n.toLocaleString("en-US");
-  let settings = { ...defaults }, groups = [], limit = pageSize;
+  const { minimum } = receiptsRadarSnapshot;
+  let settings = { ...defaults }, lists = { saved: [], discovery: [], watchlist: [] }, limit = pageSize, watching = false;
   const element = (tag, text, cls) => {
     const el = document.createElement(tag);
     if (text) el.textContent = text;
@@ -28,25 +30,41 @@
 
   function postRow(post) {
     const row = element("div", "", "post");
+    const review = "https://receipts-blush.vercel.app/live.html#";
+    const encoded = encodeURIComponent(post.url);
     row.append(seen(post.seenAt), link("Post ↗", post.url, "Open post " + post.id),
-      link("Check ↗", "https://receipts-blush.vercel.app/live.html#post=" + encodeURIComponent(post.url),
-        "Review post " + post.id + " in the checker", "check"));
+      link("Check ↗", review + "post=" + encoded, "Review post " + post.id + " in the checker", "check"),
+      link("Contribute ↗", review + "contribute=" + encoded, "Review post " + post.id + " before contributing", "contribute"));
     return row;
   }
 
-  function accountRow({ handle, posts, seenAt }) {
+  function accountRow({ handle, posts, seenAt, checked, archive, needed }) {
     const li = element("li", "", "lead");
     const head = element("div", "", "row");
     const profile = "https://x.com/" + handle;
-    head.append(link("@" + handle + " ↗", profile, "Open @" + handle + " on X"),
-      element("span", posts.length ? number(posts.length) + (posts.length === 1 ? " post" : " posts") : "Profile only"));
+    const search = "https://x.com/search?q=" + encodeURIComponent("from:" + handle +
+      " (BTC OR ETH OR SOL OR XRP OR BNB OR Bitcoin OR Ethereum OR Solana) -filter:retweets") + "&f=live";
+    head.append(link("@" + handle + " ↗", profile, "Open @" + handle + " on X"));
+    if (posts.length || !watching) head.append(element("span", posts.length
+      ? number(posts.length) + (posts.length === 1 ? " link" : " links") : "Profile only"));
+    head.append(link("Find posts ↗", search, "Search crypto posts by @" + handle, "find"));
     li.append(head);
-    if (!posts.length) {
-      const row = element("div", "", "post");
-      const search = "https://x.com/search?q=" + encodeURIComponent("from:" + handle + " (BTC OR ETH OR SOL)") + "&f=live";
-      row.append(seen(seenAt), link("Search posts ↗", search, "Search crypto posts by @" + handle));
+    if (watching) {
+      const row = element("div", "", "progress");
+      const ticks = element("div", "", "ticks");
+      ticks.setAttribute("aria-hidden", "true");
+      for (let n = 0; n < minimum; n++) ticks.append(element("span", "", n < checked ? "filled" : ""));
+      row.append(element("span", checked + "/" + minimum + " checked"), ticks,
+        element("span", needed + (needed === 1 ? " post needed" : " posts needed")));
       li.append(row);
-    } else {
+      if (archive) li.append(element("p", "Includes " + archive + (archive === 1 ? " archive post" : " archive posts") +
+        " attributed by saved handle only.", "archive"));
+    } else if (!posts.length) {
+      const row = element("div", "", "post");
+      row.append(seen(seenAt));
+      li.append(row);
+    }
+    if (posts.length) {
       li.append(postRow(posts[0]));
       if (posts.length > 1) {
         const more = element("details");
@@ -63,43 +81,66 @@
 
   function render() {
     const q = $("query").value.trim().replace(/^@/, "").toLowerCase();
-    const filtered = groups.filter(a => a.handle.toLowerCase().includes(q));
+    $("discover").setAttribute("aria-pressed", String(!watching));
+    $("watch").setAttribute("aria-pressed", String(watching));
+    $("savedFilter").hidden = !watching;
+    const groups = watching ? lists.watchlist : lists.discovery;
+    const savedOnly = watching && $("withLinks").checked;
+    const filtered = groups.filter(a => (!savedOnly || a.posts.length) && a.handle.toLowerCase().includes(q));
     const shown = filtered.slice(0, limit);
     const open = new Set([...$("leads").querySelectorAll("details[open]")].map(el => el.dataset.handle));
     $("leads").replaceChildren(...shown.map(accountRow));
     for (const el of $("leads").querySelectorAll("details")) el.open = open.has(el.dataset.handle);
     $("more").hidden = shown.length >= filtered.length;
-    $("matches").textContent = !groups.length
-      ? "No leads yet. Scan results in X Radar or add public links below."
+    $("matches").textContent = !groups.length && !watching
+      ? "No new authors yet. Browse X Radar with scanning on or add links above."
+      : !shown.length && savedOnly && !q ? "No watchlist links saved yet. Add a post link or include watchlist posts while scanning."
       : !shown.length ? "No matching accounts."
       : "Showing " + number(shown.length) + " of " + number(filtered.length) +
-        (filtered.length === 1 ? " account" : " accounts") + ". Most post links first.";
+        (filtered.length === 1 ? " account" : " accounts") +
+        (watching ? ". Sorted by published checks." : ". Most post links first.");
+  }
+
+  function selectList(next) {
+    watching = next;
+    limit = pageSize;
+    $("query").value = "";
+    $("withLinks").checked = false;
+    render();
   }
 
   function refresh() {
     toggle.checked = settings.radarEnabled;
+    watchToggle.checked = settings.radarWatch;
+    watchToggle.disabled = !settings.radarEnabled;
     $("scanState").classList.toggle("active", settings.radarEnabled && settings.enabled);
     $("scanState").textContent = !settings.enabled ? "Paused. Turn on “Check posts on X” in the Receipts popup to resume."
-      : !settings.radarEnabled ? "Scanning is off. Turn it on to save new handles as you browse X Radar."
-      : "Scanning visible crypto results in X Radar. Open a result in Radar to look for its post link.";
-    groups = ReceiptsRadar.group(settings.radarPosts);
-    $("accounts").textContent = number(groups.length);
-    $("posts").textContent = number(groups.reduce((sum, g) => sum + g.posts.length, 0));
-    $("repeat").textContent = number(groups.filter(g => g.posts.length >= 2).length);
-    $("export").disabled = $("clear").disabled = !groups.length;
+      : !settings.radarEnabled ? "Scanning is off. Add links manually."
+      : settings.radarWatch ? "Saving visible Radar results for new authors and new post links for unranked watchlist accounts."
+      : "Saving visible Radar results for new authors only.";
+    lists = ReceiptsRadar.lists(settings.radarPosts, receiptsRadarRoster, receiptsRadarSnapshot);
+    $("accounts").textContent = number(lists.discovery.length);
+    $("watchCount").textContent = number(lists.watchlist.length);
+    $("posts").textContent = number(lists.saved.filter(row => row.id).length);
+    $("repeat").textContent = number(lists.groups.filter(g => g.posts.length >= 2).length);
+    $("export").disabled = !lists.saved.length;
+    $("clear").disabled = !settings.radarPosts.length;
     render();
   }
 
+  $("discover").onclick = () => selectList(false);
+  $("watch").onclick = () => selectList(true);
+  $("withLinks").onchange = () => { limit = pageSize; render(); };
   $("query").oninput = () => { limit = pageSize; render(); };
   $("more").onclick = () => { limit += pageSize; render(); };
-  toggle.onchange = async () => {
-    toggle.disabled = true;
+  for (const input of [toggle, watchToggle]) input.onchange = async () => {
+    input.disabled = true;
     try {
-      await chrome.storage.local.set({ radarEnabled: toggle.checked });
+      await chrome.storage.local.set({ [input.id]: input.checked });
     } catch {
-      toggle.checked = settings.radarEnabled;
+      input.checked = settings[input.id];
       $("feedback").textContent = "Couldn’t save the scan setting. Try again.";
-    } finally { toggle.disabled = false; }
+    } finally { input.disabled = input === watchToggle && !settings.radarEnabled; }
   };
 
   $("importForm").onsubmit = async event => {
@@ -115,26 +156,28 @@
       const r = await chrome.runtime.sendMessage({ type: "radar-import", urls });
       if (r?.ok) {
         $("urls").value = "";
-        $("feedback").textContent = r.added ? "Added " + number(r.added) + (r.added === 1 ? " link." : " links.")
-          : "No new links. Known handles, duplicates and invalid links are skipped.";
+        if (r.added) {
+          selectList(r.tracked === r.added);
+          if (watching) { $("withLinks").checked = true; render(); }
+          $("feedback").textContent = "Added " + number(r.added) + (r.added === 1 ? " link" : " links") +
+            (watching ? " to the watchlist." : r.tracked ? ", including " + number(r.tracked) + " for the watchlist." : ".");
+        } else $("feedback").textContent = "No new links. Duplicate posts, known profiles, ranked authors and invalid links are skipped.";
       } else $("feedback").textContent = r?.error || "Couldn’t add the links.";
     } catch { $("feedback").textContent = "Couldn’t add the links. Try again."; }
     finally { $("import").disabled = false; }
   };
 
   $("clear").onclick = async () => {
-    if (!confirm("Turn off scanning and clear all Radar leads from this browser? This also clears any hidden by your filter.")) return;
+    if (!confirm("Turn off scanning and clear all saved links in both lists? Published records will stay unchanged.")) return;
     try {
       const r = await chrome.runtime.sendMessage({ type: "radar-clear" });
-      $("feedback").textContent = r?.ok ? "Radar leads cleared." : "Couldn’t clear the shortlist.";
+      if (r?.ok) selectList(false);
+      $("feedback").textContent = r?.ok ? "All saved links cleared." : "Couldn’t clear the shortlist.";
     } catch { $("feedback").textContent = "Couldn’t clear the shortlist. Try again."; }
   };
 
   $("export").onclick = () => {
-    const rows = groups.flatMap(g => g.posts.length ? g.posts : [{
-      handle: g.handle, url: "https://x.com/" + g.handle, id: null, seenAt: g.seenAt,
-    }]);
-    const blob = new Blob([JSON.stringify(rows, null, 2) + "\n"], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(lists.saved, null, 2) + "\n"], { type: "application/json" });
     const anchor = document.createElement("a");
     anchor.download = "receipts-radar.json";
     anchor.href = URL.createObjectURL(blob);
