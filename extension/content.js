@@ -1,4 +1,4 @@
-// Finds posts on X, asks the local Receipts server to check their numbers,
+// Finds posts on X, asks the selected Receipts server to check their numbers,
 // and marks each claim in place. All page changes use text nodes, never HTML from the server.
 (() => {
   const LABEL = { checks: "Checks out", off: "Off", unknown: "Can't check", vague: "Opinion, not data" };
@@ -17,24 +17,27 @@
   // What the status pill shows.
   const stat = { checked: 0, marked: 0, server: "unknown" };
 
-  chrome.storage.local.get({ enabled: true }, (v) => {
+  let hosted = false, generation = 0;
+  chrome.storage.local.get({ enabled: true, hosted: false }, v => {
     enabled = v.enabled;
+    hosted = v.hosted;
     pill();
-    health();
-    if (enabled) scan();
+    if (enabled) { health(); scan(); }
   });
-  chrome.storage.onChanged.addListener((c) => {
-    if (!c.enabled) return;
-    enabled = c.enabled.newValue;
-    if (!enabled) {
-      for (const job of queue.splice(0)) results.delete(job.key);
-      hideTip();
-      document.querySelectorAll(".rcpt-bar,.rcpt-badge").forEach((n) => n.remove());
-      document.querySelectorAll(".rcpt").forEach((n) => n.replaceWith(...n.childNodes));
-    } else {
-      health();
-      scan();
-    }
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area !== "local" || (!c.enabled && !c.hosted)) return;
+    if (c.enabled) enabled = c.enabled.newValue;
+    if (c.hosted) hosted = !!c.hosted.newValue;
+    // Invalidate callbacks and discard queued work before changing destinations.
+    generation++;
+    busy = false;
+    queue.length = 0;
+    for (const [key, r] of results) if (c.hosted || r.state === "pending") results.delete(key);
+    if (c.hosted) Object.assign(stat, { checked: 0, marked: 0, server: "unknown" });
+    hideTip();
+    document.querySelectorAll(".rcpt-bar,.rcpt-badge").forEach(n => n.remove());
+    document.querySelectorAll(".rcpt").forEach(n => n.replaceWith(...n.childNodes));
+    if (enabled) { health(); scan(); }
     pill();
   });
 
@@ -60,10 +63,11 @@
     const pending = queue.length + (busy ? 1 : 0);
     let state, text;
     if (!enabled) [state, text] = ["off", "Paused"];
-    else if (stat.server === "down") [state, text] = ["down", "Server offline · run: bun run src/server.ts"];
+    else if (stat.server === "down") [state, text] = ["down", hosted ? "Hosted checker unavailable" : "Server offline · run: bun run src/server.ts"];
     else if (pending) [state, text] = ["busy", `Checking ${pending} post${pending === 1 ? "" : "s"}…`];
     else if (stat.checked) [state, text] = ["ok", `${stat.checked} checked · ${stat.marked} with numbers`];
     else [state, text] = ["ok", "On · watching for crypto posts"];
+    if (hosted && enabled) text = "Hosted · " + text;
     // Touch the page only when something changed: every change wakes the MutationObserver, which calls scan(),
     // which calls pill() again, and an unconditional write would loop forever and freeze the tab.
     if (pillEl.dataset.state === state && pillEl.dataset.text === text) return;
@@ -80,7 +84,9 @@
     stat.server = "up";
   }
   function health() {
-    chrome.runtime.sendMessage({ type: "health" }, (res) => {
+    const current = generation;
+    chrome.runtime.sendMessage({ type: hosted ? "hosted-health" : "health" }, (res) => {
+      if (current !== generation) return;
       if (!chrome.runtime.lastError && res?.ok) {
         connected();
         scan();
@@ -380,6 +386,53 @@
     textEl.after(bar);
   }
 
+  // A hosted result is for a public status ID. Its excerpt may differ from the
+  // DOM, so show the comparison under the post without attaching marks to text.
+  const cryptoTerms = /\$[a-z][a-z0-9]{1,14}\b|\b(?:crypto|bitcoin|ethereum|solana|btc|eth|sol|xrp|bnb|doge|hype|usdt|usdc|defi|altcoins?|memecoins?|fdv)\b/i;
+  function canShare(textEl, text, url) {
+    if (!url || !/\/status\/[1-9]\d{14,19}$/.test(url) || !/\d/.test(text) || !cryptoTerms.test(text)) return false;
+    if (document.hidden || /^\/(?:messages|i\/chat|chat)(?:\/|$)/.test(location.pathname) ||
+        textEl.closest('article')?.querySelector('[data-testid="icon-lock"],[aria-label*="protected" i]')) return false;
+    const rect = textEl.getBoundingClientRect();
+    return rect.height > 0 && rect.width > 0 && rect.bottom > 0 && rect.top < innerHeight &&
+      rect.left < innerWidth && rect.right > 0 && getComputedStyle(textEl).visibility === "visible";
+  }
+
+  function renderHosted(textEl, { mode, record }) {
+    const bar = el("div", "rcpt-bar rcpt-hosted");
+    const head = el("div", "rcpt-head");
+    head.append(el("b", "rcpt-brand", "Receipts"), el("span", "rcpt-dim", mode === "archive" ? "Archived post" : "Public post"));
+    if (record.held) head.append(el("span", "rcpt-chip rcpt-chip-checks", "✓ " + record.held + " matched"));
+    if (record.off) head.append(chip("off", record.off));
+    bar.append(head);
+    const labels = { price: "price", market_cap: "market cap", volume: "volume", change: "move" };
+    const numeric = n => n.toLocaleString("en-US", { maximumSignificantDigits: 7 });
+    const times = new Set();
+    for (const e of record.evidence) {
+      if (!["off", "checks"].includes(e.status) || !Number.isFinite(e.claim) || !Number.isFinite(e.observed)) continue;
+      const value = n => e.kind === "change" ? numeric(n) + "%" : "$" + numeric(n);
+      const metric = [e.token, e.window, labels[e.kind] || e.kind].filter(Boolean).join(" ");
+      const direction = e.cmp === "gte" ? "≥" : e.cmp === "lte" ? "≤" : "";
+      const row = el("div", "rcpt-row");
+      row.append(el("b", "", ICON[e.status] + " " + metric + " "), direction + value(e.claim) + " claimed · " + value(e.observed) + " observed");
+      if (e.shorthand) row.append(" · USD assumed");
+      if (e.reviewed) row.append(" · reviewed");
+      bar.append(row);
+      if (e.observedAt) times.add(utc(e.observedAt));
+    }
+    const skipped = record.unknown + record.opinion;
+    if (skipped) bar.append(el("div", "rcpt-row rcpt-dim", skipped + (skipped === 1 ? " claim" : " claims") + " unscored"));
+    const credits = el("div", "rcpt-credits");
+    const source = el("a", "", "CoinGecko");
+    source.href = "https://www.coingecko.com/en/api";
+    source.target = "_blank";
+    source.rel = "noopener noreferrer";
+    credits.append(source, el("span", "rcpt-dim", [...times].join(" · ")));
+    if (times.size) bar.append(credits);
+    bar.addEventListener("click", event => event.stopPropagation());
+    textEl.after(bar);
+  }
+
   // ---- finding posts ----
   function scan() {
     if (!enabled) return;
@@ -403,7 +456,7 @@
       }
       if (!WORTH.test(text)) continue;
       let r = results.get(key);
-      if (r?.url && !r.noted && /Readers added context/i.test(art.textContent)) {
+      if (!hosted && r?.url && !r.noted && /Readers added context/i.test(art.textContent)) {
         r.noted = true;
         chrome.runtime.sendMessage({ type: "note", url: r.url }, (res) => {
           if (!chrome.runtime.lastError && res?.ok) syncAccount(res.body.account);
@@ -412,6 +465,9 @@
       if (textEl.nextElementSibling?.classList.contains("rcpt-bar")) continue;
       drawn.set(textEl, key);
       if (!r) {
+        // In hosted mode admit one visible link at a time. Re-evaluate the
+        // viewport after each result, never upload an offscreen backlog.
+        if (hosted && (busy || queue.length || !canShare(textEl, text, url))) continue;
         if (text.length > 2000) {
           failedCard(textEl, "This post exceeds the 2,000 character limit. No check was saved.");
           continue;
@@ -419,10 +475,11 @@
         if (queue.length >= MAX_QUEUE) continue;
         r = { id: nextId++, state: "pending", url };
         results.set(key, r);
-        queue.push({ key, text, postedAt, url });
+        queue.push(hosted ? { key, url } : { key, text, postedAt, url });
       }
       if (r.state === "pending") placeholder(textEl, r.id);
       else if (r.state === "failed") failedCard(textEl, r.error, r.retryable ? key : undefined);
+      else if (hosted) renderHosted(textEl, r.body);
       // A post with a cashtag but no number to check (often a quoted post) gets no card.
       else if (r.body.result.verdicts.length || r.body.forecasts?.length) {
         render(textEl, r.body, r);
@@ -459,10 +516,22 @@
     busy = true;
     const job = queue.shift();
     pill();
-    chrome.runtime.sendMessage({ type: "check", text: job.text, postedAt: job.postedAt, url: job.url }, (res) => {
+    const current = generation;
+    const message = hosted ? { type: "hosted-check", url: job.url }
+      : { type: "check", text: job.text, postedAt: job.postedAt, url: job.url };
+    chrome.runtime.sendMessage(message, (res) => {
+      const failed = chrome.runtime.lastError;
+      if (current !== generation) return;
       busy = false;
       const r = results.get(job.key);
-      if (!chrome.runtime.lastError && res?.ok && res.body?.result) {
+      const record = res?.body?.record;
+      if (hosted && !failed && res?.ok && ["archive", "public"].includes(res.body.mode) &&
+          record?.id === job.url.split("/").pop() && record.handle?.toLowerCase() === handleOf(job.url)?.toLowerCase()) {
+        connected();
+        stat.checked++;
+        if (record.held + record.off) stat.marked++;
+        Object.assign(r, { state: "done", body: res.body });
+      } else if (!hosted && !failed && res?.ok && res.body?.result) {
         connected();
         stat.checked++;
         if (res.body.result.verdicts.length) stat.marked++;
@@ -470,8 +539,8 @@
         if (res.body.forecasts?.length) r.text = job.text;
         syncAccount(res.body.account);
       } else {
-        r.error = res?.body?.error;
-        r.retryable = res?.status === 429 || res?.status >= 500;
+        r.error = res?.body?.error || (hosted ? "Couldn’t confirm this public post." : undefined);
+        r.retryable = (hosted && !res?.status) || res?.status === 429 || res?.status >= 500;
         if (r.error) connected();
         else stat.server = "down";
         r.state = "failed";
@@ -488,6 +557,15 @@
       if (!enabled) pill();
     });
   }
+
+  let scrollTimer;
+  function visibleChanged() {
+    if (!hosted || !enabled) return;
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(scan, 180);
+  }
+  window.addEventListener("scroll", visibleChanged, { passive: true });
+  document.addEventListener("visibilitychange", visibleChanged);
 
   // Batch X's bursts of DOM updates. Scanning reads layout through innerText.
   let scheduled = false;

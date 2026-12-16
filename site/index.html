@@ -14,6 +14,13 @@
   <link rel="stylesheet" href="site.css">
   <style>
     nav.wrap { flex-wrap: wrap; row-gap: 12px; }
+    nav a[href="live.html"] { color: var(--mint); }
+    #install .privacy { margin-top: 1.65rem; font-size: .95rem; line-height: 1.55; }
+    #chrome ol { padding-left: 1.4em; margin: 0; }
+    #chrome li + li { margin-top: .65em; }
+    #chrome li::marker { color: var(--mint); font-weight: 700; }
+    #chrome .local { border-top: 1px solid var(--rule); padding-top: 1em; margin-bottom: .65em; }
+    #chrome p a, #offline p a { display: inline; margin: 0; }
     @media (max-width: 850px) { nav .repo { display: none; } }
     @media (min-width: 601px) and (max-width: 730px) {
       nav.wrap { gap: 16px; font-size: .9rem; }
@@ -23,7 +30,6 @@
       nav.wrap { justify-content: space-between; }
       nav .brand { order: -2; flex: 1 0 65%; }
       nav .setup { order: -1; }
-      nav a[href="live.html"] { color: var(--mint); }
     }
   </style>
   <script defer src="site.js"></script>
@@ -184,9 +190,10 @@
     <section id="install" class="split">
       <div>
         <h2>Try it in Chrome.</h2>
-        <p>Install <a href="https://bun.sh">Bun 1.4+</a> and unzip the project. Run the command in the project folder.</p>
+        <p>Check posts as you scroll, or <a href="live.html">try the checker</a> without installing anything.</p>
         <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-live.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
         <a class="guide" href="https://github.com/vdimarco/receipts/tree/codex/receipts-live#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <p class="privacy"><strong>What gets shared?</strong> Hosted checks send Receipts only the URLs of visible crypto posts on X. These links can reveal what you read. The extension sends no post text or cookies. These checks stay out of the public feed and rankings.</p>
       </div>
       <div class="terminal">
         <div class="modes" hidden>
@@ -197,11 +204,17 @@
           </button>
         </div>
         <div id="chrome">
+          <ol>
+            <li>Download and unzip the project. In desktop Chrome, open <samp>chrome://extensions</samp> and turn on <strong>Developer mode</strong>.</li>
+            <li>Click <strong>Load unpacked</strong> and select the <samp>extension/</samp> folder inside the project.</li>
+            <li>To start without Bun, open the Receipts popup, turn on <strong>Use hosted checks</strong> and grant access. Open or reload X.</li>
+          </ol>
+          <p class="local"><strong>Run locally (default)</strong> · Skip step 3. Install <a href="https://bun.sh">Bun 1.4+</a> and run this in the project folder.</p>
           <code>bun run start</code>
-          <p>Leave the server running. In desktop Chrome, open <code>chrome://extensions</code>. Enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select the <code>extension</code> folder. Open or reload X.</p>
-          <p>A CoinGecko key and Solana wallet are optional.</p>
+          <p>Leave the server running and reload X. A CoinGecko key and Solana wallet are optional.</p>
         </div>
         <div id="offline">
+          <p>Unzip the project, install <a href="https://bun.sh">Bun 1.4+</a> and run this in the project folder.</p>
           <code>bun run demo</code>
           <p>Replay the rankings, dated forecasts and two market cap checks offline. No API key, X login or wallet needed.</p>
           <a href="https://github.com/vdimarco/receipts/blob/codex/receipts-live/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>

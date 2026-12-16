@@ -60,6 +60,14 @@ In the extension, select **Check forecast** on a supported dated USD target. Eac
 
 ## Run it
 
+### Check visible posts without a local server
+
+[Download the project](https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-live.zip) and unzip it. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the `extension/` folder. In the Receipts popup, turn on **Use hosted checks** and grant access. Open or refresh X. The extension shows comparisons under visible posts as you scroll.
+
+Hosted mode is optional. It sends eligible post links to Receipts, which can reveal what you read. It sends no post text or browser cookies. Each link includes the post author’s handle and status ID. The service uses saved evidence for archived posts and requests public excerpts from X for other links. Incomplete or ambiguous excerpts can be unavailable. These checks never affect rankings. Disable the toggle to remove site access. The local option below supports inline marks, saved records, voting and forecasts.
+
+### Run the local server
+
 Use [Bun 1.4 or later](https://bun.sh). There are no runtime packages to install.
 
 ```bash
@@ -82,7 +90,7 @@ The card can show the price, 24-hour move, market cap, distance from the all-tim
 bun run src/cli.ts '$SOL mcap is at $34B. $HYPE mcap is $18B.' --posted-at 2026-12-12T09:21:17Z
 ```
 
-The CLI and server make live requests and write results and call ledgers to `out/`. The extension sends matching text, publication time and link to the local server at port 8787. Receipts keeps the files until you remove them. Leave the wallet unset to skip publishing Solana memos.
+The CLI and server make live requests and write results and call ledgers to `out/`. In local mode the extension sends matching text, publication time and link to the local server at port 8787. Receipts keeps the files until you remove them. Leave the wallet unset to skip publishing Solana memos.
 
 ### Grade many accounts at once
 

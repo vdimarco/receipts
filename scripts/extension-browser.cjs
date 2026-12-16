@@ -149,6 +149,48 @@ async function main() {
     await forecast.evaluate(element => element.closest(".rcpt-bar").remove());
     await forecast.getByText("Hit", { exact: true }).waitFor();
 
+    // Exercise the opt-in on a visible post. Keep the real message path and mock only
+    // Chrome's permission prompt and the hosted API, leaving local checks on loopback.
+    const hosted = popup.locator("#hosted");
+    assert.equal(await hosted.isChecked(), false);
+    const id = "1800000000000000000";
+    const url = "https://x.com/publiccheck/status/" + id;
+    await worker.evaluate(({ id, url }) => {
+      const local = fetch;
+      chrome.permissions.contains = async () => true;
+      self.hostedChecks = [];
+      self.fetch = async (input, init) => {
+        const target = new URL(input);
+        if (target.hostname === "127.0.0.1") return local(input, init);
+        if (target.pathname === "/api/health") return Response.json({ ok: true, state: "standby" });
+        if (target.pathname !== "/api/check" || init?.method !== "POST") throw Error("Unexpected request");
+        self.hostedChecks.push(JSON.parse(init.body));
+        const postedAt = "2024-06-10T03:00:17.039Z";
+        return Response.json({ mode: "public", record: {
+          handle: "publiccheck", id, url, postedAt, checkedAt: "2024-06-10T03:02:00.000Z",
+          held: 1, off: 0, unknown: 0, opinion: 0,
+          evidence: [{ token: "$BTC", claim: 48000, kind: "price", observed: 47800, observedAt: postedAt, status: "checks", sources: [] }],
+        } });
+      };
+    }, { id, url });
+    await popup.evaluate(() => { chrome.permissions.request = async () => true; });
+    await feed.route(url, route => route.fulfill({ contentType: "text/html", body:
+      `<article><a href="${url}">Now</a><div lang="en">$BTC at $48,000</div></article>` }));
+    await feed.goto(url);
+    const localAccount = feed.locator(".rcpt-account").filter({ hasText: "@publiccheck" });
+    await localAccount.waitFor();
+    await hosted.check();
+    await popup.getByText("Connected · Hosted checks").waitFor();
+    await feed.bringToFront();
+    const receipt = feed.locator(".rcpt-hosted");
+    await receipt.waitFor();
+    assert.match(await receipt.innerText(), /✓ \$BTC price \$48,000 claimed · \$47,800 observed/);
+    assert.equal(await feed.locator(".rcpt-account, .rcpt-badge").count(), 0);
+    await hosted.uncheck();
+    await localAccount.waitFor();
+    assert.equal(await receipt.count(), 0);
+    assert.deepEqual(await worker.evaluate(() => self.hostedChecks), [{ url }]);
+
     // Judges can explore a downloaded copy without X, a server or API credentials.
     const site = await browser.newPage();
     const requests = [];
