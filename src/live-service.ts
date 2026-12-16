@@ -144,7 +144,10 @@ export async function liveService(opts: Options) {
     const origin = req.headers.get("origin");
     const same = origin === new URL(req.url).origin;
     const local = /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin ?? "");
-    if (origin && !same && !local && origin !== publicOrigin) return error("Use the Receipts website.", 403);
+    // Unpacked Chrome extension IDs vary by device. This read-only public
+    // interface accepts no cookies, wallet operations or operator credentials.
+    const extension = /^chrome-extension:\/\/[a-p]{32}$/.test(origin ?? "");
+    if (origin && !same && !local && !extension && origin !== publicOrigin) return error("Use the Receipts website.", 403);
     const res = await route(req).catch(() => error("This check is temporarily unavailable. Try again in a minute.", 503));
     if (origin) res.headers.set("access-control-allow-origin", origin);
     res.headers.set("access-control-allow-methods", "GET, POST, OPTIONS");

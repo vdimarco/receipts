@@ -97,6 +97,9 @@ test("the hosted website can preflight and invalid requests never reach a provid
     const preflight = await api("check", undefined, site, {}, "OPTIONS");
     expect(preflight.status).toBe(204);
     expect(preflight.headers.get("access-control-allow-origin")).toBe(site);
+    const extension = "chrome-extension://" + "a".repeat(32);
+    expect((await api("health", undefined, extension)).headers.get("access-control-allow-origin")).toBe(extension);
+    expect((await api("health", undefined, extension + ".example.org")).status).toBe(403);
     expect((await api("health")).headers.get("cache-control")).toBe("no-store");
     expect((await api("check", { url }, "https://unrelated.test")).status).toBe(403);
     expect((await api("check", { text: "no" }, site, { "content-type": "text/plain" })).status).toBe(415);
