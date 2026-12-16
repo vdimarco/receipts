@@ -217,12 +217,17 @@ async function main() {
       await site.locator("#home").click();
     }
     await site.getByRole("link", { name: "Set up", exact: true }).click();
-    await site.locator("#offline").waitFor();
-    await site.getByRole("button", { name: "Chrome extension" }).click();
+    await site.locator("#chrome").waitFor();
     assert.equal(await site.locator("#chrome > code").textContent(), "bun run start");
     assert.equal(await site.locator("#offline").isVisible(), false);
     await site.getByRole("button", { name: "Offline demo" }).click();
+    await site.locator("#offline").waitFor();
     assert.equal(await site.locator("#offline > code").textContent(), "bun run demo");
+    await site.getByRole("link", { name: "Set up the Chrome extension" }).click();
+    await site.locator("#chrome").waitFor();
+    assert.equal(await site.getByRole("button", { name: "Chrome extension" }).getAttribute("aria-pressed"), "true");
+    await site.reload();
+    await site.locator("#chrome").getByText("Load unpacked").waitFor();
     await site.getByRole("link", { name: "Leaderboard", exact: true }).click();
     await site.locator("#board .account").first().waitFor();
     const records = await site.evaluate(() => leaderboardData.accounts.map(({ handle, group, checked, clean, rank, score, reach, held, off }) =>

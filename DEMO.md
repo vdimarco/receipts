@@ -4,7 +4,9 @@
 
 Receipts compared 1,439 numbers on X with CoinGecko. **203 fell outside tolerance (14.1%)** and 1,236 held up. Of the checked posts, 955 passed every check and 186 had at least one miss.
 
-[Watch the narrated demo](https://youtu.be/sW6LCJ6bQN8) · [Open Receipts](https://receipts-blush.vercel.app) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html)
+[Watch the Chrome extension in action](https://youtu.be/fG-YlhBxPXY) · [Open Receipts](https://receipts-blush.vercel.app) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html)
+
+The video shows the unpacked Chrome extension replaying excerpts from a saved X post with archived CoinGecko responses. [Set up the extension](https://receipts-blush.vercel.app/#install) to check posts as you scroll. The [original hackathon video](https://youtu.be/sW6LCJ6bQN8) and [submitted release](https://github.com/vdimarco/receipts/tree/9e2f259e086eec3ae6e21ed2936f773877e62868) remain available.
 
 ## 1. Inspect a miss
 

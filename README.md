@@ -6,7 +6,7 @@ Receipts is a Chrome extension that checks prices, moves and market caps as you 
 
 Of 1,439 numbers checked against CoinGecko, **203 fell outside tolerance (14.1%)** and 1,236 held up. Across the checked posts, 955 passed every check and 186 had at least one miss.
 
-[Watch the narrated demo](https://youtu.be/sW6LCJ6bQN8) · [Try Receipts](https://receipts-blush.vercel.app) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) · [Replay offline](DEMO.md) · [Run locally](#run-it)
+[Watch the Chrome extension in action](https://youtu.be/fG-YlhBxPXY) · [Set up the extension](https://receipts-blush.vercel.app/#install) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) · [Replay offline](DEMO.md) · [Run locally](#run-it)
 
 ## One post, two market caps
 

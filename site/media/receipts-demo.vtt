@@ -1,76 +1,73 @@
 WEBVTT
 
-00:00.120 --> 00:03.120
-Receipts tracks 536 accounts on X.
+00:00.135 --> 00:03.170
+What if you could fact-check crypto Twitter as you scroll?
 
-00:03.470 --> 00:06.190
-We scanned 1,918 posts,
+00:03.550 --> 00:05.370
+Receipts is a Chrome extension
 
-00:06.300 --> 00:09.520
-checked 1,141 against CoinGecko,
+00:05.380 --> 00:07.930
+that checks the numbers right inside a post.
 
-00:09.700 --> 00:11.490
+00:08.240 --> 00:10.480
+Hover over Solana’s market cap.
+
+00:10.660 --> 00:12.760
+The post says $34 billion.
+
+00:13.030 --> 00:16.330
+CoinGecko showed $34.32 billion.
+
+00:16.620 --> 00:17.780
+That checks out.
+
+00:18.150 --> 00:19.580
+Now hover over HYPE.
+
+00:19.810 --> 00:20.980
+$18 billion?
+
+00:21.120 --> 00:23.000
+The last reading before the post
+
+00:23.010 --> 00:24.420
+was fourteen and a quarter.
+
+00:24.610 --> 00:27.770
+That’s a $3.75 billion gap.
+
+00:28.030 --> 00:30.330
+Open Sources to see the evidence.
+
+00:30.520 --> 00:33.310
+We tracked 536 accounts,
+
+00:33.430 --> 00:36.120
+scanned 1,918 posts,
+
+00:36.390 --> 00:38.440
+checked 1,141,
+
+00:38.520 --> 00:40.470
 and ranked 41 accounts.
 
-00:11.800 --> 00:14.550
-One in seven figures fell outside tolerance.
+00:40.690 --> 00:43.770
+Open the leaderboard to see where each account missed.
 
-00:14.640 --> 00:15.890
-Take this post.
-
-00:16.080 --> 00:17.620
-Solana’s market cap?
-
-00:17.730 --> 00:19.360
-$34 billion.
-
-00:19.820 --> 00:21.610
-That’s within one percent.
-
-00:21.970 --> 00:23.340
-But look at HYPE.
-
-00:23.540 --> 00:25.270
-The post says $18 billion.
-
-00:25.690 --> 00:27.660
-The last reading before publication?
-
-00:27.950 --> 00:29.650
-Fourteen and a quarter.
-
-00:29.910 --> 00:32.940
-A gap of $3.75 billion.
-
-00:33.430 --> 00:36.320
-41 accounts qualified for the leaderboard.
-
-00:36.590 --> 00:38.990
-Open any record to see the evidence.
-
-00:39.530 --> 00:41.570
+00:43.960 --> 00:46.110
 Predictions get a separate test.
 
-00:41.930 --> 00:44.430
-Would Bitcoin fall below $60,000?
+00:46.350 --> 00:49.010
+Did Bitcoin fall below $60,000?
 
-00:44.890 --> 00:46.990
-On November 20th, it did.
+00:49.380 --> 00:51.350
+Yes, on November 20th.
 
-00:47.350 --> 00:48.980
-Of five dated calls,
+00:51.470 --> 00:54.560
+You can even verify a saved check on Solana.
 
-00:49.000 --> 00:50.740
-one hit, three missed,
+00:54.800 --> 00:56.360
+Try the Chrome extension.
 
-00:50.810 --> 00:52.320
-and one was still open.
-
-00:52.730 --> 00:55.520
-You can even verify a saved result on Solana.
-
-00:55.810 --> 00:56.980
-Pick a post.
-
-00:57.020 --> 00:58.580
-Check the receipts.
+00:56.450 --> 00:58.850
+Run it locally and check the receipts.

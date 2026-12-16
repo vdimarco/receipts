@@ -151,7 +151,9 @@ section { padding-block: var(--section); }
 #demo { align-items: center; padding-block: calc(var(--section) * .77); }
 #demo h2 { font-size: clamp(2rem, 3.8vw, 3.65rem); }
 video { display: block; width: 100%; height: auto; background: #060807; border: 1px solid #465152; border-radius: 12px; }
-.transcript { margin-top: 1.25rem; }
+.demo-setup { display: inline-block; margin-top: 1.2em; font-weight: 650; }
+.transcript { margin-top: .8rem; }
+.transcript:not([open]) summary { color: var(--muted); }
 .transcript summary { display: inline-flex; align-items: center; gap: .7em; color: var(--mint); font-weight: 550; }
 .transcript summary::after {
   content: ""; display: inline-block; width: .44em; height: .44em; border: solid var(--mint);
@@ -261,6 +263,10 @@ footer .brand { font-size: 1.45rem; }
   .hero > div:first-child > p { margin-top: .8em; font-size: 1rem; }
   .actions { margin-top: 14px; }
   .coverage { padding-block: 14px; row-gap: 12px; }
+  #install { padding-top: 24px; gap: 20px; }
+  #install .download, #install .guide { display: inline-block; margin-top: .8rem; font-size: .95rem; }
+  #install .download { margin-right: .8rem; }
+  #install .terminal p { font-size: .92rem; line-height: 1.45; }
 }
 @media (max-width: 455px) {
   nav a[href="#how"] { display: none; }

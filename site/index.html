@@ -40,7 +40,7 @@
     <a href="#how">How it works</a>
     <a href="leaderboard.html">Leaderboard</a>
     <a href="forecasts.html">Forecasts</a>
-    <a class="repo" href="https://github.com/vdimarco/receipts/tree/codex/long-tail-2026">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a class="repo" href="https://github.com/vdimarco/receipts/tree/codex/receipts-chrome-demo">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
     <a class="setup" href="#install">Set up</a>
   </nav>
   <main class="wrap">
@@ -129,16 +129,18 @@
     <section class="split" id="demo">
       <div>
         <h2>See it in your feed.</h2>
-        <p>Hover or focus a highlighted price, move or market cap on X. Open the sources below the post to trace the comparison back to CoinGecko.</p>
+        <p>Hover over a highlighted number on X or focus it with your keyboard. See how it compares with CoinGecko’s reading at the time.</p>
+        <a class="demo-setup" href="#install">Set up the Chrome extension <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v19m-8-8 8 8 8-8"/></svg></a>
         <details class="transcript">
           <summary>Demo highlights</summary>
+          <p>At 09:21 UTC, <a href="media/havochl.png">one post</a> put Solana’s market cap at $34B and Hyperliquid’s at $18B. CoinGecko’s last readings at 09:00 put Solana within tolerance and Hyperliquid $3.75B below the claim.</p>
           <p>We tracked 536 accounts, scanned 1,918 posts and checked 1,141 of them against CoinGecko. Each of the <a href="leaderboard.html?record=ranked">41 ranked accounts</a> had at least 10 checked posts.</p>
           <p>Across 1,439 figures, 203 fell outside tolerance. Those misses came from 186 posts. The other 955 checked posts were clean.</p>
-          <p>At 09:21 UTC, <a href="media/havochl.png">one post</a> put Solana’s market cap at $34B and Hyperliquid’s at $18B. CoinGecko’s last readings at 09:00 put Solana within tolerance and Hyperliquid $3.75B below the claim.</p>
           <p>Of five <a href="forecasts.html">dated forecasts</a>, one hit, three missed and one remained open on December 15. The first hourly reading below the $60,000 Bitcoin target was $59,402.03 on November 20. A prediction without a deadline stays unscored. Forecasts never affect account rankings.</p>
+          <p><a href="https://youtu.be/sW6LCJ6bQN8">Watch the original hackathon submission</a></p>
         </details>
       </div>
-      <video width="1280" height="720" poster="media/poster.jpg" controls preload="none" playsinline aria-label="Receipts on X, one-minute narrated demo">
+      <video width="1280" height="720" poster="media/poster.jpg" controls preload="none" playsinline aria-label="Receipts Chrome extension on X, one-minute narrated walkthrough">
         <source src="media/receipts-demo.mp4" type="video/mp4">
         <source src="media/receipts-demo.webm" type="video/webm">
         <track kind="captions" src="media/receipts-demo.vtt" srclang="en" label="English">
@@ -181,27 +183,28 @@
 
     <section id="install" class="split">
       <div>
-        <h2>Try Receipts.</h2>
-        <p>Unzip the project and open a terminal in its folder. With <a href="https://bun.sh">Bun 1.4+</a> installed, run the command for your chosen demo.</p>
-        <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/long-tail-2026.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
-        <a class="guide" href="https://github.com/vdimarco/receipts/tree/codex/long-tail-2026#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <h2>Try it in Chrome.</h2>
+        <p>Install <a href="https://bun.sh">Bun 1.4+</a> and unzip the project. Run the command in the project folder.</p>
+        <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-chrome-demo.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
+        <a class="guide" href="https://github.com/vdimarco/receipts/tree/codex/receipts-chrome-demo#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
       </div>
       <div class="terminal">
         <div class="modes" hidden>
-          <button aria-pressed="true" aria-controls="offline">Offline demo</button>
-          <button aria-pressed="false" aria-controls="chrome">Chrome extension</button>
+          <button aria-pressed="true" aria-controls="chrome">Chrome extension</button>
+          <button aria-pressed="false" aria-controls="offline">Offline demo</button>
           <button id="copy" aria-label="Copy command" title="Copy command">
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="3"/><path d="M8 4V3h10a3 3 0 0 1 3 3v10h-1"/></svg>
           </button>
         </div>
+        <div id="chrome">
+          <code>bun run start</code>
+          <p>Leave the server running. In desktop Chrome, open <code>chrome://extensions</code>. Enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong> and select the <code>extension</code> folder. Open or reload X.</p>
+          <p>A CoinGecko key and Solana wallet are optional.</p>
+        </div>
         <div id="offline">
           <code>bun run demo</code>
           <p>Replay the rankings, dated forecasts and two market cap checks offline. No API key, X login or wallet needed.</p>
-          <a href="https://github.com/vdimarco/receipts/blob/codex/long-tail-2026/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>
-        </div>
-        <div id="chrome">
-          <code>bun run start</code>
-          <p>Open <code>chrome://extensions</code> and enable Developer mode. Choose <strong>Load unpacked</strong>, select the <code>extension</code> folder and open X. A CoinGecko key and Solana wallet are optional.</p>
+          <a href="https://github.com/vdimarco/receipts/blob/codex/receipts-chrome-demo/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
         <span id="feedback" role="status"></span>
       </div>
@@ -210,7 +213,7 @@
   <footer class="wrap">
     <a class="brand" href="#top"><img src="brand.svg" width="25" height="25" alt="">Receipts</a>
     <span>Long Tail hackathon · <a href="https://www.coingecko.com/en/api">CoinGecko API</a> × Superteam</span>
-    <a href="https://github.com/vdimarco/receipts/tree/codex/long-tail-2026">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a href="https://github.com/vdimarco/receipts/tree/codex/receipts-chrome-demo">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
   </footer>
 </body>
 </html>
