@@ -7,6 +7,7 @@
     "test:browser": "bun run scripts/test-extension.ts",
     "typecheck": "tsc --noEmit --strict --module preserve --moduleResolution bundler --allowImportingTsExtensions --target ESNext --skipLibCheck --types bun src/*.ts test/*.ts scripts/*.ts",
     "demo": "bun run scripts/demo.ts",
+    "live": "bun run scripts/live.ts",
     "build:study": "bun run scripts/build-study.ts",
     "build:leaderboard": "bun run scripts/build-leaderboard.ts",
     "start": "bun run src/server.ts",

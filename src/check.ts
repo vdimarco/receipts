@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseClaims, type Claim } from "./claims.ts";
-import { CoinGecko, type CgConfig, type MarketWide } from "./coingecko.ts";
+import { CoinGecko, observationTime, type CgConfig, type MarketWide } from "./coingecko.ts";
 import type { Fig } from "./fig.ts";
 import { Ledger, realDeps, type Deps } from "./ledger.ts";
 import { memoV2, receiptCluster, resultHash, writeReceipt, type ReceiptOut } from "./receipt.ts";
@@ -21,6 +21,8 @@ export interface CheckInput {
 
 export interface CheckConfig {
   cg: CgConfig;
+  /** Opt in to the numeric comparison for consumers that discard the prose. */
+  includeObserved?: boolean;
   solanaRpc?: string;
   receipt?: { keypairPath: string; rpcUrl?: string };
   outDir?: string;
@@ -40,6 +42,9 @@ export interface SourceOut {
 
 export interface VerdictOut {
   kind: Claim["kind"];
+  /** Primary figure in the claim's units. For ATH this is percent from the high. */
+  observed?: number;
+  observedAt?: string;
   token?: string;
   /** "market" when the claim is about the whole crypto market. */
   scope?: "market";
@@ -153,6 +158,8 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
     counts,
     verdicts: verdicts.map((v) => ({
       kind: v.claim.kind,
+      ...(cfg.includeObserved && (v.status === "checks" || v.status === "off") && v.figs.length
+        ? { observed: v.figs[0].v, observedAt: observationTime(v.figs[0], ledger.calls) } : {}),
       token: v.claim.token ? (v.claim.token.kind === "ticker" ? `$${v.claim.token.ref}` : v.claim.token.ref) : undefined,
       scope: v.claim.scope,
       olderData: v.olderData || undefined,

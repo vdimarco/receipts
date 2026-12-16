@@ -290,3 +290,29 @@ export function parsePool(json: any, rec: CallRecord): Pool {
   }
   return out;
 }
+
+/** Provider observation, distinct from the time the HTTP request was made.
+ * Derived changes use the more recent endpoint of the two observations. */
+export function observationTime(figure: Fig, calls: CallRecord[]): string | undefined {
+  let latest = -Infinity;
+  for (const source of figure.refs) {
+    if (source.kind !== "call") continue;
+    const call = calls[source.call - 1];
+    if (!call?.ok || call.kind !== "coingecko") continue;
+    const body = call.response as any;
+    const spot = /^\[(\d+)\]\./.exec(source.path);
+    const series = /^(prices|market_caps|total_volumes|market_cap_chart\.market_cap)\[(\d+)\]\[1\]$/.exec(source.path);
+    let ms: number | undefined;
+    if (call.label === "markets" && spot) {
+      const time = body?.[Number(spot[1])]?.last_updated;
+      if (typeof time === "string" && /^\d{4}-\d\d-\d\dT/.test(time)) ms = Date.parse(time);
+    } else if (call.label === "global market" && Number.isFinite(body?.data?.updated_at)) {
+      ms = body.data.updated_at * 1000;
+    } else if (series) {
+      const rows = series[1] === "market_cap_chart.market_cap" ? body?.market_cap_chart?.market_cap : body?.[series[1]];
+      ms = rows?.[Number(series[2])]?.[0];
+    }
+    if (typeof ms === "number" && Number.isFinite(ms) && ms > 0 && ms < 8.64e15) latest = Math.max(latest, ms);
+  }
+  return Number.isFinite(latest) ? new Date(latest).toISOString() : undefined;
+}

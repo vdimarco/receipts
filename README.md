@@ -95,6 +95,10 @@ In `posts.txt`, put each status link on its own line followed by the post text, 
 
 The report command prints a local HTML path under `out/`. It runs offline, leaves the public snapshot unchanged and omits post text, voter IDs and wallet details. Anyone with the report can see handles, status IDs, dates and counts. For very large stores, use the paginated extension.
 
+### Check an X stream
+
+Run `bun run live demo` to replay a post through the stream worker offline. Use `bun run live plan` to preview the filter rules for all 536 tracked accounts. The [stream guide](docs/LIVE_STREAM.md) covers opt-in paid intake, provider budgets and the separate local leaderboard. Both preview commands work without credentials.
+
 ### Optional paid X import
 
 The extension reads visible posts as you browse. For batch collection, the official X API importer incurs charges.

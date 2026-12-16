@@ -4,6 +4,8 @@ Use Bun 1.4+ at the repo root. There are no runtime package dependencies. `bun r
 
 ## Checks
 
+- `bun run live demo` replays the stream offline, and `bun run live plan` only prints watchlist rules. For stream changes use the tests in `test/live*.test.ts` and `test/x-stream.test.ts`. `bun run scripts/bench-live.ts 1000` is a synthetic load test. The paid watch command is separate and writes to `data/live.sqlite`.
+
 - `bun test` uses offline fixtures and loopback servers. Start with a focused file when debugging. Inspect failures before retrying.
 - `bun run demo` replays archived claims offline. `bun run build:study` regenerates `site/study-data.js` from `examples/kol-results.json`. Include any generated changes with the source.
 - `bun run build:leaderboard` rebuilds the expanded `site/leaderboard-data.js` from the roster, archive, four receipt examples and the public batches, including `examples/radar-counts.json` and `examples/supplement-counts.json`. The expansion and the dated X follower counts live in `examples/expansion-counts.json` and `examples/board-reach.json`. Use `bun test test/pilot.test.ts` to replay the published comparisons offline. Keep raw X and market responses outside the repository. The `--report path/to/scores.json` option writes a separate offline board under `out/`. Never commit user reports.
