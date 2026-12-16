@@ -52,12 +52,16 @@ export async function replayStream() {
     fetch: (async (url: string) => new URL(url).pathname.endsWith("/rules")
       ? Response.json({ data: [rule] })
       : new Response(frame + "\r\n\r\n" + frame + "\r\n")) as typeof fetch });
+  const times = new WeakMap<Response, Date>();
   const deps: Deps = {
+    fetchedAt: response => times.get(response),
     now: () => new Date(saved.checkedAt), sleep: async () => {},
     fetch: (async (url: string) => {
       const call = calls.find(c => c.url === url);
       if (!call) throw new Error("No archived response");
-      return Response.json(call.response, { status: call.status });
+      const response = Response.json(call.response, { status: call.status });
+      times.set(response, new Date(call.fetchedAt));
+      return response;
     }) as typeof fetch,
   };
   const market = liveMarket({ maxCalls: 20, perMinute: 60, signal, deps });
@@ -70,7 +74,7 @@ export async function replayStream() {
         ![4, 5].every(n => event.evidence.some(e => e.sources.some(s => s.responseSha256 === saved.sources[n - 1].responseSha256)))) {
       throw new Error("Stream replay no longer matches the saved checks");
     }
-    return { mode: "offline replay", run, summary, url: event.url, evidence: event.evidence };
+    return { mode: "offline replay", run, summary, url: event.url, evidence: event.evidence, record: event };
   } finally { store.close(); }
 }
 

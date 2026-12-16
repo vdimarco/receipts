@@ -126,5 +126,19 @@ export function liveMarket(options: {
       return response;
     }) as typeof fetch,
   };
-  return { deps, stats, exhausted };
+  // Independent visitor deadlines share the same upstream pacing and response cache.
+  function forRequest(deadline: AbortSignal): Deps {
+    const stop = AbortSignal.any([signal, deadline]);
+    return {
+      ...deps,
+      async sleep(ms) {
+        stop.throwIfAborted();
+        if (!exhausted()) await sleep(ms, stop);
+      },
+      fetch: ((input, init) => deps.fetch(input, { ...init,
+        signal: init?.signal ? AbortSignal.any([init.signal, stop]) : stop,
+      })) as typeof fetch,
+    };
+  }
+  return { deps, stats, exhausted, forRequest };
 }

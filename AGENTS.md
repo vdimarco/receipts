@@ -4,6 +4,7 @@ Use Bun 1.4+ at the repo root. There are no runtime package dependencies. `bun r
 
 ## Checks
 
+- `bun run serve:live` serves the web checker on port 8080. It uses the separate database in `data/` and can start paid intake when configured. For offline HTTP checks run `bun test test/live-service.test.ts`.
 - `bun run live demo` replays the stream offline, and `bun run live plan` only prints watchlist rules. For stream changes use the tests in `test/live*.test.ts` and `test/x-stream.test.ts`. `bun run scripts/bench-live.ts 1000` is a synthetic load test. The paid watch command is separate and writes to `data/live.sqlite`.
 
 - `bun test` uses offline fixtures and loopback servers. Start with a focused file when debugging. Inspect failures before retrying.

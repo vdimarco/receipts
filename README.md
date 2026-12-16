@@ -6,7 +6,7 @@ Receipts is a Chrome extension that checks prices, moves and market caps as you 
 
 Of 1,439 numbers checked against CoinGecko, **203 fell outside tolerance (14.1%)** and 1,236 held up. Across the checked posts, 955 passed every check and 186 had at least one miss.
 
-[Watch the Chrome extension in action](https://youtu.be/fG-YlhBxPXY) · [Set up the extension](https://receipts-blush.vercel.app/#install) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) · [Replay offline](DEMO.md) · [Run locally](#run-it)
+[Check a post](https://receipts-blush.vercel.app/live.html) · [Watch the Chrome extension in action](https://youtu.be/fG-YlhBxPXY) · [Set up the extension](https://receipts-blush.vercel.app/#install) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) · [Replay offline](DEMO.md) · [Run locally](#run-it)
 
 ## One post, two market caps
 
@@ -96,6 +96,8 @@ In `posts.txt`, put each status link on its own line followed by the post text, 
 The report command prints a local HTML path under `out/`. It runs offline, leaves the public snapshot unchanged and omits post text, voter IDs and wallet details. Anyone with the report can see handles, status IDs, dates and counts. For very large stores, use the paginated extension.
 
 ### Check an X stream
+
+Use `bun run serve:live` to open the checker at [localhost](http://127.0.0.1:8080). Paste a public X URL for publication-time evidence or a claim for a current comparison. Visitor checks never change the rankings. The automatic watchlist stays off until separately enabled.
 
 Run `bun run live demo` to replay a post through the stream worker offline. Use `bun run live plan` to preview the filter rules for all 536 tracked accounts. The [stream guide](docs/LIVE_STREAM.md) covers opt-in paid intake, provider budgets and the separate local leaderboard. Both preview commands work without credentials.
 

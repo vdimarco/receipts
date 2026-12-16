@@ -25,7 +25,7 @@ interface Account {
   held: number;
   off: number;
 }
-interface Evidence {
+export interface Evidence {
   kind: Claim["kind"];
   token?: string;
   claim?: number;

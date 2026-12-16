@@ -23,6 +23,8 @@ export interface CheckConfig {
   cg: CgConfig;
   /** Opt in to the numeric comparison for consumers that discard the prose. */
   includeObserved?: boolean;
+  /** Public link checks require historical readings even when the post is recent. */
+  atPublication?: boolean;
   solanaRpc?: string;
   receipt?: { keypairPath: string; rpcUrl?: string };
   outDir?: string;
@@ -84,7 +86,7 @@ export async function check(input: CheckInput, cfg: CheckConfig): Promise<{ resu
   if (postedAt && (!Number.isFinite(postedAt.getTime()) || postedAt > now)) {
     throw new Error("postedAt must be a valid date at or before the time of this check");
   }
-  const old = !!postedAt && now.getTime() - postedAt.getTime() > OLD_MS;
+  const old = !!postedAt && (cfg.atPublication === true || now.getTime() - postedAt.getTime() > OLD_MS);
 
   const claims = parseClaims(text);
   // Unrelated tickers and opinion-only posts should neither spend API calls nor crowd out a real claim.

@@ -138,3 +138,17 @@ test("a stalled provider times out without filling the cache", async () => {
   await expect(run.deps.fetch(market)).rejects.toHaveProperty("name", "TimeoutError");
   expect(run.stats).toEqual({ calls: 1, hits: 0 });
 });
+
+test("an individual visitor deadline interrupts backoff without disabling the shared market", async () => {
+  const request = new AbortController();
+  const provider = liveMarket({ signal: new AbortController().signal, maxCalls: 2, perMinute: 10, deps: {
+    now: () => new Date(), sleep: () => new Promise(() => {}), fetch: (async (_url: string) => Response.json({ ok: true })) as typeof fetch,
+  } });
+  const guest = provider.forRequest(request.signal);
+  const waiting = guest.sleep(60_000);
+  request.abort();
+  await expect(waiting).rejects.toThrow();
+  await expect(guest.fetch(market)).rejects.toThrow();
+  expect((await provider.deps.fetch(market)).status).toBe(200);
+  expect(provider.stats.calls).toBe(1);
+});

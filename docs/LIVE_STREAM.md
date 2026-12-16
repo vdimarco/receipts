@@ -2,6 +2,21 @@
 
 The worker receives public posts from [X Filtered Stream](https://docs.x.com/x-api/posts/filtered-stream/introduction), extracts claims, checks them with the Receipts verifier and writes a separate local leaderboard. It only covers posts that match the installed rules while the connection is open. Delivery and verification both take time.
 
+## Check a link or claim now
+
+[Open the checker](https://receipts-blush.vercel.app/live.html) or run `bun run serve:live` on Bun 1.4+ and open [localhost](http://127.0.0.1:8080/). The server can stay online without starting the paid feed. Its status reflects the connection, and its watchlist size describes planned coverage. It does not report the hackathon sample as live activity.
+
+- For an X URL in the direct archive, the checker shows saved evidence and labels the result. Otherwise it asks [X oEmbed](https://docs.x.com/x-for-websites/oembed-api) for an attributable public excerpt. Incomplete, protected or unavailable posts may fail. The verifier uses eligible CoinGecko observations at or before publication. The timestamps show the available resolution.
+- For pasted text, the checker verifies a current claim such as `$SOL at $150`. A market timestamp must be present and no more than five minutes old. Text is processed in memory. Link checks send the canonical URL to X when needed. Asset lookups and time ranges go to CoinGecko. Neither path writes visitor submissions to the database or uses operator API keys.
+- `POST /api/check` accepts JSON with one field, `url` or `text`. Expect a maximum of 2,000 characters, three assets and twelve claims. Use the local extension for liquidity and holder checks. The public service shares a limit of four simultaneous checks, 60 check requests per minute and 24 upstream market calls per minute. Provider quotas can further limit coverage.
+- `GET /api/replay` replays the saved example. `GET /api/health` reports availability and worker state. `GET /api/live` returns automatic counts, the 15 latest events and up to 15 ranked accounts, excluding numeric author IDs. The page refreshes active results every 15 seconds while visible. Paste and replay results never enter that feed.
+
+## Host a worker
+
+Build the root Dockerfile for a single service with a persistent volume mounted at `/data`. On Railway the service reads `RAILWAY_VOLUME_MOUNT_PATH` and binds to the injected `PORT` on all interfaces. The local default is loopback on 8080. Configure the public page’s API origin in `site/live-config.js` and the allowed site in `src/live-service.ts` if you change domains. Use `/api/health` for readiness.
+
+Only enable paid intake after setting the provider spending cap and the matching rules described below. Set `X_BEARER_TOKEN` privately on the worker. Supply a new `RECEIPTS_LIVE_RUN_ID` and positive integer limits for `RECEIPTS_LIVE_MAX_EVENTS`, `RECEIPTS_LIVE_MAX_CALLS` and `RECEIPTS_LIVE_MINUTES` (up to 1,440). Optional `RECEIPTS_LIVE_PER_MINUTE` defaults to 20 market calls. `RECEIPTS_WATCHLIST` can name a smaller watchlist file. The server reserves each run ID on disk before contacting X, including attempts that fail. Restarting a consumed run leaves the worker paused. Do not reset the volume to retry. Configure retention and removal of deleted posts before publishing automatic results.
+
 ## Try it offline
 
 Run from the repository root with Bun 1.4 or later.
@@ -20,7 +35,7 @@ The planner prints a JSON object containing the proposed rules. Both commands wo
 
 1. Use an X developer project with [filtered stream access](https://docs.x.com/x-api/posts/filtered-stream/quickstart). Set a [spending limit in the developer console](https://docs.x.com/x-api/getting-started/pricing) before connecting. Author expansions, buffered posts and reconnects can affect charges. The local event limit cannot guarantee a dollar amount.
 2. Start with a short watchlist. Review the output of `bun run live plan --watchlist accounts/crypto-kols.txt`. Install the exact rule values and tags on a dedicated X app using [X's rules endpoint](https://docs.x.com/x-api/posts/filtered-stream/quickstart). The worker only reads rules. It refuses to connect if the installed set differs or has extra rules. It never deletes or replaces app rules.
-3. Provide `X_BEARER_TOKEN` in the environment. The existing optional CoinGecko API configuration works here too. Set the provider rate to fit your plan. No Solana wallet is needed. The worker will never sign a transaction or publish results.
+3. Provide `X_BEARER_TOKEN` in the environment. The existing optional CoinGecko API configuration works here too. Set the provider rate to fit your plan. No Solana wallet is needed. The worker never signs a transaction. When hosted, the service exposes recent automatic results and rankings publicly.
 4. Only when ready to incur X charges, run a bounded session. This example requests at most five minutes, 100 incoming frames and 100 upstream verification requests. A separate process can run the status command while checks arrive.
 
 ```sh

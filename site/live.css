@@ -1,0 +1,84 @@
+[hidden] { display: none !important; }
+.hero { padding-block: var(--section); }
+.hero > div { min-width: 0; }
+h1 { font-size: min(5.65vw, 5.25rem); }
+form { margin-top: 1.2rem; max-width: 35rem; }
+form a.setup { display: inline-block; }
+.modes, .controls, .stream-head, .stream-foot, .entry {
+  display: flex; align-items: center; gap: .7em 1.45em; flex-wrap: wrap;
+}
+button { min-height: 44px; font-weight: 600; }
+button:disabled { cursor: wait; opacity: .65; }
+.modes { margin-bottom: .86em; padding-inline: 0; font-size: .93rem; }
+.modes button { min-height: 44px; margin-bottom: -1px; }
+#replay:hover { color: var(--mint); }
+input, textarea {
+  display: block; width: 100%; padding: .92em; background: #111819; border: 1px solid #586162;
+  border-radius: 7px; color: var(--white); font: inherit; resize: vertical;
+}
+input::placeholder, textarea::placeholder { color: #a4afb0; }
+.controls { margin-block: 1em; color: var(--white); }
+.controls button { display: inline-flex; align-items: center; gap: .56em; }
+#check { background: var(--mint); color: #071711; padding: .8em 1.35em; border-radius: 7px; font-weight: 700; }
+#check:hover { background: #93ffce; }
+#notice, .stream-foot { font-size: .9rem; }
+#notice.error { color: #ffaaa0; }
+
+.paper { transform: rotate(1deg); }
+.paper:has(details[open]), .paper:has(details:nth-of-type(4)) { transform: none; align-self: start; }
+.receipt { scroll-margin-block: 2rem; overflow-wrap: anywhere; min-height: 17em; }
+.receipt[aria-busy=true] { opacity: .78; }
+.byline, .source { flex-wrap: wrap; gap: .4em; }
+.byline { text-transform: uppercase; letter-spacing: .035em; font-size: .82em; }
+.byline a { text-transform: none; text-decoration: underline; letter-spacing: -.025em; }
+.receipt h2 { color: inherit; margin: .55em 0 .19em; font-size: 1.7em; line-height: 1.08; }
+.receipt small { display: block; font-size: .8em; color: #484943; }
+.receipt .stamp, .receipt summary {
+  display: grid; grid-template-columns: 1.1fr 1.12fr 1.12fr .84fr .72em;
+  column-gap: .26em; align-items: center;
+}
+.receipt .stamp { margin-top: 1.32em; letter-spacing: 0; font-size: 1em; padding-top: .85em; }
+.receipt .stamp small { font-size: .72em; }
+.receipt summary { padding-block: .55em; min-height: 44px; font-variant-numeric: tabular-nums; }
+.receipt details + details { border-top: 1px solid #c7c6c1; }
+.receipt summary b { font-size: .91em; }
+.receipt summary span { justify-self: start; font-size: .8em; padding: .2em .35em; border-radius: 2px; }
+.receipt summary::after { content: "›"; font-size: 1.25em; justify-self: center; }
+.receipt details[open] summary::after { transform: rotate(90deg); }
+.receipt details p { margin: .4em 0; }
+.receipt code { display: block; font-size: .76em; color: inherit; margin-bottom: .85em; }
+.source small { max-width: 64%; text-align: right; }
+.source a, .receipt details a { text-decoration: underline; }
+.stream-head, .stream-foot, .entry { justify-content: space-between; }
+.stream-head h2 { font-size: clamp(1.8rem, 3vw, 2.5rem); }
+#state { display: flex; align-items: center; gap: .6em; font: 600 .86rem var(--mono); }
+#state::before { content: ""; width: .63em; height: .63em; border-radius: 50%; background: currentColor; }
+#state[data-mode=streaming] { color: var(--mint); }
+.stream-foot, #counts { margin-top: 1.4rem; }
+h3 { font-size: 1.45rem; margin: 1.65em 0 .75em; }
+.entry { border-top: 1px solid var(--rule); width: 100%; min-height: 3.6rem; gap: .4em 1em; padding-block: .65em; }
+.entry strong { min-width: 11em; text-align: left; }
+.entry time { margin-right: auto; font: .9em var(--mono); }
+button.entry:hover, .entry span:last-child { color: var(--mint); }
+@media (max-width: 900px) {
+  .hero { padding-block: 2.2rem 3rem; }
+  h1 { font-size: min(11vw, 4.6rem); }
+  .paper { transform: none; width: min(100%, 590px); }
+  section { max-width: 590px; margin-inline: auto; padding-block: 2rem; }
+  .entry time { order: 1; width: 100%; text-align: left; }
+}
+@media (max-width: 620px) {
+  nav .setup { display: none; }
+  form { margin-top: .65rem; }
+  .controls { gap: 1.35em; font-size: .94rem; margin-block: .8rem; }
+  #check { padding-inline: 1em; }
+  #notice { font-size: .85rem; }
+  .receipt .stamp small { font-size: .8em; }
+  .receipt code { font-size: .92em; }
+  #counts { grid-template-columns: 1fr 1fr; row-gap: 1rem; }
+  #counts li:nth-child(3) { border: 0; padding: 0; }
+}
+@media (max-width: 370px) {
+  .controls { gap: 1em; font-size: .88rem; }
+  #check { padding-inline: .8em; }
+}

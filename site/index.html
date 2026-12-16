@@ -23,7 +23,7 @@
       nav.wrap { justify-content: space-between; }
       nav .brand { order: -2; flex: 1 0 65%; }
       nav .setup { order: -1; }
-      nav a[href="#how"] { display: inline; }
+      nav a[href="live.html"] { color: var(--mint); }
     }
   </style>
   <script defer src="site.js"></script>
@@ -37,10 +37,10 @@
   </svg>
   <nav class="wrap" aria-label="Main">
     <a class="brand" href="#top"><img src="brand.svg" width="31" height="31" alt="">Receipts</a>
-    <a href="#how">How it works</a>
+    <a href="live.html">Check a post</a>
     <a href="leaderboard.html">Leaderboard</a>
     <a href="forecasts.html">Forecasts</a>
-    <a class="repo" href="https://github.com/vdimarco/receipts/tree/codex/receipts-chrome-demo">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a class="repo" href="https://github.com/vdimarco/receipts/tree/codex/receipts-live">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
     <a class="setup" href="#install">Set up</a>
   </nav>
   <main class="wrap">
@@ -185,8 +185,8 @@
       <div>
         <h2>Try it in Chrome.</h2>
         <p>Install <a href="https://bun.sh">Bun 1.4+</a> and unzip the project. Run the command in the project folder.</p>
-        <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-chrome-demo.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
-        <a class="guide" href="https://github.com/vdimarco/receipts/tree/codex/receipts-chrome-demo#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
+        <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-live.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
+        <a class="guide" href="https://github.com/vdimarco/receipts/tree/codex/receipts-live#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
       </div>
       <div class="terminal">
         <div class="modes" hidden>
@@ -204,7 +204,7 @@
         <div id="offline">
           <code>bun run demo</code>
           <p>Replay the rankings, dated forecasts and two market cap checks offline. No API key, X login or wallet needed.</p>
-          <a href="https://github.com/vdimarco/receipts/blob/codex/receipts-chrome-demo/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>
+          <a href="https://github.com/vdimarco/receipts/blob/codex/receipts-live/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>
         </div>
         <span id="feedback" role="status"></span>
       </div>
@@ -213,7 +213,7 @@
   <footer class="wrap">
     <a class="brand" href="#top"><img src="brand.svg" width="25" height="25" alt="">Receipts</a>
     <span>Long Tail hackathon · <a href="https://www.coingecko.com/en/api">CoinGecko API</a> × Superteam</span>
-    <a href="https://github.com/vdimarco/receipts/tree/codex/receipts-chrome-demo">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    <a href="https://github.com/vdimarco/receipts/tree/codex/receipts-live">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
   </footer>
 </body>
 </html>
