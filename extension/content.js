@@ -17,15 +17,19 @@
   // What the status pill shows.
   const stat = { checked: 0, marked: 0, server: "unknown" };
 
-  let hosted = false, generation = 0;
-  chrome.storage.local.get({ enabled: true, hosted: false }, v => {
+  const onRadar = () => location.hostname === "x.com" && /^\/i\/radar(?:\/|$)/.test(location.pathname);
+  let hosted = false, radarEnabled = false, generation = 0;
+  chrome.storage.local.get({ enabled: true, hosted: false, radarEnabled: false }, v => {
     enabled = v.enabled;
     hosted = v.hosted;
+    radarEnabled = v.radarEnabled;
     pill();
     if (enabled) { health(); scan(); }
   });
   chrome.storage.onChanged.addListener((c, area) => {
-    if (area !== "local" || (!c.enabled && !c.hosted)) return;
+    if (area !== "local") return;
+    if (c.radarEnabled) { radarEnabled = !!c.radarEnabled.newValue; pill(); }
+    if (!c.enabled && !c.hosted) return;
     if (c.enabled) enabled = c.enabled.newValue;
     if (c.hosted) hosted = !!c.hosted.newValue;
     // Invalidate callbacks and discard queued work before changing destinations.
@@ -63,11 +67,12 @@
     const pending = queue.length + (busy ? 1 : 0);
     let state, text;
     if (!enabled) [state, text] = ["off", "Paused"];
+    else if (onRadar()) [state, text] = radarEnabled ? ["ok", "Radar discovery on · local only"] : ["off", "Radar discovery off"];
     else if (stat.server === "down") [state, text] = ["down", hosted ? "Hosted checker unavailable" : "Server offline · run: bun run src/server.ts"];
     else if (pending) [state, text] = ["busy", `Checking ${pending} post${pending === 1 ? "" : "s"}…`];
     else if (stat.checked) [state, text] = ["ok", `${stat.checked} checked · ${stat.marked} with numbers`];
     else [state, text] = ["ok", "On · watching for crypto posts"];
-    if (hosted && enabled) text = "Hosted · " + text;
+    if (hosted && enabled && !onRadar()) text = "Hosted · " + text;
     // Touch the page only when something changed: every change wakes the MutationObserver, which calls scan(),
     // which calls pill() again, and an unconditional write would loop forever and freeze the tab.
     if (pillEl.dataset.state === state && pillEl.dataset.text === text) return;
@@ -84,6 +89,7 @@
     stat.server = "up";
   }
   function health() {
+    if (onRadar()) return;
     const current = generation;
     chrome.runtime.sendMessage({ type: hosted ? "hosted-health" : "health" }, (res) => {
       if (current !== generation) return;
@@ -436,6 +442,7 @@
   // ---- finding posts ----
   function scan() {
     if (!enabled) return;
+    if (onRadar()) return pill();
     // X serves two markups: the older one with data-testid hooks and <time>, and a newer one
     // (seen Dec 2026) with neither, where the text is a div[lang] and the time is only in the status ID.
     for (const art of document.querySelectorAll("article")) {

@@ -1,3 +1,5 @@
+importScripts("radar-worker.js");
+
 // Local commands always stay on loopback. Hosted checks have a separate URL-only path.
 const SERVER = "http://127.0.0.1:8787";
 const HOSTED = "https://receipts-audit-production.up.railway.app";

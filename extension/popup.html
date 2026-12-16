@@ -15,6 +15,7 @@
       ul { margin: 16px 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; color: var(--muted); }
       b { display: inline-block; width: 18px; }
       #board { width: 100%; color: #071e14; background: var(--accent); font-weight: 650; border-radius: 8px; }
+      #radar { width: 100%; color: var(--accent); border: 1px solid var(--rule); margin-top: 8px; border-radius: 8px; }
       #board:hover { background: #8aefc2; }
     </style>
   </head>
@@ -32,6 +33,7 @@
         <li><b>~</b> Opinion</li>
       </ul>
       <button id="board" type="button" disabled><span id="destination">Open account records</span> <span aria-hidden="true">↗</span></button>
+      <button id="radar" type="button">Radar discovery <span aria-hidden="true">↗</span></button>
     </main>
     <script src="popup.js"></script>
   </body>

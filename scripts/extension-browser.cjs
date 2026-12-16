@@ -191,6 +191,49 @@ async function main() {
     assert.equal(await receipt.count(), 0);
     assert.deepEqual(await worker.evaluate(() => self.hostedChecks), [{ url }]);
 
+    // Radar can show just a profile until an item is opened. Only new, visible
+    // crypto authors enter discovery. A profile alone is never a checked post.
+    const radarOpened = browser.waitForEvent("page");
+    await popup.locator("#radar").click();
+    const radar = await radarOpened;
+    await radar.waitForURL(base + "/radar.html");
+    const scanning = radar.locator("#radarEnabled:enabled");
+    await scanning.waitFor();
+    assert.equal(await scanning.isChecked(), false);
+    await scanning.check();
+    await radar.locator("#scanState.active").waitFor();
+    const radarFeed = await browser.newPage();
+    const card = (handle, text = "Bitcoin falls below $44,000") =>
+      `<div><div><div><a href="/${handle}"><img width="32" height="32" alt="Avatar"></a></div>` +
+      `<span>@${handle}</span></div><div>${text}</div></div>`;
+    await radarFeed.route("**/*", route => route.fulfill({ contentType: "text/html", body:
+      `<!doctype html><main>${card("newlead")}${card("newlead")}${card("saylor")}` +
+      `${card("unrelated", "The concert begins at 7 PM")}<div style="height:200vh"></div>${card("offscreen")}</main>` }));
+    await radarFeed.goto("https://x.com/i/radar/2132950395156635977");
+    await radarFeed.bringToFront();
+    await radar.locator("#leads .lead").filter({ hasText: "@newlead" }).waitFor();
+    const radarCounts = () => radar.locator("#accounts, #posts, #repeat").allTextContents();
+    assert.deepEqual(await radarCounts(), ["1", "0", "0"]);
+    assert.equal(await radar.locator("#leads .check").count(), 0);
+    await radar.bringToFront();
+    const postLink = "https://x.com/newlead/status/1800000000000000001";
+    await radar.locator("#importPanel summary").click();
+    await radar.locator("#urls").fill(postLink + "\n" + postLink);
+    await radar.locator("#import").click();
+    const checkLink = radar.locator("#leads .lead .check");
+    await checkLink.waitFor();
+    assert.deepEqual(await radarCounts(), ["1", "1", "0"]);
+    assert.equal(await checkLink.getAttribute("href"),
+      "https://receipts-blush.vercel.app/live.html#post=" + encodeURIComponent(postLink));
+    radar.once("dialog", dialog => dialog.accept());
+    await radar.locator("#clear").click();
+    await radar.locator("#leads .lead").waitFor({ state: "detached" });
+    assert.deepEqual(await radarCounts(), ["0", "0", "0"]);
+    assert.equal(await scanning.isChecked(), false);
+    assert.deepEqual(await worker.evaluate(() => self.hostedChecks), [{ url }]);
+    await radarFeed.close();
+    await radar.close();
+
     // Judges can explore a downloaded copy without X, a server or API credentials.
     const site = await browser.newPage();
     const requests = [];
@@ -496,7 +539,7 @@ async function main() {
     await site.locator("#board .account").first().waitFor();
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts, receipt details, video, current results, setup, comparison, CSV, leaderboard filters, opt-in forecast checks and the forecast archive.");
+    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts, receipt details, hosted checks, Radar discovery, video, current results, setup, comparison, CSV, leaderboard filters, opt-in forecast checks and the forecast archive.");
   } finally {
     await browser.close();
   }

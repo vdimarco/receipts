@@ -103,6 +103,14 @@ In `posts.txt`, put each status link on its own line followed by the post text, 
 
 The report command prints a local HTML path under `out/`. It runs offline, leaves the public snapshot unchanged and omits post text, voter IDs and wallet details. Anyone with the report can see handles, status IDs, dates and counts. For very large stores, use the paginated extension.
 
+### Discover accounts with X Radar
+
+Open **Radar discovery** from the Chrome popup, enable **Scan visible results** and browse a crypto query in [X Radar](https://x.com/i/radar). There are sample queries in the extension. This works without a local server, hosted checks or an X API token. The scanner only observes the visible results of queries you open. It never runs a background search.
+
+The shortlist filters out the 536 handles in the published snapshot. Profile-only leads have zero posts. Opening a result can attach a status link when Chrome identifies the Radar tab and the authors match. Use **Add public X links** if the tab association is missing. A lead is a handle, not a verified identity. Selecting **Check** prepares a link on the [public checker](https://receipts-blush.vercel.app/live.html). Review it and click **Check post** to request a comparison.
+
+Up to 2,000 canonical links and discovery times stay on this device. Use **Export JSON** to keep a copy. **Clear** removes the shortlist and turns off discovery. The master pause also pauses discovery. Hosted checking of open X posts is a separate opt-in. Discovery cannot change scores, the watchlist or paid intake.
+
 ### Check an X stream
 
 Use `bun run serve:live` to open the checker at [localhost](http://127.0.0.1:8080). Paste a public X URL for publication-time evidence or a claim for a current comparison. Visitor checks never change the rankings. The automatic watchlist stays off until separately enabled.

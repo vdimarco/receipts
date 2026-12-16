@@ -23,6 +23,7 @@ npm install --no-save --package-lock=false --ignore-scripts typescript@7.0.2 @ty
 
 ## Conventions
 
+- Radar discovery is opt-in and keeps links local. After a snapshot roster change, run `bun run scripts/build-radar-roster.ts` and `bun test test/radar-model.test.ts` to verify the bundled exclusions.
 - Keep the Manifest V3 extension build-free. Use text nodes for untrusted content. Keep provider keys on the local server. The popup and records page share `extension/records.css`.
 - Keep claim interpretation in `src/claims.ts` and verdict rules in `src/verify.ts`. Missing or ambiguous evidence cannot count as a win or a loss. Preserve source references on figures.
 - Use the record functions in `src/scores.ts` to change an indexed store. The server and batch grader each expect sole write access to their score file. Use `--data` or `RECEIPTS_DATA` to isolate a batch.

@@ -85,3 +85,7 @@ board.addEventListener("click", () => chrome.tabs.create({
   url: hosted.checked ? "https://receipts-blush.vercel.app/live.html" : chrome.runtime.getURL("leaderboard.html"),
 }));
 restore();
+
+document.getElementById("radar").addEventListener("click", () => chrome.tabs.create({
+  url: chrome.runtime.getURL("radar.html"),
+}));

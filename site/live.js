@@ -270,6 +270,18 @@
     }
   }
   document.addEventListener("visibilitychange", refresh);
-  run(null, true);
+  // A Radar link fills in the field locally. Only a submit sends it to the checker.
+  const prefill = new URLSearchParams(location.hash.slice(1)).get("post");
+  if (prefill && /^https:\/\/x\.com\/\w{1,15}\/status\/[1-9]\d{14,19}$/.test(prefill)) {
+    $("url").value = prefill;
+    notice.textContent = "Review this link, then choose Check post. It won’t affect rankings.";
+    const label = node("div", "Radar discovery", "byline");
+    label.append(link("@" + prefill.split("/")[3], prefill));
+    const source = node("div", null, "source");
+    source.append(node("span", null, "barcode"), node("small", "Awaiting your check"));
+    result.replaceChildren(label, node("h2", "Ready to review"), node("small", "Post " + prefill.split("/").pop()),
+      node("p", "Check this public post against available market readings from the time it was published."), source);
+    history.replaceState(null, "", location.pathname + location.search);
+  } else run(null, true);
   refresh();
 })();

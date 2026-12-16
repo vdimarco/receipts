@@ -1,0 +1,69 @@
+// URLs identify leads only. They do not establish who wrote a post or affect scores.
+(() => {
+  const reserved = new Set(["i", "home", "search", "explore", "messages", "notifications", "settings",
+    "compose", "login", "logout", "signup", "bookmarks", "hashtag", "intent", "account", "share", "tos", "privacy"]);
+  const profile = /^https:\/\/x\.com\/([A-Za-z0-9_]{1,15})$/;
+  const status = /^https:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/([1-9]\d{14,19})\/?(?:[?#][^\s]*)?$/;
+
+  function entry(url, seenAt) {
+    if (typeof url !== "string" || url.length > 2048 || typeof seenAt !== "string") return;
+    const match = status.exec(url) || profile.exec(url);
+    if (!match || reserved.has(match[1].toLowerCase())) return;
+    const [, handle, id = null] = match;
+    const when = Date.parse(seenAt);
+    if (!Number.isFinite(when) || (id && Number((BigInt(id) >> 22n) + 1288834974657n) > when)) return;
+    const canonical = "https://x.com/" + handle + (id ? "/status/" + id : "");
+    return { handle, id, url: canonical, seenAt: new Date(when).toISOString() };
+  }
+
+  function newest(a, b) {
+    const left = a.id ?? "", right = b.id ?? "";
+    return b.seenAt.localeCompare(a.seenAt) || right.length - left.length || right.localeCompare(left) ||
+      a.handle.localeCompare(b.handle);
+  }
+
+  function merge(previous, urls, roster, nowIso) {
+    const known = new Set(roster.map(h => h.toLowerCase()));
+    const byId = new Map(), profiles = new Map();
+    function add(row) {
+      if (!row) return;
+      if (!row.id) {
+        const key = row.handle.toLowerCase();
+        const previous = profiles.get(key);
+        if (!previous || row.seenAt < previous.seenAt) profiles.set(key, row);
+        return;
+      }
+      const old = byId.get(row.id);
+      // Quarantine ambiguous IDs for this merge, including conflicts with a
+      // tracked author. Never pick the first or last of two different authors.
+      if (old === null || (old && old.handle.toLowerCase() !== row.handle.toLowerCase())) {
+        byId.set(row.id, null);
+      } else if (!old || row.seenAt < old.seenAt) {
+        byId.set(row.id, row);
+      }
+    }
+    for (const saved of Array.isArray(previous) ? previous : []) {
+      const row = entry(saved?.url, saved?.seenAt);
+      if (row && row.id === saved.id && typeof saved.handle === "string" && row.handle.toLowerCase() === saved.handle.toLowerCase()) add(row);
+    }
+    for (const url of urls) add(entry(url, nowIso));
+    // Radar can expose only the author's profile until a result is opened.
+    // Once a status is available, keep just its evidence for this author.
+    const posts = [...byId.values()].filter(row => row && !known.has(row.handle.toLowerCase()));
+    for (const post of posts) profiles.delete(post.handle.toLowerCase());
+    for (const [key, row] of profiles) if (!known.has(key)) posts.push(row);
+    return posts.sort(newest).slice(0, 2000);
+  }
+
+  function group(rows) {
+    const accounts = new Map();
+    for (const row of merge(rows, [], [])) {
+      const key = row.handle.toLowerCase();
+      if (!accounts.has(key)) accounts.set(key, { handle: row.handle, posts: [], seenAt: row.seenAt });
+      if (row.id) accounts.get(key).posts.push(row);
+    }
+    return [...accounts.values()].sort((a, b) => b.posts.length - a.posts.length || b.seenAt.localeCompare(a.seenAt));
+  }
+
+  globalThis.ReceiptsRadar = { merge, group };
+})();
