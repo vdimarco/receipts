@@ -2,13 +2,14 @@
 // raw post text, or automatic updates to either leaderboard.
 import { Database } from "bun:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
-import { FORECAST_OR_HISTORY, parseClaims, type Claim } from "./claims.ts";
+import { FORECAST_OR_HISTORY, TRANSIENT_LEVEL, parseClaims, type Claim } from "./claims.ts";
 import { parseHistory, PUBLIC_BASE } from "./coingecko.ts";
 import { postedFromId } from "./grade.ts";
 import { MAX_READS, ReviewCache } from "./review-cache.ts";
 import { Ledger, realDeps, type CallRecord, type Deps } from "./ledger.ts";
 import type { MarketLibrary } from "./market-library.ts";
 import { publicPost } from "./public-post.ts";
+import { MIN_POSTS } from "./scores.ts";
 import { verify } from "./verify.ts";
 
 export const coins = new Map(Object.entries({
@@ -25,7 +26,7 @@ const nonspot = /\b(?:going to|gonna|says?|said|chances?|probabilit(?:y|ies)|tom
 const otherCurrency = /[£€¥₹₩₽₺₱฿]|\b(?:MXN|CAD|AUD|NZD|HKD|SGD|TWD|ARS|CLP|COP|BRL|CNY|JPY|EUR|GBP|INR|RUB|KRW|TRY|IDR|pesos?|reais|rupees?|dólares mexicanos|Canadian dollars?|Australian dollars?)\b|\b(?:R|CA|C|AU|A|HK|NZ|S|MX)\$\d/iu;
 type AssetClaim = Claim & { token: NonNullable<Claim["token"]>; value: number };
 export function eligible(text: string) {
-  if (otherCurrency.test(text) || unsupported.test(text) || nonspot.test(text) || FORECAST_OR_HISTORY.test(text)) return [];
+  if (otherCurrency.test(text) || unsupported.test(text) || nonspot.test(text) || TRANSIENT_LEVEL.test(text) || FORECAST_OR_HISTORY.test(text)) return [];
   // A bare arrow is often a target. A comparison sign only defines a
   // direction on a simple untimed price, never a market-cap estimate.
   if (/[→↗↘⇒⟶➜]|[-=]>/.test(text) || /\$[\d,.]+k?\s+(?:by|before|within|in|on)\b/i.test(text)) return [];
@@ -91,27 +92,69 @@ type Suggestion = {
   outcome: string | null; checked: number | null; attempts: number | null;
 };
 
-// Ordered input is oldest first. Take one post per author before taking a
-// second in the priority lane. Reserve every fourth slot for the oldest
-// outstanding post, even if its author is absent from the watchlist.
+// Input order is received time then status ID. Keep that order for the oldest
+// slots and use it to break ties between authors with equal progress.
 function selectBatch(rows: Suggestion[], progress: Map<string, number>) {
-  const turns = new Map<string, number>();
+  const authors = new Map<string, Suggestion[]>();
   const ranked = rows.map(row => {
     const handle = row.handle.toLowerCase();
-    const turn = turns.get(handle) ?? 0;
-    turns.set(handle, turn + 1);
-    return { row, turn, checked: progress.get(handle) ?? 0 };
+    const group = authors.get(handle) ?? [];
+    const turn = group.length;
+    group.push(row);
+    authors.set(handle, group);
+    const checked = progress.get(handle) ?? 0;
+    return { handle, turn, checked: checked < MIN_POSTS ? checked : 0 };
   }).sort((a, b) => a.turn - b.turn || b.checked - a.checked);
-  const selected = new Set<Suggestion>();
-  let next = 0, oldest = 0;
-  while (selected.size < Math.min(rows.length, MAX_READS)) {
-    if (selected.size % 4 === 3) {
-      while (selected.has(rows[oldest])) oldest++;
-      selected.add(rows[oldest++]);
-    } else {
-      while (selected.has(ranked[next].row)) next++;
-      selected.add(ranked[next++].row);
+
+  // A single day already gets its turn in the diverse ordering. For larger
+  // samples, prefer the first post of each UTC day, regardless of upload order.
+  // Only pending links count toward this scheduling estimate, never results.
+  const priority: Suggestion[] = [], extras: Suggestion[] = [];
+  const dayKey = new Map<Suggestion, string>();
+  for (const { handle, turn } of ranked) {
+    if (turn) break;
+    const group = authors.get(handle)!;
+    const needed = MIN_POSTS - (progress.get(handle) ?? 0);
+    if (needed <= 0 || group.length < Math.max(needed, 2)) continue;
+    const first = new Map<string, Suggestion>();
+    for (const row of group) {
+      const key = handle + "/" + postedFromId(row.id)!.slice(0, 10);
+      dayKey.set(row, key);
+      if (row.checked !== null) continue;
+      const prior = first.get(key);
+      if (!prior || BigInt(row.id) < BigInt(prior.id)) first.set(key, row);
     }
+    if (first.size < Math.max(needed, 2)) continue;
+    const daily = [...first.values()].sort((a, b) => dayKey.get(a)!.localeCompare(dayKey.get(b)!));
+    // Give each qualifying author a chance to reach the minimum before
+    // spending leftover priority slots on additional dates.
+    priority.push(...daily.slice(0, needed));
+    extras.push(...daily.slice(needed));
+    authors.set(handle, daily.concat(group.filter(row => first.get(dayKey.get(row)!) !== row)));
+  }
+  const candidates = priority.concat(extras);
+  const takenDays = new Set<string>();
+  const selected = new Set<Suggestion>();
+  const limit = Math.min(rows.length, MAX_READS);
+  let next = 0, oldest = 0, candidate = 0;
+  while (selected.size < limit) {
+    let row: Suggestion | undefined;
+    const slot = selected.size % 4;
+    if (slot === 3) {
+      while (selected.has(rows[oldest])) oldest++;
+      row = rows[oldest++];
+    } else if (slot === 2 && selected.size + 1 < limit) {
+      while (candidate < candidates.length && takenDays.has(dayKey.get(candidates[candidate])!)) candidate++;
+      if (candidate < candidates.length) row = candidates[candidate++];
+    }
+    // Never idle a slot when the distinct-day candidates run out.
+    while (!row || selected.has(row)) {
+      const { handle, turn } = ranked[next++];
+      row = authors.get(handle)![turn];
+    }
+    selected.add(row);
+    const key = dayKey.get(row);
+    if (key) takenDays.add(key);
   }
   return selected;
 }

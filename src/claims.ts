@@ -145,6 +145,8 @@ const MOVE_OTHER_FIGURE_BEFORE = /\b(?:dominance|inflows?|outflows?|flows?|volum
 // A sentence that forecasts, plans or looks back is not a claim about the market now:
 // "likely to test $1,000 this cycle", "retest of $41,000", "In 2022 Bitcoin fell 64%", "bought ETH at $700".
 // Receipts would rather call such a number "can't check" than mark a person wrong for it.
+// A sampled price cannot establish a momentary print or the direction of a crossing.
+export const TRANSIENT_LEVEL = /\b(?:briefly|momentarily|for a moment|cross(?:es|ed|ing)?(?!-)|touch(?:es|ed|ing)?)\b/i;
 export const FORECAST_OR_HISTORY = /\b(?:targets?|retest|tests?|testing|floors?|ceilings?|bottom(?:s|ed)?|supports?|resistance|ranges?|reclaim|likely|could|would|will|might|may|maybe|potential(?:ly)?|probably|expect(?:s|ed)?|predict(?:s|ion|ions)?|forecast|next|send|back to|rally|bought|sold|entry|realized price|cost basis|average|ago|previous|prior|was|were|had|so far|drawdowns?|correction|if|when|until|once|cycle|years?|since|selling|sell|buying|buy|wanted|want|bear market|bull market|(?<![$.,])(?:19|20)\d\d)\b/i;
 // A post about shares, not coins: "$META falling 1.29% at the open", "Anthropic IPO".
 const STOCK_POST = /\b(?:shares?|stocks?|ipo|nasdaq|nyse|s&p|opening bell|at the open|open for|wall street|price target|earnings|underwriters?)\b/i;
@@ -249,6 +251,7 @@ export function parseClaims(text: string): Claim[] {
   if (bulletin) add(bulletin);
   for (const sent of sentences(text)) {
     const { s, at } = sent;
+    if (TRANSIENT_LEVEL.test(s)) continue;
     const first = claims.length;
     let m: RegExpExecArray | null;
 
@@ -260,7 +263,9 @@ export function parseClaims(text: string): Claim[] {
       const idx = at + m.index;
       const reclaimed = kind === "market_cap" && /\breclaims\s+the\s+$/i.test(s.slice(0, m.index)) &&
         /^\s+threshold\b/i.test(s.slice(metricAfter.lastIndex));
-      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp: reclaimed ? "gte" : "eq", token: tokenFor(idx, sent), window: kind === "volume" ? volumeWindow(s, m.index, metricAfter.lastIndex) : undefined });
+      const crossing = kind === "market_cap" && /\b(falls below|drops below|rises above|climbs above)\s+$/i.exec(s.slice(0, m.index));
+      const cmp = crossing ? (/below/i.test(crossing[1]) ? "lte" : "gte") : reclaimed ? "gte" : "eq";
+      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp, token: tokenFor(idx, sent), window: kind === "volume" ? volumeWindow(s, m.index, metricAfter.lastIndex) : undefined });
     }
     // Read a reported cap crossing as a threshold, keeping the unit with the figure.
     const capCrossing = new RegExp(String.raw`\bmarket ?cap\s+(?:officially\s+)?(falls\s+below|rises\s+above)\s+(?=\$)` + MONEY, "gi");

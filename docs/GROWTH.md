@@ -51,6 +51,8 @@ Proposed experiments for the first four weeks follow. These are targets, not com
 
 The keyless queue can attempt at most 60 posts and 12 new chart requests per rolling hour per inbox. For a single fully utilized worker this is at most 1,440 attempts per day. For the remaining 115,533 checks, the idealized lower bounds are **81 days** at 100% approval, **161 days** at 50% and **803 days** at 10%, rounded up. Throttling, retries, sampling and review extend those times. Improve relevance offline and reduce repeat chart downloads before considering capacity. Do not multiply workers to evade provider limits.
 
+Each group of four attempts rotates across authors twice, gives one turn to an unranked account with enough distinct pending dates to reach ten, then takes the oldest remaining link. For a full pass this preserves 15 turns for the oldest links and up to 15 priority turns. Unused priority turns go back to the rotation. Priority uses published counts and the dates of previously unattempted links, without knowing their outcomes. Existing reviews, retries and repeated dates cannot qualify an author for priority. This only affects scheduling. Each post still needs the same verification and human decisions.
+
 The 50,000-link inbox expires entries after 30 days. At full throughput a worker can consider at most 43,200 per 30 days. Review the oldest pending entries well before expiry. The API returns aggregate status only. Stop new imports when backlog threatens retention. Any migration to a shared queue must preserve reservations, unique IDs, quarantine, timestamped source records, TTL and deletion handling. Split public evidence by account and load it on demand before the static data makes mobile navigation slow. Use stable numeric source identities when available, and publish a correction and removal process before onboarding high-volume partners.
 
 ### Reuse and check market evidence
@@ -64,6 +66,20 @@ bun run review:markets /path/to/public-market-ledger
 The library accepts only a public USD chart whose URL, request time and response SHA-256 match a published [expansion source](../examples/expansion-counts.json). The response must reproduce the original digest after JSON parsing. A different serialization can fail this check even with equal values. Each use respects the post time, historical lookback, asset, source URL and original fetch time. An unavailable observation falls back to the normal bounded chart path. Public post checks, identity checks and review still apply.
 
 The queue keeps at most 128 reusable closed charts. It retains up to 32 additional public market responses for reproducing recent checks, limited to 256 KiB each and 30 days. Those incomplete windows are never reused for subsequent comparisons. Neither store contains post text. The separately installed, pinned library can be removed when it is no longer needed.
+
+### Find deeper samples from saved publisher pages
+
+When a publisher links its own X reports from an authorized public Telegram channel, select a date range and save the source pages privately. Confirm the relationship between the publisher, channel and handle separately. Keep a record of permission, source URLs, capture time, selection criteria and raw file hashes. Search results and self-selected highlights cannot establish full coverage.
+
+Run this local command with the channel name and X handle without an @ sign, an initialized review inbox, a new output directory and the saved channel pages. Use the same inbox as the hourly job.
+
+```sh
+bun run publisher ChannelName XHandle data/contributions.sqlite data/source-review page1.html page2.html
+```
+
+The command reads inert HTML and the local inbox. It makes no requests, executes no page scripts and never submits or scores. It requires matching channel and message links, an X preview by the intended handle, agreement between the visible URL, preview and complete wording, and a share within the first minute after the status ID time. Only short, unambiguous spot prices matching the worker’s asset, direction and value qualify. An hourly observation cannot verify a brief print or prove a crossing. Missing metadata or a changed page format can leave the list empty.
+
+Inspect `leads.json` privately. It contains links, UTC times, price levels and hashes without the full text or market outcomes. Keep the source pages to verify those hashes. The screen excludes known status IDs, prior author dates, conflicting text and repeated levels within the sample. It also checks prices retained in the local queue. Compare against other private exports and published prices before import. Choose the earliest eligible report per author per UTC date. Do not select by market outcome. Move only the reviewed `links.txt` into the incoming directory under a unique name. Neither a matching preview nor a market reading establishes original authorship, edits, media context or availability. Check these before publication. If any remain uncertain, hold the post.
 
 ## Collect and review
 

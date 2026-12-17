@@ -332,6 +332,64 @@ test("a faster pass observes rolling dispatch limits after a slow first request 
   } finally { t.close(); }
 });
 
+// Compare the same crowded inbox with different pending dates or published
+// counts. Every read abstains, so the scheduler cannot learn from outcomes.
+async function scheduledSample(hours: number[], published: number) {
+  const t = make();
+  try {
+    const arrivals: string[] = [];
+    const read = t.opts.read;
+    t.opts.read = async link => {
+      arrivals.push(link);
+      return { ...await read(link), text: "No checkable figure" };
+    };
+    let serial = 0;
+    function submit(handle: string, offset: number) {
+      const link = "https://x.com/" + handle + "/status/" + (BigInt(idFor(offset)) + BigInt(++serial));
+      if (t.inbox.submit(link, t.now) !== "accepted") throw new Error("Invalid fixture");
+      t.tick(1);
+      return link;
+    }
+    const oldest = Array.from({ length: 20 }, (_, i) => submit("old_" + i, 0));
+    const singletons = Array.from({ length: 70 }, (_, i) => {
+      t.opts.progress.set("near_" + i, 5);
+      return submit("near_" + i, 0);
+    });
+    if (published) t.opts.progress.set("candidate", published);
+    const links = hours.map((h, i) => submit(i % 2 ? "Candidate" : "candidate", h));
+    expect(await t.queue.run()).toEqual({ considered: 60, ready: 0, charts: 0 });
+    expect(new Set(arrivals).size).toBe(60);
+    expect(arrivals.filter((_, i) => i % 4 === 3)).toEqual(oldest.slice(0, 15));
+    expect(t.queue.counts(t.now).pending).toBe(30 + hours.length);
+    expect(t.calls).toHaveLength(0);
+    return { arrivals, links, singletons, picked: arrivals.filter(a => links.includes(a)) };
+  } finally { t.close(); }
+}
+
+test("a thirteen-day sample reaches the first pass, while sparse or ranked authors retain ordinary order", async () => {
+  const days = Array.from({ length: 13 }, (_, i) => -24 * i);
+  const sparse = await scheduledSample([...days.slice(0, 9), 1, 2, 4, 5], 0);
+  expect(sparse.picked).toEqual([]);
+  expect(sparse.arrivals.filter((_, i) => i % 4 !== 3)).toEqual(sparse.singletons.slice(0, 45));
+  expect((await scheduledSample(days, 10)).arrivals).toEqual(sparse.arrivals);
+
+  const threshold = await scheduledSample(days, 0);
+  expect(threshold.picked).toEqual([...threshold.links].reverse());
+  expect(threshold.arrivals.filter(a => threshold.singletons.includes(a))).toEqual(threshold.singletons.slice(0, 32));
+  expect(threshold.picked.every(link => threshold.arrivals.indexOf(link) % 4 === 2)).toBe(true);
+});
+
+test("priority caps at fifteen slots and uses published progress plus distinct UTC dates", async () => {
+  const many = await scheduledSample(Array.from({ length: 25 }, (_, i) => -24 * i), 0);
+  expect(many.picked).toEqual([...many.links].reverse().slice(0, 15));
+  // Same UTC day does not earn a second priority slot, even with mixed-case handles.
+  const oneDay = await scheduledSample([2, 0], 8);
+  expect(oneDay.picked).toEqual([oneDay.links[0]]);
+  // The previous UTC day's final hour supplies a second distinct date.
+  const twoDays = await scheduledSample([2, 0, -1], 8);
+  expect(twoDays.picked).toEqual([twoDays.links[2], twoDays.links[1]]);
+});
+
 test("a 1,500-link synthetic inbox drains in 25 capped passes, sharing one chart and reserving room for discovery", async () => {
   const t = make();
   try {

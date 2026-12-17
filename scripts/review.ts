@@ -14,7 +14,7 @@ export function openReview(path: string, signal: AbortSignal) {
   }
   const forecasts = JSON.parse(readFileSync("examples/forecast-observations.json", "utf8"));
   for (const row of forecasts.checks) published.add(row.id);
-  const progress = new Map(accounts.filter(a => !a.rank).map(a => [a.handle.toLowerCase(), a.checked]));
+  const progress = new Map(accounts.map(a => [a.handle.toLowerCase(), a.checked]));
   return new ReviewQueue({ path, signal, published, progress, library: loadMarkets(path) });
 }
 

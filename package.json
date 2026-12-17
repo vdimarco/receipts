@@ -11,6 +11,7 @@
     "review": "bun run scripts/review.ts",
     "release": "bun run scripts/release.ts",
     "shortlist": "bun run scripts/shortlist.ts",
+    "publisher": "bun run scripts/publisher.ts",
     "review:markets": "bun run scripts/review-markets.ts",
     "review:proof": "bun run scripts/review-proof.ts",
     "review:form": "bun run scripts/review-form.ts",
