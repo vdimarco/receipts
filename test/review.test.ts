@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ContributionInbox, reviewLinks } from "../src/contributions.ts";
 import { importLinks, importReport } from "../scripts/review.ts";
-import { ReviewQueue, chartUrl } from "../src/review.ts";
+import { ReviewQueue, chartUrl, eligible } from "../src/review.ts";
+import { proveReview } from "../scripts/review-proof.ts";
 import { postedFromId } from "../src/grade.ts";
 import type { Deps } from "../src/ledger.ts";
 
@@ -188,6 +189,10 @@ test("open weekly charts, failed calls and malformed series never enter the dura
     await t.queue.run();
     t.submit(1);
     expect((await t.queue.run())?.charts).toBe(1);
+    // The same open week was fetched again. Its original data is retained
+    // only for proof, never as a market cache hit for the newer report.
+    const proof = proveReview(t.opts.path, t.queue.results(t.now), undefined, new Set(), t.now);
+    expect(proof.totals.exact).toBe(2);
     t.advance(168);
     const normal = t.opts.deps.fetch;
     t.opts.deps.fetch = (async (_: unknown) => Response.json({ prices: [] })) as typeof fetch;
@@ -361,4 +366,18 @@ test("a 1,500-link synthetic inbox drains in 25 capped passes, sharing one chart
     expect(results.filter(r => !r.checks[0].match)).toHaveLength(750);
     expect(t.queue.counts(t.now).awaitingReview).toBe(1500);
   } finally { t.close(); }
+});
+
+test("symbolic thresholds retain direction and mixed liquidation headlines stay out of review", () => {
+  for (const [sign, direction] of [[">", "gte"], [">=", "gte"], ["≥", "gte"], ["<", "lte"], ["<=", "lte"], ["≤", "lte"]] as const) {
+    expect(eligible("Bitcoin " + sign + " $67,000").map(c=>c.cmp)).toEqual([direction]);
+  }
+  expect(eligible("JUST IN: Bitcoin > $67,000")[0].cmp).toBe("gte");
+  for (const text of ["Bitcoin -> $67,000 by next Friday", "Bitcoin > $60K by Friday",
+    "BTC → $100,000", "Bitcoin <$2 trillion market cap", "BTC ≥ $50,000 on Monday"]) {
+    expect(eligible(text)).toEqual([]);
+  }
+  for (const extra of ["$100 million liquidated.", "Big liquidations.", "Leveraged trades wiped out.", "Positions closed."]) {
+    expect(eligible("Bitcoin above $67,000. " + extra)).toEqual([]);
+  }
 });

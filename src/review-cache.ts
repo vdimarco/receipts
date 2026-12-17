@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import type { CallRecord } from "./ledger.ts";
+import { keyOf, validateChart } from "./market-library.ts";
 
 export const MAX_READS = 60;
 const maxCharts = 12;
@@ -34,6 +35,9 @@ export class ReviewCache {
       CREATE TABLE IF NOT EXISTS review_charts (
         url TEXT PRIMARY KEY, fetched INTEGER NOT NULL, record TEXT NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS review_proofs (
+        source TEXT PRIMARY KEY, fetched INTEGER NOT NULL, record TEXT NOT NULL
+      );
       CREATE TABLE IF NOT EXISTS review_requests (
         kind TEXT NOT NULL, started INTEGER NOT NULL
       );
@@ -60,6 +64,7 @@ export class ReviewCache {
     return !!this.db.query("SELECT 1 FROM review_requests WHERE kind='throttle' AND started>?").get(now - hour);
   }
   expire(now: number) {
+    this.db.query("DELETE FROM review_proofs WHERE fetched<=?").run(now - 30 * 24 * hour);
     this.db.query("DELETE FROM review_charts WHERE fetched<=?").run(now - 30 * 24 * hour);
     this.db.query("DELETE FROM review_requests WHERE started<=?").run(now - hour);
   }
@@ -76,7 +81,20 @@ export class ReviewCache {
 
   put(rec: CallRecord, now: number) {
     const response = closedChart(rec, now);
-    if (!response) return;
+    if (!response) {
+      // An open chart is evidence for the original reading only. Never read
+      // this table for a new check. Keep at most 32 responses (8 MiB).
+      const checked = validateChart(rec, new Set([keyOf(rec)]), now);
+      if (!checked) return;
+      const body = JSON.stringify(checked.record);
+      if (Buffer.byteLength(body) > 256 * 1024) return;
+      this.db.query("INSERT OR IGNORE INTO review_proofs(source,fetched,record) VALUES (?,?,?)")
+        .run(keyOf(rec), Date.parse(rec.fetchedAt), body);
+      this.db.query(`DELETE FROM review_proofs WHERE rowid IN (
+        SELECT rowid FROM review_proofs ORDER BY fetched DESC,rowid DESC LIMIT -1 OFFSET 32
+      )`).run();
+      return;
+    }
     const record = JSON.stringify({ ...rec, response });
     if (Buffer.byteLength(record) > 256 * 1024) return;
     this.db.query("INSERT OR REPLACE INTO review_charts(url,fetched,record) VALUES (?,?,?)")

@@ -1,4 +1,5 @@
 import { ContributionInbox, inboxPath } from "../src/contributions.ts";
+import { loadMarkets } from "./review-markets.ts";
 import { ReviewQueue } from "../src/review.ts";
 import { leaderboardSnapshot } from "./build-leaderboard.ts";
 import { Database } from "bun:sqlite";
@@ -14,7 +15,7 @@ export function openReview(path: string, signal: AbortSignal) {
   const forecasts = JSON.parse(readFileSync("examples/forecast-observations.json", "utf8"));
   for (const row of forecasts.checks) published.add(row.id);
   const progress = new Map(accounts.filter(a => !a.rank).map(a => [a.handle.toLowerCase(), a.checked]));
-  return new ReviewQueue({ path, signal, published, progress });
+  return new ReviewQueue({ path, signal, published, progress, library: loadMarkets(path) });
 }
 
 export function importLinks(contents: string) {

@@ -107,7 +107,7 @@ def process(base, status_only=False, queue=None):
     authors = {r["url"].split("/")[3].lower() for r in ready}
     result.update(localChanges=len(delta), localAwaitingReview=len(ready),
                   newAuthors=len(authors-known), repeatAuthors=len(authors & known),
-                  report=None, links=None, reviewForm=None)
+                  report=None, links=None, reviewForm=None, proof=None)
     if delta:
         report, links = reports / (label+".csv"), reports / (label+".txt")
         with report.open("x", newline="") as f:
@@ -136,6 +136,9 @@ def process(base, status_only=False, queue=None):
                     print(json.dumps(row), file=f)
             call("scripts/review-form.ts", str(export), str(form), queue=queue)
             result.update(reviewForm=str(form))
+            proof = reports / (label+".proof.json")
+            summary = json.loads(call("scripts/review-proof.ts", str(export), str(proof), queue=queue))
+            result.update(proof=str(proof), marketReplay=summary)
     service = prior.get("service", {})
     try:
         service = hosted()
@@ -153,7 +156,7 @@ def process(base, status_only=False, queue=None):
     temp.write_text(json.dumps(state))
     temp.replace(statefile)
     # Hourly trend log has no URLs, author names, excerpts or visitor data.
-    aggregate = {k:v for k,v in result.items() if k not in ("report", "links", "reviewForm")}
+    aggregate = {k:v for k,v in result.items() if k not in ("report", "links", "reviewForm", "proof")}
     with (base / "metrics.jsonl").open("a") as f:
         print(json.dumps({"at": label, **aggregate}), file=f)
     return result

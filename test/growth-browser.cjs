@@ -53,9 +53,17 @@ async function check() {
     await page.goto(base.replace("grow.html","leaderboard.html?sample=feeds"));
     await page.locator(".account button").first().click();
     const link=page.locator(".record-actions a");
-    assert.match(await link.getAttribute("href"),/sample=feeds&account=/);
+    const target=new URL(await link.getAttribute("href"), page.url());
+    assert.equal(target.searchParams.get("sample"), "feeds");
+    const handle=target.searchParams.get("account");
+    assert.ok(handle);
     await link.click();
-    assert.ok(await page.isVisible(".detail .history"));
+    // Navigation can commit before the deferred leaderboard scripts finish.
+    await page.waitForURL(target.href);
+    await page.locator(".detail .history").waitFor({state:"visible"});
+    assert.equal(await page.locator(".account").count(),1);
+    assert.equal(await page.innerText(".detail .profile strong"),"@"+handle);
+    assert.equal(await page.locator("#january").getAttribute("aria-current"),"page");
     assert.deepEqual(errors,[]);
     console.log("Coverage, profiles, sample separation and mobile layouts passed.");
   } finally { await browser.close(); }

@@ -11,6 +11,8 @@
     "review": "bun run scripts/review.ts",
     "release": "bun run scripts/release.ts",
     "shortlist": "bun run scripts/shortlist.ts",
+    "review:markets": "bun run scripts/review-markets.ts",
+    "review:proof": "bun run scripts/review-proof.ts",
     "review:form": "bun run scripts/review-form.ts",
     "bench:growth": "bun run scripts/bench-growth.ts",
     "growth": "bun run scripts/build-radar-roster.ts",

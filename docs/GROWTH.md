@@ -53,6 +53,18 @@ The keyless queue can attempt at most 60 posts and 12 new chart requests per rol
 
 The 50,000-link inbox expires entries after 30 days. At full throughput a worker can consider at most 43,200 per 30 days. Review the oldest pending entries well before expiry. The API returns aggregate status only. Stop new imports when backlog threatens retention. Any migration to a shared queue must preserve reservations, unique IDs, quarantine, timestamped source records, TTL and deletion handling. Split public evidence by account and load it on demand before the static data makes mobile navigation slow. Use stable numeric source identities when available, and publish a correction and removal process before onboarding high-volume partners.
 
+### Reuse and check market evidence
+
+An operator with a saved copy of the public CoinGecko ledger can install the matching historical responses once in the same private volume as the inbox. This step is optional. Point the command at the directory containing files such as `BTC-0.json`. It reads local files only. It creates `review-markets.json` with private permissions and refuses to overwrite it.
+
+```sh
+bun run review:markets /path/to/public-market-ledger
+```
+
+The library accepts only a public USD chart whose URL, request time and response SHA-256 match a published [expansion source](../examples/expansion-counts.json). The response must reproduce the original digest after JSON parsing. A different serialization can fail this check even with equal values. Each use respects the post time, historical lookback, asset, source URL and original fetch time. An unavailable observation falls back to the normal bounded chart path. Public post checks, identity checks and review still apply.
+
+The queue keeps at most 128 reusable closed charts. It retains up to 32 additional public market responses for reproducing recent checks, limited to 256 KiB each and 30 days. Those incomplete windows are never reused for subsequent comparisons. Neither store contains post text. The separately installed, pinned library can be removed when it is no longer needed.
+
 ## Collect and review
 
 1. Use **Radar discovery** and optionally **Include watchlist posts** in Chrome. Readers initiate searches. Select up to 25 links or use the website to preview a file in batches. Only explicitly confirmed public URLs enter the hosted queue. Use **Check a post** for a private check.
@@ -67,7 +79,7 @@ python3 scripts/hourly.py data/operator
 python3 scripts/hourly.py data/operator --status-only
 ```
 
-The final argument listing previous links is optional. The default isolated queue lives in the private directory under `queue/`. Use `--queue /absolute/path/to/existing-directory` to reuse an existing contributions.sqlite. The hourly job writes dated CSV, URL list, private JSONL and HTML review form as appropriate. Its metrics log contains counts only. Keep access restricted, remove obsolete private exports according to retention, and never add them to the site or Git. Do not run a second scheduler on the same queue.
+The final argument listing previous links is optional. The default isolated queue lives in the private directory under `queue/`. Use `--queue /absolute/path/to/existing-directory` to reuse an existing contributions.sqlite. The hourly job writes dated CSV, URL list, private JSONL, market replay report and HTML review form as appropriate. Its metrics log contains counts only. Keep access restricted, remove obsolete private exports according to retention, and never add them to the site or Git. Do not run a second scheduler on the same queue.
 
 For the hosted worker run the following from the authorized operator environment with its mounted volume. For a local queue outside the default data folder, supply its absolute directory as `RAILWAY_VOLUME_MOUNT_PATH` for the review CLI. The offline reviewer works without the volume once an export has been saved.
 
@@ -76,9 +88,22 @@ umask 077
 bun run review status
 bun run review export > data/review.jsonl
 bun run review:form data/review.jsonl data/review.html
+bun run review:proof data/review.jsonl data/review.proof.json
 ```
 
 Open the generated HTML privately. Inspect the original post, author, date, quotes, full context and every supported claim before revealing the market reading. Reject incomplete or edited evidence, duplicate reports, promotions, predictions, unsupported currency, ambiguous timing and unresolved bylines. Confirm the market window, exact unit, comparator, observation at or before publication, source digest and tolerance. A reading within a directional margin cannot establish a crossing. Use the exclusion reasons, save progress and resume from the downloaded decisions. No review data is posted by the form.
+
+Read the proof after independently checking the source. Run it again with a fresh output name before staging. The proof checks each candidate against the current local inbox and replays the market reading without a network request. The operator makes the final decision.
+
+| Proof field | Meaning and action |
+|---|---|
+| `exact` | The original chart digest, request, fetch time, observation and verdict matched. Confirm the claim and attribution separately. |
+| `corroborated` | A separate pinned request reproduced the same observation time, value and verdict. Preserve its own source metadata. This cannot recover the original response. |
+| `missing`, `invalid` or `mismatch` | Hold the post and resolve the missing or conflicting evidence. Never select the more favorable reading. |
+| `changedPosts` | The record expired, changed or was removed. Reconcile with a fresh export. |
+| `sameAuthorDay` | These are one-based positions in the review form. Select at most one eligible original per author and UTC date. |
+
+Neither a proof nor the hourly job approves any post. If a saved excerpt contains additional ambiguous figures, a timed target or a liquidation claim, set the entire post aside. Never count a margin-only directional match as evidence of a crossing.
 
 ## Publish a reviewed batch
 

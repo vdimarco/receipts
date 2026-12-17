@@ -353,7 +353,7 @@ export function parseClaims(text: string): Claim[] {
     }
 
     // Price: "$SOL at $250", "$JUP broke $1.20", "$BONK $0.00003".
-    const price = /(?:\b(at|hit|hits|reached|is|trading at|above|over|below|under|broke|flipped|to)\s+|^|\s)\$(\d+(?:,\d{3})*(?:\.\d+)?)(k)?\b(?![\d.,]*\d)(?!\s*(?:k|m|mm|b|bn|t|million|billion|thousand)?\s*(?:market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)\b)(?!\s*(?:m|mm|b|bn|t|million|billion|trillion)\b)/gi;
+    const price = /(?:\b(at|hit|hits|reached|is|trading at|above|over|below|under|broke|flipped|to)\s+|(?:[<>]=?|[≥≤])\s*|^|\s)\$(\d+(?:,\d{3})*(?:\.\d+)?)(k)?\b(?![\d.,]*\d)(?!\s*(?:k|m|mm|b|bn|t|million|billion|thousand)?\s*(?:market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)\b)(?!\s*(?:m|mm|b|bn|t|million|billion|trillion)\b)/gi;
     while ((m = price.exec(s))) {
       const lead = m[0].match(/^\s*/)![0].length;
       const idx = at + m.index + lead;
@@ -380,13 +380,15 @@ export function parseClaims(text: string): Claim[] {
       // Only an explicit move by the named asset supports a directional
       // comparison. "past" on its own also occurs in historical references.
       const cleared = /^(?:(?:has|just|has just)\s+)?(?:surpass(?:es|ed)|surg(?:es|ed) past|reclaims|reclaimed|breaks)$/i.test(between.trim());
-      if (cleared) candidate.cmp = "gte";
+      if (cleared || /^(?:>=?|≥)$/.test(between.trim())) candidate.cmp = "gte";
+      if (/^(?:<=?|≤)$/.test(between.trim())) candidate.cmp = "lte";
+      const symbolic = /^(?:[<>]=?|[≥≤])$/.test(between.trim());
       if (
         tok.index >= at + dollarAt ||
-        between.length > 60 ||
+        between.length > 60 || (/[<>≥≤]/.test(between) && !symbolic) ||
         // A timed arrow such as "BTC → $100K by November" is a future target.
         (between.includes("→") && /^\s*(?:by|before|within)\b/i.test(s.slice(m.index + m[0].length))) ||
-        (NOT_THIS_COIN_BETWEEN.test(between) && !cleared && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
+        (NOT_THIS_COIN_BETWEEN.test(between) && !cleared && !symbolic && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
         NOT_A_PRICE_AFTER.test(s.slice(m.index + lead + raw.length))
       ) {
         add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });

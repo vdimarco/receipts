@@ -7,6 +7,7 @@ import { parseHistory, PUBLIC_BASE } from "./coingecko.ts";
 import { postedFromId } from "./grade.ts";
 import { MAX_READS, ReviewCache } from "./review-cache.ts";
 import { Ledger, realDeps, type CallRecord, type Deps } from "./ledger.ts";
+import type { MarketLibrary } from "./market-library.ts";
 import { publicPost } from "./public-post.ts";
 import { verify } from "./verify.ts";
 
@@ -15,7 +16,7 @@ export const coins = new Map(Object.entries({
   DOGE: "dogecoin", HYPE: "hyperliquid", SUI: "sui", LINK: "chainlink", AVAX: "avalanche-2",
 }));
 const day = 86400000;
-const unsupported = /\b(?:giveaway|airdrop|promo|presale|pump|mooning|positioned|coming|guaranteed|to the moon|referral|signup|join|discount|sign up|sponsored|register|leverage|liquidation|scenario|hypothetical|example|bet|shorts?|longs?|odds|potential|stop loss|take profit)\b|[?…]|\.\.\./i;
+const unsupported = /\b(?:giveaway|airdrop|promo|presale|pump|mooning|positioned|coming|guaranteed|to the moon|referral|signup|join|discount|sign up|sponsored|register|leverag(?:e|ed|ing)|liquidat(?:ed?|ions?|ing)|positions?|scenario|hypothetical|example|bet|shorts?|longs?|odds|potential|stop loss|take profit)\b|[?…]|\.\.\./i;
 // Scan the entire excerpt. A spot-looking opening sentence can be part of
 // a forecast, a mining cost comparison or an investment exercise.
 const nonspot = /\b(?:going to|gonna|says?|said|chances?|probabilit(?:y|ies)|tomorrow|this (?:week|month|quarter|year)|terminal value|cost(?:s)? to mine|mining costs?|cost of mining|investment (?:exercise|scenario))\b/i;
@@ -25,7 +26,13 @@ const otherCurrency = /[£€¥₹₩₽₺₱฿]|\b(?:MXN|CAD|AUD|NZD|HKD|SGD|
 type AssetClaim = Claim & { token: NonNullable<Claim["token"]>; value: number };
 export function eligible(text: string) {
   if (otherCurrency.test(text) || unsupported.test(text) || nonspot.test(text) || FORECAST_OR_HISTORY.test(text)) return [];
+  // A bare arrow is often a target. A comparison sign only defines a
+  // direction on a simple untimed price, never a market-cap estimate.
+  if (/[→↗↘⇒⟶➜]|[-=]>/.test(text) || /\$[\d,.]+k?\s+(?:by|before|within|in|on)\b/i.test(text)) return [];
   const parsed = parseClaims(text);
+  if (/[<>≥≤]/.test(text) && (parsed.length !== 1 || parsed[0].kind !== "price" ||
+      parsed[0].cmp === "eq" || !/^(?:[$#]?[a-z]{2,12}\s*)(?:[<>]=?|[≥≤])\s*\$[\d,.]+k?\s*[.!]*$/i.test(
+        text.trim().replace(/^(?:(?:just in|breaking|now|update)\s*:\s*)/i, "")))) return [];
   const claims = parsed.filter((c): c is AssetClaim =>
     !!c.token && coins.has(c.token.ref) && c.token.kind === "ticker" && Number.isFinite(c.value) &&
     !c.scope && ["price", "market_cap", "change", "volume"].includes(c.kind) && !c.windowAssumed &&
@@ -45,7 +52,7 @@ export function chartUrl(coin: string, posted: number, now: number) {
     Math.floor(from / 1000) + "&to=" + Math.floor(to / 1000);
 }
 
-function compare(c: AssetClaim, rec: CallRecord, date: Date) {
+export function compare(c: AssetClaim, rec: CallRecord, date: Date) {
   const history = parseHistory(rec.response, rec, date);
   if (!history) return;
   const asset = c.token.ref;
@@ -63,7 +70,18 @@ function compare(c: AssetClaim, rec: CallRecord, date: Date) {
     actual, at: history.at, match: v.status === "checks", source: { url, fetchedAt, responseSha256 } };
 }
 
+export function archivedComparison(library: MarketLibrary, claim: AssetClaim, date: Date, now: number) {
+  const coin = coins.get(claim.token.ref);
+  if (!coin) return;
+  const prior = claim.kind === "change" && claim.window ? { "24h": 24, "7d": 168, "30d": 720 }[claim.window] : 0;
+  for (const rec of library.covering(coin, date.getTime(), now, prior)) {
+    const result = compare(claim, rec, date);
+    if (result) return result;
+  }
+}
+
 type Options = {
+  library?: MarketLibrary;
   path: string; signal: AbortSignal; published: Set<string>; progress: Map<string, number>;
   deps?: Deps; read?: typeof publicPost;
 };
@@ -232,6 +250,12 @@ export class ReviewQueue {
         for (const claim of claims) {
           const url = chartUrl(coins.get(claim.token.ref)!, date.getTime(), now);
           if (!url) continue;
+          const archived = this.opts.library && archivedComparison(this.opts.library, claim, date, now);
+          if (archived) {
+            checks.push(archived);
+            cacheHits++;
+            continue;
+          }
           let rec = charts.get(url);
           if (!rec) {
             rec = this.cache.get(url, now);
