@@ -6,24 +6,10 @@ export const MAX_READS = 60;
 const maxCharts = 12;
 const hour = 3_600_000;
 
-// Public market data only. Persist completed weeks, never post excerpts,
-// incomplete windows, or failed responses. Discard unexpected response fields.
-function closedChart(rec: CallRecord, now: number) {
-  if (!rec.ok || rec.status !== 200 || rec.kind !== "coingecko" || rec.auth !== "none") return;
-  const params = new URL(rec.url).searchParams;
-  const from = Number(params.get("from")), to = Number(params.get("to"));
-  const fetched = Date.parse(rec.fetchedAt);
-  // A full request has 31 prior days plus the seven days of this ISO week.
-  if (to - from !== 38 * 86400 || !(to * 1000 <= fetched && fetched <= now)) return;
-  const data = rec.response as Record<string, unknown> | null;
-  if (!Array.isArray(data?.prices) || !data.prices.length) return;
-  const { prices, market_caps, total_volumes } = data;
-  for (const values of [prices, market_caps, total_volumes]) {
-    if (values === undefined) continue;
-    if (!Array.isArray(values) || !values.every(v => Array.isArray(v) && v.length === 2 &&
-        Number.isFinite(v[0]) && (v[1] === null || Number.isFinite(v[1])))) return;
-  }
-  return { prices, market_caps, total_volumes };
+// A full request has 31 prior days plus the seven days of this ISO week.
+// Keep the original key order so that the response hash still replays.
+function closedWeek(chart: NonNullable<ReturnType<typeof validateChart>>) {
+  return chart.to - chart.from === 38 * 86400 * 1000;
 }
 
 // The local import command and the hosted hourly timer use the same per-inbox
@@ -74,29 +60,27 @@ export class ReviewCache {
     if (!found) return;
     try {
       const rec: CallRecord = JSON.parse(found.record);
-      if (rec.url === url && closedChart(rec, now)) return rec;
+      const chart = validateChart(rec, new Set([keyOf(rec)]), now);
+      if (rec.url === url && chart && closedWeek(chart)) return chart.record;
     } catch { /* Discard a corrupt cache entry and request a clean copy. */ }
     this.db.query("DELETE FROM review_charts WHERE url=?").run(url);
   }
 
   put(rec: CallRecord, now: number) {
-    const response = closedChart(rec, now);
-    if (!response) {
+    const checked = validateChart(rec, new Set([keyOf(rec)]), now);
+    if (!checked) return;
+    const record = JSON.stringify(checked.record);
+    if (Buffer.byteLength(record) > 256 * 1024) return;
+    if (!closedWeek(checked)) {
       // An open chart is evidence for the original reading only. Never read
       // this table for a new check. Keep at most 32 responses (8 MiB).
-      const checked = validateChart(rec, new Set([keyOf(rec)]), now);
-      if (!checked) return;
-      const body = JSON.stringify(checked.record);
-      if (Buffer.byteLength(body) > 256 * 1024) return;
       this.db.query("INSERT OR IGNORE INTO review_proofs(source,fetched,record) VALUES (?,?,?)")
-        .run(keyOf(rec), Date.parse(rec.fetchedAt), body);
+        .run(keyOf(rec), Date.parse(rec.fetchedAt), record);
       this.db.query(`DELETE FROM review_proofs WHERE rowid IN (
         SELECT rowid FROM review_proofs ORDER BY fetched DESC,rowid DESC LIMIT -1 OFFSET 32
       )`).run();
       return;
     }
-    const record = JSON.stringify({ ...rec, response });
-    if (Buffer.byteLength(record) > 256 * 1024) return;
     this.db.query("INSERT OR REPLACE INTO review_charts(url,fetched,record) VALUES (?,?,?)")
       .run(rec.url, Date.parse(rec.fetchedAt), record);
     // Bound storage to 128 charts (at most 32 MiB of payload).

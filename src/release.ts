@@ -112,3 +112,5 @@ export function stage(results: Result[], decisions: ReturnType<typeof reviewShee
   return { checkedAt: now.toISOString(), provenance: { collection: "Opt-in public links, reviewed against CoinGecko",
     reviewed: rows.length, excluded: rows.length - seen.size }, accounts: [...groups.values()] };
 }
+
+export { replay as replayCommunityCheck };

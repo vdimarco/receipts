@@ -2,6 +2,9 @@
 // data. Only the release command can stage a completed set of decisions.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { proveReview, replayPins, type ReviewProof } from "../src/review-proof.ts";
+import { inboxPath } from "../src/contributions.ts";
+import { loadMarkets } from "./review-markets.ts";
 import { PUBLIC_BASE } from "../src/coingecko.ts";
 import { reviewSheet } from "../src/release.ts";
 import { coins } from "../src/review.ts";
@@ -10,25 +13,48 @@ import { reservedIds } from "./release.ts";
 type Rows = Parameters<typeof reviewSheet>[0];
 const iso = (s: string) => typeof s === "string" && Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s;
 
-export function reviewForm(rows: Rows, reserved: Set<string>) {
+export function reviewForm(rows: Rows, reserved: Set<string>, proof?: ReviewProof) {
   const results = rows.filter(r => r.outcome === "review");
   const decisions = reviewSheet(results, reserved);
   if (!decisions.length) throw new Error("No review candidates in this export.");
   // Whitelist display fields, including URLs. Ignore all extra fields, even
   // if the operator accidentally exports the full text or local metadata.
-  const readings = results.map(row => row.checks.map(c => {
-    const { token, kind, cmp, window, value, actual, at, match, source } = c;
-    const { url, fetchedAt, responseSha256 } = source;
-    const prefix = PUBLIC_BASE + "/coins/" + coins.get(token) + "/market_chart/range?vs_currency=usd&from=";
-    if (!coins.has(token) || !["price", "market_cap", "volume", "change"].includes(kind) ||
-        !["eq", "lte", "gte"].includes(cmp) || (window !== undefined && !["24h", "7d", "30d"].includes(window)) ||
-        !Number.isFinite(value) || !Number.isFinite(actual) || typeof match !== "boolean" || !iso(at) || !iso(fetchedAt) ||
-        typeof responseSha256 !== "string" || !/^[a-f0-9]{64}$/.test(responseSha256) ||
-        typeof url !== "string" || !url.startsWith(prefix) || !/^\d{10}&to=\d{10}$/.test(url.slice(prefix.length))) {
-      throw new Error("Invalid market evidence or untrusted chart URL.");
+  if (proof && proof.posts.length !== results.length) throw new Error("Wrong proof length");
+  const readings = results.map((row, index) => {
+    const record = proof?.posts[index];
+    if (proof) {
+      if (!record?.current || record.url !== row.url || record.digest !== decisions[index].digest ||
+          record.figures.length !== row.checks.length) throw new Error("Submission changed. Export the current inbox.");
     }
-    return { actual, at, match, fetchedAt, responseSha256 };
-  }));
+    return row.checks.map((c, i) => {
+      const { token, kind, cmp, window, value, actual, at, match } = c;
+      const { url, fetchedAt, responseSha256 } = c.source;
+      const prefix = PUBLIC_BASE + "/coins/" + coins.get(token) + "/market_chart/range?vs_currency=usd&from=";
+      if (!coins.has(token) || !["price", "market_cap", "volume", "change"].includes(kind) ||
+          !["eq", "lte", "gte"].includes(cmp) || (window !== undefined && !["24h", "7d", "30d"].includes(window)) ||
+          !Number.isFinite(value) || !Number.isFinite(actual) || typeof match !== "boolean" || !iso(at) || !iso(fetchedAt) ||
+          typeof responseSha256 !== "string" || !/^[a-f0-9]{64}$/.test(responseSha256) ||
+          typeof url !== "string" || !url.startsWith(prefix) || !/^\d{10}&to=\d{10}$/.test(url.slice(prefix.length))) {
+        throw new Error("Invalid market evidence or untrusted chart URL.");
+      }
+      const reading = { actual, at, match, fetchedAt, responseSha256 };
+      if (!record) return reading;
+      const f = record.figures[i];
+      if (!f.replaySource || (f.status !== "exact" && f.status !== "corroborated")) return { ...reading, proof: "hold" };
+      const source = f.replaySource;
+      if (f.token !== token || f.kind !== kind || f.observedAt !== at || f.match !== match || f.actual !== actual ||
+          !iso(source.fetchedAt) || !/^[a-f0-9]{64}$/.test(source.responseSha256) ||
+          !source.url.startsWith(prefix) || !/^\d{10}&to=\d{10}$/.test(source.url.slice(prefix.length))) {
+        throw new Error("Invalid replay source");
+      }
+      return { ...reading, proof:f.status, support: f.status === "corroborated" ?
+        { url:source.url, fetchedAt:source.fetchedAt, responseSha256:source.responseSha256 } : undefined };
+    });
+  });
+  if (proof) for (const [i,d] of decisions.entries()) {
+    const record = proof.posts[i];
+    Object.assign(d, { replayPins: replayPins(record) ?? [], earlierOutsideSet: record.earlierOutsideSet });
+  }
   const template = readFileSync(new URL("./review-form.html", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   const script = template.match(/<script>([\s\S]+?)<\/script>/)?.[1];
   if (!script) throw new Error("Missing review script.");
@@ -38,15 +64,21 @@ export function reviewForm(rows: Rows, reserved: Set<string>) {
 }
 
 if (import.meta.main) {
-  const [input, output, ...rest] = Bun.argv.slice(2);
+  const args = Bun.argv.slice(2);
+  const verify = args[0] === "--verify";
+  const [input, output, ...rest] = args.slice(verify ? 1 : 0);
   if (!input || !output || rest.length || !/\.html$/i.test(output)) {
-    throw new Error("Usage: bun run scripts/review-form.ts export.jsonl out.html");
+    throw new Error("Usage: bun run scripts/review-form.ts [--verify] export.jsonl out.html");
   }
   const rows = readFileSync(input, "utf8").split(/\r?\n/).filter(s => s.trim()).map((line, index) => {
     try { return JSON.parse(line); }
     catch { throw new Error("Invalid JSON on line " + (index + 1)); }
   });
-  const html = reviewForm(rows, reservedIds());
+  const reserved = reservedIds();
+  const path = inboxPath(process.env);
+  if (verify && !path) throw new Error("Open the original queue for evidence verification.");
+  const audit = verify ? proveReview(path!, rows, loadMarkets(path!), reserved) : undefined;
+  const html = reviewForm(rows, reserved, audit);
   writeFileSync(output, html, { flag: "wx", mode: 0o600 });
   console.log("Private review form created. Open locally, keep downloads private and use the same export for staging.");
 }

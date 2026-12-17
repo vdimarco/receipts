@@ -263,8 +263,8 @@ export function parseClaims(text: string): Claim[] {
       const idx = at + m.index;
       const reclaimed = kind === "market_cap" && /\breclaims\s+the\s+$/i.test(s.slice(0, m.index)) &&
         /^\s+threshold\b/i.test(s.slice(metricAfter.lastIndex));
-      const crossing = kind === "market_cap" && /\b(falls below|drops below|rises above|climbs above)\s+$/i.exec(s.slice(0, m.index));
-      const cmp = crossing ? (/below/i.test(crossing[1]) ? "lte" : "gte") : reclaimed ? "gte" : "eq";
+      const crossing = kind === "market_cap" && /\b(above|below|over|under)(?:\s+the)?\s+$/i.exec(s.slice(0, m.index));
+      const cmp = crossing ? (/below|under/i.test(crossing[1]) ? "lte" : "gte") : reclaimed ? "gte" : "eq";
       add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp, token: tokenFor(idx, sent), window: kind === "volume" ? volumeWindow(s, m.index, metricAfter.lastIndex) : undefined });
     }
     // Read a reported cap crossing as a threshold, keeping the unit with the figure.

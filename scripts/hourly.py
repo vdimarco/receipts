@@ -59,6 +59,18 @@ def label_for_check(q):
     return "within tolerance"
 
 
+def review_group(rows, ready):
+    # Keep hourly deltas separate from overlapping review context. Status IDs
+    # order posts by original time, even when they arrive in different passes.
+    def key(row):
+        url = row["url"].split("/")
+        status_id = int(url[5])
+        utc_day = ((status_id >> 22) + 1288834974657) // 86400000
+        return (url[3].lower(), utc_day, status_id)
+    days = {key(r)[:2] for r in ready}
+    return sorted((r for r in rows if r["outcome"] == "review" and key(r)[:2] in days), key=key)
+
+
 def process(base, status_only=False, queue=None):
     os.umask(0o077)
     base = Path(base).resolve()
@@ -129,12 +141,14 @@ def process(base, status_only=False, queue=None):
                 print(row["url"], file=f)
         result.update(report=str(report), links=str(links))
         if ready:
+            group = review_group(rows, ready)
+            result.update(reviewBatchPosts=len(group), priorSameDay=len(group)-len(ready))
             export = reports / (label+".jsonl")
             form = reports / (label+".html")
             with export.open("x") as f:
-                for row in ready:
+                for row in group:
                     print(json.dumps(row), file=f)
-            call("scripts/review-form.ts", str(export), str(form), queue=queue)
+            call("scripts/review-form.ts", "--verify", str(export), str(form), queue=queue)
             result.update(reviewForm=str(form))
             proof = reports / (label+".proof.json")
             summary = json.loads(call("scripts/review-proof.ts", str(export), str(proof), queue=queue))

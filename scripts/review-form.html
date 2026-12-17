@@ -125,7 +125,7 @@
   </main>
   <script id="payload" type="application/json">REVIEW_DATA</script>
   <script>
-  // Offline by design. The only destinations are two validated, manually
+  // Offline by design. The only destinations are validated, manually
   // opened source links and a local download of the original decision schema.
   const $ = id => document.getElementById(id);
   const { decisions, readings } = JSON.parse($("payload").textContent);
@@ -135,9 +135,10 @@
   const author = d => d.url.split("/")[3];
   const idOf = d => d.url.split("/")[5];
   const day = d => author(d).toLowerCase() + "/" + d.postedAt.slice(0, 10);
-  const signature = d => JSON.stringify([d.url, d.digest, d.postedAt, d.claims]);
+  const signature = d => JSON.stringify([d.url, d.digest, d.postedAt, d.claims, d.replayPins, d.earlierOutsideSet]);
   const pending = d => d.decision === "pending";
-  const ready = d => flags.every(f => d[f] === true);
+  const held = d => Array.isArray(d.replayPins) && !d.replayPins.length;
+  const ready = d => !held(d) && flags.every(f => d[f] === true);
   const count = decisions.length, pageSize = 50;
   let active = 0, offset = 0, revealed = false, dirty = false;
   const node = (tag, text, style) => {
@@ -201,6 +202,18 @@
         const details = document.createElement("details");
         details.append(node("summary", "Response SHA-256"), node("code", r.responseSha256));
         li.append(chart, details);
+        if (r.proof === "exact") li.append(node("p", "Replayed from the original response.", "small"));
+        if (r.proof === "hold") li.append(node("p", "Reading could not be reproduced. Hold this post.", "off"));
+        if (r.support) {
+          const link = node("a", "Inspect supporting chart ↗");
+          link.href = r.support.url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          const pin = document.createElement("details");
+          pin.append(node("summary", "Supporting response SHA-256"), node("code", r.support.responseSha256));
+          li.append(node("p", "A separate chart reproduced this reading. The original response is unavailable.", "small"),
+            node("p", "Supporting chart retrieved " + r.support.fetchedAt, "small"), link, pin);
+        }
       }
       return li;
     }));
@@ -212,7 +225,7 @@
     $("state").textContent = state;
     for (const f of flags) {
       $(f).checked = d[f];
-      $(f).disabled = !pending(d);
+      $(f).disabled = !pending(d) || (f === "marketConfirmed" && held(d));
     }
     $("reveal").hidden = revealed || !pending(d);
     $("reveal").disabled = !d.authorConfirmed || !d.contextConfirmed;
@@ -221,7 +234,10 @@
     $("actions").hidden = !pending(d);
     $("exclude").disabled = !reasons.has($("reason").value);
     $("include").disabled = other !== -1 || !revealed || !ready(d);
-    $("message").textContent = pending(d) && other !== -1 ?
+    $("message").textContent = pending(d) && d.earlierOutsideSet ?
+      "An earlier report for this author and UTC date is outside this file. Review both in a fresh export." :
+      pending(d) && held(d) ?
+      "Market evidence needs attention. Defer or exclude this post." : pending(d) && other !== -1 ?
       "Entry " + (other + 1) + " is already included for this author and UTC day." : "";
   }
   function openRow(index, focus = false) {
@@ -249,7 +265,7 @@
   }
   for (const f of flags) $(f).onchange = () => {
     const d = decisions[active];
-    if (!pending(d) || (f === "marketConfirmed" && !revealed)) return;
+    if (!pending(d) || (f === "marketConfirmed" && (!revealed || held(d)))) return;
     d[f] = $(f).checked;
     if (!d.authorConfirmed || !d.contextConfirmed) {
       d.marketConfirmed = revealed = false;

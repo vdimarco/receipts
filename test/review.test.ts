@@ -439,3 +439,22 @@ test("symbolic thresholds retain direction and mixed liquidation headlines stay 
     expect(eligible("Bitcoin above $67,000. " + extra)).toEqual([]);
   }
 });
+
+test("literal cap thresholds preserve direction and price headlines tolerate only the same ticker", () => {
+  for (const [word, cmp] of [["above","gte"],["over","gte"],["below","lte"],["under","lte"]]) {
+    for (const label of ["$1T Market Cap","the $1 trillion market cap milestone."]) {
+      const checks = eligible("Bitcoin is back " + word + " " + label);
+      expect(checks).toHaveLength(1);
+      expect(checks[0]).toMatchObject({kind:"market_cap", value:1e12, cmp, token:{ref:"BTC"}});
+    }
+  }
+  expect(eligible("BREAKING: Bitcoin <$64,000 $BTC")[0]).toMatchObject({kind:"price", cmp:"lte", value:64000, token:{ref:"BTC"}});
+  expect(eligible("ETH >$2,300 #ETH")[0].cmp).toBe("gte");
+  for (const text of ["Bitcoin <$64,000 $ETH", "BTC > $22K #BTC by Friday", "Bitcoin <$64,00 $BTC",
+    "BTC > $22K $BTC $BTC", "#ethereum drops below $2.300", "Bitcoin back above $66.400",
+    "bitcoin is currently trading at less than $60,000\nJPMorgan estimates it costs about $86,000 to mine one"]) {
+    expect(eligible(text)).toEqual([]);
+  }
+  expect(eligible("Ethereum above $2,300")[0].value).toBe(2300);
+  expect(eligible("XRP above $2.300")[0].value).toBe(2.3);
+});

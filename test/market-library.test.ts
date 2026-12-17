@@ -8,7 +8,9 @@ import { ContributionInbox } from "../src/contributions.ts";
 import type { CallRecord } from "../src/ledger.ts";
 import { MarketLibrary } from "../src/market-library.ts";
 import { ReviewQueue, archivedComparison, eligible } from "../src/review.ts";
-import { proveReview } from "../scripts/review-proof.ts";
+import { proveReview, replayPins, verifiedStage } from "../src/review-proof.ts";
+import { ReviewCache } from "../src/review-cache.ts";
+import { reviewForm } from "../scripts/review-form.ts";
 import { postedFromId } from "../src/grade.ts";
 import { stage, reviewSheet } from "../src/release.ts";
 
@@ -68,6 +70,32 @@ test("queue uses pinned charts without market traffic, keeps misses and identifi
     expect(proveReview(path,rows,undefined,reserved,now).totals.missing).toBe(2);
     const alt=chart(3600), second=new MarketLibrary([alt],[alt],now);
     expect(proveReview(path,rows,second,reserved,now).totals.corroborated).toBe(2);
+    expect(() => verifiedStage(path,[rows[1]],approved,library,reserved,now)).toThrow("earlier report");
+    const focus = rows;
+    const combined = [ {...reviewSheet(focus,reserved)[0],decision:"ambiguous"}, approved[0] ];
+    const stamp = new Date(now);
+    expect(verifiedStage(path,focus,combined,library,reserved,+stamp).accounts[0].posts[0].off).toBe(1);
+    expect(() => verifiedStage(path,focus,combined,undefined,reserved,now)).toThrow("market evidence");
+    expect(() => verifiedStage(path,focus,combined,second,reserved,now)).toThrow("supporting chart");
+    const altProof = proveReview(path,focus,second,reserved,now);
+    const html = reviewForm(focus,reserved,altProof);
+    const payload = JSON.parse(html.match(/type="application\/json">(.+?)<\/script>/)![1]);
+    const [shown] = payload.readings[0];
+    expect(shown.proof).toBe("corroborated");
+    expect(shown.support.url).toBe(alt.url);
+    expect(payload.decisions[0].replayPins).toEqual(replayPins(altProof.posts[0]));
+    const corroborated = [combined[0],{...approved[0],replayPins:payload.decisions[1].replayPins}];
+    const saved = verifiedStage(path,focus,corroborated,second,reserved,now);
+    expect(saved.accounts[0].posts[0].checks[0]).toMatchObject({
+      source:rec.url, corroboration:{ url:alt.url, fetchedAt:alt.fetchedAt, responseSha256:alt.responseSha256 }
+    });
+    expect(() => verifiedStage(path,focus,corroborated,library,reserved,now)).toThrow("supporting chart");
+    const unavailable = proveReview(path,focus,undefined,reserved,now);
+    const hold = reviewForm(focus,reserved,unavailable);
+    expect(hold).toContain('"replayPins":[]');
+    expect(hold).toContain('"proof":"hold"');
+    expect(() => reviewForm([rows[1]],reserved,audit)).toThrow("proof length");
+    expect(() => verifiedStage(path,focus,combined,library,reserved,now+31*24*hour)).toThrow("expired");
     const db = new Database(path);
     try {
       db.query("INSERT INTO review_charts(url,record,fetched) VALUES (?,?,?)")
@@ -85,6 +113,29 @@ test("queue uses pinned charts without market traffic, keeps misses and identifi
     } finally { db.close(); }
     inbox.submit(url(1).replace("Reporter","Other"),now);
     expect(proveReview(path,rows,library,reserved,now).totals.changedPosts).toBe(2);
+    expect(() => verifiedStage(path,focus,combined,library,reserved,now)).toThrow("Changed or expired");
+    expect(() => reviewForm(focus,reserved,proveReview(path,focus,library,reserved,now))).toThrow("Submission changed");
     expect(proveReview(path,rows,library,reserved,now+31*24*hour).totals.changedPosts).toBe(2);
   } finally { queue.close(); inbox.close(); rmSync(dir, {recursive:true,force:true}); }
+});
+
+
+test("closed chart cache retains source key order, verifies the digest and strips extra request metadata", () => {
+  const db = new Database(":memory:");
+  try {
+    const cache = new ReviewCache(db);
+    const rec = chart();
+    const response = { total_volumes:[[start,12]], prices:[[start,50321]], market_caps:[[start,3000000]] };
+    const to = (now-hour)/1000;
+    rec.url = rec.url.split("from=")[0] + "from=" + (to - 38*86400) + "&to=" + to;
+    rec.response = response;
+    rec.responseSha256 = createHash("sha256").update(JSON.stringify(response)).digest("hex");
+    cache.put({...rec,request:"omit"},now);
+    const copy = cache.get(rec.url,now)!;
+    expect(JSON.stringify(copy.response)).toBe(JSON.stringify(response));
+    expect(copy.request).toBeUndefined();
+    db.query("UPDATE review_charts SET record=?").run(JSON.stringify({...copy,response:{...response,prices:[[start,70000]]}}));
+    expect(cache.get(rec.url,now)).toBeUndefined();
+    expect(db.query("SELECT * FROM review_charts").all()).toHaveLength(0);
+  } finally { db.close(); }
 });

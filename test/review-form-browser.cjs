@@ -12,18 +12,11 @@ async function testForm() {
   const dir = mkdtempSync(join(tmpdir(), "receipts-form-browser-"));
   try {
     const source = join(dir, "export.jsonl"), form = join(dir, "form.html");
-    const start = Date.parse("2026-11-02T08:00:00Z");
-    const stamps = ["2026-11-02T08:00:00.000Z", "2026-11-02T09:00:00.000Z", "2026-11-03T08:00:00.000Z"];
-    const checkedAt = "2026-11-04T08:00:00.000Z";
-    const url = "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=" +
-      (start / 1000) + "&to=" + (Date.parse(checkedAt) / 1000);
-    const rows = stamps.map((at, i) => ({
-      url: "https://x.com/FixtureAuthor/status/" + String(BigInt(Date.parse(at) + 5000 - 1288834974657) << 22n),
-      checkedAt, outcome: "review", checks: [{ token: "BTC", kind: "price", cmp: "lte", value: 52000, at,
-        actual: i === 2 ? 61000 : 52210, match: i !== 2, source: { url, responseSha256: "a".repeat(64), fetchedAt: checkedAt } }],
-    }));
-    writeFileSync(source, rows.map(r => JSON.stringify(r)).join("\n"));
-    execFileSync("bun", ["run", "scripts/review-form.ts", source, form]);
+    const env = { ...process.env, RAILWAY_VOLUME_MOUNT_PATH: dir };
+    execFileSync("bun", ["--no-env-file", "test/review-browser-fixture.ts", dir], {env});
+    const rows = readFileSync(source, "utf8").trim().split("\n").map(r => JSON.parse(r));
+    const url = rows[0].checks[0].source.url;
+    execFileSync("bun", ["--no-env-file", "scripts/review-form.ts", "--verify", source, form], {env});
     const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
     const el = id => page.locator("#" + id);
     page.setDefaultTimeout(4500);
@@ -52,6 +45,7 @@ async function testForm() {
       await el("reveal").click();
       assert(await el("include").isDisabled());
       assert.equal(await page.locator("#claims a").getAttribute("href"), url);
+      assert.match(await el("claims").innerText(), /Replayed from the original response/);
       await el("marketConfirmed").check();
     };
     await page.goto(pathToFileURL(form).href);
@@ -90,10 +84,16 @@ async function testForm() {
     await el("include").click();
     const output = join(dir, "decisions.json"), staged = join(dir, "batch.json");
     writeFileSync(output, JSON.stringify(await download()));
-    execFileSync("bun", ["run", "scripts/release.ts", "stage", source, output, staged]);
+    execFileSync("bun", ["--no-env-file", "scripts/release.ts", "stage", source, output, staged], {env});
     const data = JSON.parse(readFileSync(staged, "utf8"));
     assert.deepEqual(data.accounts[0].posts.map(p => [p.held, p.off]), [[1, 0], [0, 1]]);
     assert.equal(data.provenance.excluded, 1);
+    // A late conflicting byline must invalidate the already downloaded decision.
+    const conflict = join(dir, "conflict.txt");
+    writeFileSync(conflict, rows[0].url.replace("FixtureAuthor", "OtherByline"));
+    execFileSync("bun", ["--no-env-file", "scripts/review.ts", "import", conflict], {env});
+    assert.throws(() => execFileSync("bun", ["--no-env-file", "scripts/release.ts", "stage",
+      source, output, join(dir, "stale.json")], {env, stdio: "pipe"}), /Changed or expired submission/);
     assert.deepEqual(errors, []);
     console.log("Private offline review, source gating, duplicate guard, resume, download and staging passed.");
   } finally {

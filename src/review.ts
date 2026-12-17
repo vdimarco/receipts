@@ -20,7 +20,7 @@ const day = 86400000;
 const unsupported = /\b(?:giveaway|airdrop|promo|presale|pump|mooning|positioned|coming|guaranteed|to the moon|referral|signup|join|discount|sign up|sponsored|register|leverag(?:e|ed|ing)|liquidat(?:ed?|ions?|ing)|positions?|scenario|hypothetical|example|bet|shorts?|longs?|odds|potential|stop loss|take profit)\b|[?…]|\.\.\./i;
 // Scan the entire excerpt. A spot-looking opening sentence can be part of
 // a forecast, a mining cost comparison or an investment exercise.
-const nonspot = /\b(?:going to|gonna|says?|said|chances?|probabilit(?:y|ies)|tomorrow|this (?:week|month|quarter|year)|terminal value|cost(?:s)? to mine|mining costs?|cost of mining|investment (?:exercise|scenario))\b/i;
+const nonspot = /\b(?:going to|gonna|says?|said|chances?|probabilit(?:y|ies)|tomorrow|this (?:week|month|quarter|year)|terminal value|cost(?:s)? to mine|mining costs?|cost of mining|to mine (?:one|a|1)\b|investment (?:exercise|scenario))\b/i;
 // A dollar sign can refer to another currency. A non-USD quote needs
 // a different reference series and cannot be silently graded against USD.
 const otherCurrency = /[£€¥₹₩₽₺₱฿]|\b(?:MXN|CAD|AUD|NZD|HKD|SGD|TWD|ARS|CLP|COP|BRL|CNY|JPY|EUR|GBP|INR|RUB|KRW|TRY|IDR|pesos?|reais|rupees?|dólares mexicanos|Canadian dollars?|Australian dollars?)\b|\b(?:R|CA|C|AU|A|HK|NZ|S|MX)\$\d/iu;
@@ -31,9 +31,16 @@ export function eligible(text: string) {
   // direction on a simple untimed price, never a market-cap estimate.
   if (/[→↗↘⇒⟶➜]|[-=]>/.test(text) || /\$[\d,.]+k?\s+(?:by|before|within|in|on)\b/i.test(text)) return [];
   const parsed = parseClaims(text);
-  if (/[<>≥≤]/.test(text) && (parsed.length !== 1 || parsed[0].kind !== "price" ||
-      parsed[0].cmp === "eq" || !/^(?:[$#]?[a-z]{2,12}\s*)(?:[<>]=?|[≥≤])\s*\$[\d,.]+k?\s*[.!]*$/i.test(
-        text.trim().replace(/^(?:(?:just in|breaking|now|update)\s*:\s*)/i, "")))) return [];
+  if (/[<>≥≤]/.test(text)) {
+    const headline = text.trim().replace(/^(?:(?:just in|breaking|now|update)\s*:\s*)/i, "");
+    const m = /^[$#]?[a-z]{2,12}\s*(?:[<>]=?|[≥≤])\s*\$(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?k?(?:\s+[$#]([a-z]{2,8}))?\s*[.!]*$/i.exec(headline);
+    if (!m || parsed.length !== 1 || parsed[0].kind !== "price" || parsed[0].cmp === "eq" ||
+        (m[1] && m[1].toUpperCase() !== parsed[0].token?.ref)) return [];
+  }
+  // On high-value USD assets a lone dot followed by three digits can
+  // indicate a thousands separator. Never treat an ambiguous price as a miss.
+  if (parsed.some(c => c.kind === "price" && (c.token?.ref === "BTC" || c.token?.ref === "ETH") &&
+      /\$[1-9]\d{0,2}\.\d{3}\b/.test(c.raw))) return [];
   const claims = parsed.filter((c): c is AssetClaim =>
     !!c.token && coins.has(c.token.ref) && c.token.kind === "ticker" && Number.isFinite(c.value) &&
     !c.scope && ["price", "market_cap", "change", "volume"].includes(c.kind) && !c.windowAssumed &&

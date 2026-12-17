@@ -95,7 +95,7 @@ python3 scripts/hourly.py data/operator
 python3 scripts/hourly.py data/operator --status-only
 ```
 
-The final argument listing previous links is optional. The default isolated queue lives in the private directory under `queue/`. Use `--queue /absolute/path/to/existing-directory` to reuse an existing contributions.sqlite. The hourly job writes dated CSV, URL list, private JSONL, market replay report and HTML review form as appropriate. Its metrics log contains counts only. Keep access restricted, remove obsolete private exports according to retention, and never add them to the site or Git. Do not run a second scheduler on the same queue.
+The final argument listing previous links is optional. The default isolated queue lives in the private directory under `queue/`. Use `--queue /absolute/path/to/existing-directory` to reuse an existing contributions.sqlite. The hourly job writes dated CSV, URL list, private JSONL, market replay report and HTML review form as appropriate. The CSV and URL list report newly processed links. When a new report shares an author and UTC date with a report from a previous pass, the JSONL and form contain both in publication order. The metrics field `priorSameDay` counts resurfaced entries. Do not count them twice. Use one decision file for the combined sample and check for any earlier decisions on the same links before staging. Its metrics log contains counts only. Keep access restricted, remove obsolete private exports according to retention, and never add them to the site or Git. Do not run a second scheduler on the same queue.
 
 For the hosted worker run the following from the authorized operator environment with its mounted volume. For a local queue outside the default data folder, supply its absolute directory as `RAILWAY_VOLUME_MOUNT_PATH` for the review CLI. The offline reviewer works without the volume once an export has been saved.
 
@@ -103,9 +103,11 @@ For the hosted worker run the following from the authorized operator environment
 umask 077
 bun run review status
 bun run review export > data/review.jsonl
-bun run review:form data/review.jsonl data/review.html
+bun run review:form --verify data/review.jsonl data/review.html
 bun run review:proof data/review.jsonl data/review.proof.json
 ```
+
+Use `--verify` with the original inbox to attach the current evidence to a private form. A form without that switch can preview exported rows but cannot confirm a separate supporting chart. Never copy decisions between differing exports or evidence versions. If a review was started on an earlier form, keep that record and reconfirm the affected entries on a new verified form.
 
 Open the generated HTML privately. Inspect the original post, author, date, quotes, full context and every supported claim before revealing the market reading. Reject incomplete or edited evidence, duplicate reports, promotions, predictions, unsupported currency, ambiguous timing and unresolved bylines. Confirm the market window, exact unit, comparator, observation at or before publication, source digest and tolerance. A reading within a directional margin cannot establish a crossing. Use the exclusion reasons, save progress and resume from the downloaded decisions. No review data is posted by the form.
 
@@ -118,6 +120,7 @@ Read the proof after independently checking the source. Run it again with a fres
 | `missing`, `invalid` or `mismatch` | Hold the post and resolve the missing or conflicting evidence. Never select the more favorable reading. |
 | `changedPosts` | The record expired, changed or was removed. Reconcile with a fresh export. |
 | `sameAuthorDay` | These are one-based positions in the review form. Select at most one eligible original per author and UTC date. |
+| `earlierOutsideSet` | An earlier check for that author and date is in the inbox. Export both and assess the earlier one before selecting a later report. |
 
 Neither a proof nor the hourly job approves any post. If a saved excerpt contains additional ambiguous figures, a timed target or a liquidation claim, set the entire post aside. Never count a margin-only directional match as evidence of a crossing.
 
@@ -129,7 +132,11 @@ Before staging, reconcile the same rows against a fresh queue export. Remove exp
 bun run release stage data/review.jsonl data/review-decisions.json data/approved.json
 ```
 
+Run staging against the same mounted inbox. The command rechecks every review record against the current queue and replays each included comparison from stored market data. It refuses changed, quarantined or expired submissions, unresolved earlier reports and missing or inconsistent readings. A corroborating chart must match the specific source the reviewer saw. It is stored under `corroboration` alongside the original reference. Review promptly because a busy queue can evict charts before the 30-day link expiry. Hold missing evidence until it can be reproduced.
+
 The stage command requires a disposition for every candidate, explicit confirmation for every included post, consistent source windows, tenable timestamps and matching arithmetic. It refuses duplicate IDs, forecasts and multiple community reports per author per UTC day, including across registered batches. An approved batch can include fewer than ten posts for an author. Only the combined current sample confers a rank.
+
+The public build validates the schema, exact post time derived from each ID, sources, verdict arithmetic, review flags and counts independently. It rejects raw text, unknown fields, forecast or historical-feed IDs and repeated author dates. It cannot independently establish bylines, reproduce private market payloads or substitute for a reviewer.
 
 Copy only the reviewed, sanitized output to `examples/community-YYYYMMDD-NN-counts.json`. Add its stem without `-counts.json` to [the manifest](../examples/community-batches.json) in a reviewed commit. Regenerate the board, roster and extension. Keep the dated hackathon recording and historical sample fixed. Reconcile current snapshot labels, counts and pinned regression expectations with the new exports. Inspect any changes to ranks, selected candidates and public files. Use the existing release branch after review.
 

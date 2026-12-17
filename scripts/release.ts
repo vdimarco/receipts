@@ -1,5 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { reviewSheet, stage } from "../src/release.ts";
+import { reviewSheet } from "../src/release.ts";
+import { validateCommunityBatch } from "./community-validation.ts";
+import { verifiedStage } from "../src/review-proof.ts";
+import { inboxPath } from "../src/contributions.ts";
+import { loadMarkets } from "./review-markets.ts";
 import { assertCommunityDays, BOARD_BATCHES, leaderboardSnapshot } from "./build-leaderboard.ts";
 import { feedArchive } from "./feed-archive.ts";
 
@@ -18,11 +22,15 @@ if (import.meta.main) {
   }
   const rows = readFileSync(exportPath, "utf8").split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
   const ids = reservedIds();
-  const data = action === "prepare" ? reviewSheet(rows, ids) :
-    stage(rows, JSON.parse(readFileSync(decisions, "utf8")), ids, new Date());
+  const data = action === "prepare" ? reviewSheet(rows, ids) : (() => {
+    const path = inboxPath(process.env);
+    if (!path) throw new Error("Use the original review inbox for staging.");
+    return verifiedStage(path, rows, JSON.parse(readFileSync(decisions, "utf8")), loadMarkets(path), ids);
+  })();
   if (!Array.isArray(data)) {
     const prior = BOARD_BATCHES.filter(n => n.startsWith("community-"))
       .map(n => JSON.parse(readFileSync("examples/" + n + "-counts.json", "utf8")));
+    validateCommunityBatch(data, ids);
     assertCommunityDays([...prior, data]);
   }
   writeFileSync(output ?? decisions, JSON.stringify(data, null, 2) + "\n", {flag: "wx", mode: 0o600});
