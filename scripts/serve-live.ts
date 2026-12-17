@@ -19,11 +19,14 @@ const purge = setInterval(() => {
 }, 3_600_000);
 const review = inbox && path ? openReview(path, controller.signal) : undefined;
 let preflight: Promise<void> | undefined;
-let reviewState: { completedAt: string; awaitingReview: number; retrying: number } | undefined;
+let reviewState: Record<string, unknown> = { state: "starting" };
 function preflightContributions() {
   if (!review || preflight || controller.signal.aborted) return;
   preflight = review.run().then(stats => {
-    reviewState = { completedAt: new Date().toISOString(), ...review.summary() };
+    if (!stats || controller.signal.aborted) return;
+    // Snapshot only aggregate counts at pass boundaries. New arrivals never
+    // change a public counter while a visitor is submitting a link.
+    reviewState = { completedAt: new Date().toISOString(), ...review.counts(), ...stats, ...review.passMetrics };
     if (stats?.considered) console.log("Contribution preflight", stats);
   }).catch(() => console.warn("Contribution checks deferred until next run."))
     .finally(() => { preflight = undefined; });
@@ -32,7 +35,8 @@ const interval = setInterval(preflightContributions, 3600000);
 const handles = roster(process.env.RECEIPTS_WATCHLIST);
 const opts = { store, handles, env: process.env, signal: controller.signal, directory };
 let worker: ReturnType<typeof startLiveWorker> | undefined;
-const api = await liveService({ ...opts, inbox, state: () => worker?.state() ?? "standby", watchlist: handles.length });
+const api = await liveService({ ...opts, inbox, state: () => worker?.state() ?? "standby", watchlist: handles.length,
+  reviewStatus: review ? () => reviewState : undefined });
 const files = new Map(readdirSync("site", { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => {
   const file = join(f.parentPath, f.name);
   return ["/" + file.slice("site/".length), Bun.file(file)] as const;
@@ -43,11 +47,6 @@ const server = Bun.serve({
   maxRequestBodySize: 12288, idleTimeout: 45,
   fetch(req) {
     const path = new URL(req.url).pathname;
-    if (path === "/api/review-status" && req.method === "GET") {
-      // Only counts from the last completed pass, never links or author names.
-      return Response.json(reviewState ?? { state: review ? "starting" : "offline" },
-        { headers: { "cache-control": "no-store" }, status: review ? 200 : 503 });
-    }
     if (path.startsWith("/api/")) return api(req);
     const file = files.get(path === "/" ? "/live.html" : path);
     if (!file || !["GET", "HEAD"].includes(req.method)) return new Response("Not found", { status: 404 });

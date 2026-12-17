@@ -154,7 +154,7 @@ async function main() {
     const hosted = popup.locator("#hosted");
     assert.equal(await hosted.isChecked(), false);
     const id = "1800000000000000000";
-    const url = "https://x.com/publiccheck/status/" + id;
+    const url = "https://x.com/coinbureau/status/" + id;
     await worker.evaluate(({ id, url }) => {
       const local = fetch;
       chrome.permissions.contains = async () => true;
@@ -167,7 +167,7 @@ async function main() {
         self.hostedChecks.push(JSON.parse(init.body));
         const postedAt = "2024-06-10T03:00:17.039Z";
         return Response.json({ mode: "public", record: {
-          handle: "publiccheck", id, url, postedAt, checkedAt: "2024-06-10T03:02:00.000Z",
+          handle: "coinbureau", id, url, postedAt, checkedAt: "2024-06-10T03:02:00.000Z",
           held: 1, off: 0, unknown: 0, opinion: 0,
           evidence: [{ token: "$BTC", claim: 48000, kind: "price", observed: 47800, observedAt: postedAt, status: "checks", sources: [] }],
         } });
@@ -177,13 +177,16 @@ async function main() {
     await feed.route(url, route => route.fulfill({ contentType: "text/html", body:
       `<article><a href="${url}">Now</a><div lang="en">$BTC at $48,000</div></article>` }));
     await feed.goto(url);
-    const localAccount = feed.locator(".rcpt-account").filter({ hasText: "@publiccheck" });
+    const localAccount = feed.locator(".rcpt-account").filter({ hasText: "@coinbureau" });
     await localAccount.waitFor();
     await hosted.check();
     await popup.getByText("Connected · Hosted checks").waitFor();
     await feed.bringToFront();
     const receipt = feed.locator(".rcpt-hosted");
     await receipt.waitFor();
+    const profile = receipt.locator(".rcpt-public a");
+    assert.equal(await profile.getAttribute("href"), "https://receipts-blush.vercel.app/leaderboard.html?account=coinbureau");
+    assert.match(await profile.innerText(), /@coinbureau · #\d+ · \d+\/\d+ clean posts/);
     assert.match(await receipt.innerText(), /✓ \$BTC price \$48,000 claimed · \$47,800 observed/);
     assert.equal(await feed.locator(".rcpt-account, .rcpt-badge").count(), 0);
     await hosted.uncheck();

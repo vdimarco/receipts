@@ -1,6 +1,7 @@
 // The published snapshot reads only the checked-in examples and roster. Local
 // score exports use an explicit path and a separate, ignored output directory.
 import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import community from "../examples/community-batches.json";
 import { feedArchive } from "./feed-archive.ts";
 import { publicCsv } from "./publish-csv.ts";
 import { join } from "node:path";
@@ -11,7 +12,7 @@ import { loadStore, MIN_POSTS, parseStatusUrl, scoreAccounts, validHandle, type 
 type Profile = { handle: string; name: string; group: string };
 type Comparison = {
   source?: string;
-  token: string; kind: "price" | "market_cap" | "change"; cmp: "eq" | "gte" | "lte"; window?: string;
+  token: string; kind: "price" | "market_cap" | "change" | "volume"; cmp: "eq" | "gte" | "lte"; window?: string;
   value: number; actual: number; at: string; match: boolean; reviewed?: boolean; shorthand?: boolean;
 };
 type Evidence = {
@@ -28,7 +29,29 @@ type Pilot = { checkedAt: string; accounts: (Profile & { posts: PilotPost[] })[]
 type Reach = { followers: number; asOf: string; source: string; url: string };
 type Publication = { batches: Pilot[]; reach: Record<string, Reach> };
 
-export const BOARD_BATCHES = ["pilot", "expansion", "radar", "supplement", "financial"] as const;
+// Adding reviewed evidence to the public sample requires an explicit
+// manifest edit and code review. Files left in data/ never participate.
+const additions: string[] = community;
+if (!Array.isArray(additions) || new Set(additions).size !== additions.length ||
+    additions.some(n => typeof n !== "string" || !/^community-[0-9]{8}-[0-9]{2}$/.test(n))) {
+  throw new Error("Invalid community batch manifest");
+}
+export const BOARD_BATCHES = ["pilot", "expansion", "radar", "supplement", "financial", ...additions];
+
+export function assertCommunityDays(batches: Pilot[]) {
+  const days = new Set<string>();
+  for (const batch of batches) {
+    for (const account of batch.accounts) {
+      if (account.group !== "Community review") continue;
+      for (const row of account.posts) {
+        const date = timestamp(row.postedAt).slice(0, 10);
+        const key = account.handle.toLowerCase() + "/" + date;
+        if (days.has(key)) throw new Error("Community report already selected on " + key);
+        days.add(key);
+      }
+    }
+  }
+}
 
 function publication(input?: Pilot | Publication | false): Publication {
   if (input === false) return { batches: [], reach: {} };
@@ -95,6 +118,7 @@ function timestamp(iso: string) {
 export function leaderboardSnapshot(local?: Store, input?: Pilot | Publication | false) {
   const profiles = new Map<string, Profile & { evidence: Evidence[] }>();
   const { batches, reach } = publication(local ? false : input);
+  assertCommunityDays(batches);
   const audience = reachByHandle(reach);
   const byId = new Map<string, Evidence>();
   const add = (profile: Profile) => {
@@ -162,8 +186,8 @@ export function leaderboardSnapshot(local?: Store, input?: Pilot | Publication |
             throw new Error("Invalid pilot counts for " + key);
           }
           const id = user + "/" + key;
-          const checks = row.checks?.map(({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand}) =>
-            ({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand}));
+          const checks = row.checks?.map(({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand, source}) =>
+            ({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand, source}));
           if (checks && (checks.length !== held + off || checks.filter(c => c.match).length !== held)) {
             throw new Error("Inconsistent pilot evidence " + key);
           }

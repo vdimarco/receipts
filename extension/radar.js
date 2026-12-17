@@ -7,6 +7,8 @@
   const pageSize = 20;
   const number = n => n.toLocaleString("en-US");
   const { minimum } = receiptsRadarSnapshot;
+  const selected = new Set(), batchLimit = 25;
+  const review = "https://receipts-blush.vercel.app/live.html#";
   let settings = { ...defaults }, lists = { saved: [], discovery: [], watchlist: [] }, limit = pageSize, watching = false;
   const element = (tag, text, cls) => {
     const el = document.createElement(tag);
@@ -22,19 +24,61 @@
     a.setAttribute("aria-label", label);
     return a;
   }
-  function seen(iso) {
-    const time = element("time", "Found " + iso.slice(0, 16).replace("T", " ") + " UTC");
+  function seen(iso, prefix = "Found ") {
+    const time = element("time", prefix + iso.slice(0, 16).replace("T", " ") + " UTC");
     time.dateTime = iso;
     return time;
   }
 
+  // Selection stays in memory, even across list filters. The preview only
+  // contains public URLs. No extension state or discovery times leave here.
+  function syncSelection() {
+    const boxes = $("leads").querySelectorAll(".pick");
+    let available = 0;
+    for (const input of boxes) {
+      input.checked = selected.has(input.value);
+      input.disabled = !input.checked && selected.size >= batchLimit;
+      if (!input.disabled && !input.checked && !input.closest("details:not([open])")) available++;
+    }
+    $("selection").hidden = !boxes.length && !selected.size;
+    $("selected").textContent = selected.size + " / " + batchLimit + " selected";
+    $("pick").hidden = !available;
+    $("pick").textContent = "Select " + Math.min(available, batchLimit - selected.size) + " shown";
+    $("unpick").hidden = $("preview").hidden = !selected.size;
+    if (selected.size) $("preview").href = review + "batch=" + encodeURIComponent([...selected].join("\n"));
+    else $("preview").removeAttribute("href");
+  }
+  $("pick").onclick = () => {
+    for (const input of $("leads").querySelectorAll(".pick")) {
+      if (selected.size === batchLimit) break;
+      if (!input.closest("details:not([open])")) selected.add(input.value);
+    }
+    syncSelection();
+  };
+  $("unpick").onclick = () => { selected.clear(); syncSelection(); };
+
   function postRow(post) {
     const row = element("div", "", "post");
-    const review = "https://receipts-blush.vercel.app/live.html#";
     const encoded = encodeURIComponent(post.url);
-    row.append(seen(post.seenAt), link("Post ↗", post.url, "Open post " + post.id),
+    const published = Number((BigInt(post.id) >> 22n) + 1288834974657n);
+    const eligible = published >= Date.now() - 364 * 86400000;
+    const label = element("label");
+    const input = element("input", "", "pick");
+    input.type = "checkbox";
+    input.value = post.url;
+    input.setAttribute("aria-label", "Select post " + post.id + " by @" + post.handle);
+    input.onchange = () => {
+      if (input.checked && selected.size < batchLimit) selected.add(input.value);
+      else selected.delete(input.value);
+      syncSelection();
+    };
+    if (eligible) label.append(input);
+    label.append(seen(new Date(published).toISOString(), "Posted "));
+    label.title = "Found " + post.seenAt;
+    row.append(label, link("Post …" + post.id.slice(-5) + " ↗", post.url, "Open post " + post.id),
       link("Check ↗", review + "post=" + encoded, "Review post " + post.id + " in the checker", "check"),
-      link("Contribute ↗", review + "contribute=" + encoded, "Review post " + post.id + " before contributing", "contribute"));
+      eligible ? link("Contribute ↗", review + "contribute=" + encoded, "Review post " + post.id + " before contributing", "contribute")
+        : element("span", "Over 364 days old"));
     return row;
   }
 
@@ -72,6 +116,7 @@
         more.append(element("summary", "More posts from @" + handle));
         more.ontoggle = () => {
           if (more.open && more.childElementCount === 1) more.append(...posts.slice(1).map(postRow));
+          syncSelection();
         };
         li.append(more);
       }
@@ -91,6 +136,7 @@
     const open = new Set([...$("leads").querySelectorAll("details[open]")].map(el => el.dataset.handle));
     $("leads").replaceChildren(...shown.map(accountRow));
     for (const el of $("leads").querySelectorAll("details")) el.open = open.has(el.dataset.handle);
+    syncSelection();
     $("more").hidden = shown.length >= filtered.length;
     $("matches").textContent = !groups.length && !watching
       ? "No new authors yet. Browse X Radar with scanning on or add links above."
@@ -98,7 +144,7 @@
       : !shown.length ? "No matching accounts."
       : "Showing " + number(shown.length) + " of " + number(filtered.length) +
         (filtered.length === 1 ? " account" : " accounts") +
-        (watching ? ". Sorted by published checks." : ". Most post links first.");
+        (watching ? ". Closest to " + minimum + " checked posts first." : ". Most post links first.");
   }
 
   function selectList(next) {
@@ -119,6 +165,8 @@
       : settings.radarWatch ? "Saving visible Radar results for new authors and new post links for unranked watchlist accounts."
       : "Saving visible Radar results for new authors only.";
     lists = ReceiptsRadar.lists(settings.radarPosts, receiptsRadarRoster, receiptsRadarSnapshot);
+    const saved = new Set(lists.saved.map(post => post.url));
+    for (const url of selected) if (!saved.has(url)) selected.delete(url);
     $("accounts").textContent = number(lists.discovery.length);
     $("watchCount").textContent = number(lists.watchlist.length);
     $("posts").textContent = number(lists.saved.filter(row => row.id).length);

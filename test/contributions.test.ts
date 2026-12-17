@@ -32,6 +32,7 @@ test("only unexpired, attributed links survive export, quarantine and restarts",
   expect(inbox.submit(duplicate, now + 1)).toBe("accepted");
   expect(reviewLinks(path)).toEqual([{ id, handle, url, receivedAt: new Date(now).toISOString() }]);
   expect(inbox.submit(conflict, now + 2)).toBe("accepted");
+  expect(inbox.quarantined(now + 2)).toBe(1);
   inbox.close();
   inbox = new ContributionInbox(path, 2);
   expect(inbox.submit(url, now + 3)).toBe("accepted");
@@ -43,6 +44,7 @@ test("only unexpired, attributed links survive export, quarantine and restarts",
     id: next.split("/").at(-1), handle, url: next, receivedAt: new Date(now + 4).toISOString(),
   });
   const expired = now + 30 * 86_400_000;
+  expect(inbox.quarantined(expired)).toBe(0);
   expect(reviewLinks(path, expired)).toHaveLength(1);
   expect(reviewLinks(path, expired + 4)).toEqual([]);
   inbox.expire(expired + 4);
@@ -59,11 +61,11 @@ test("a full inbox refuses new IDs but still quarantines conflicting attribution
   expect(reviewLinks(path).map(r => r.url)).toEqual([next]);
 });
 
-async function setup(enabled = true) {
+async function setup(enabled = true, reviewStatus?: () => Record<string, unknown>) {
   let calls = 0;
   const offline = (async () => { calls++; throw new Error("Unexpected request"); }) as unknown as typeof fetch;
   const request = await liveService({
-    inbox: enabled ? inbox : undefined, store, state: () => "standby", signal: new AbortController().signal,
+    inbox: enabled ? inbox : undefined, store, reviewStatus, state: () => "standby", signal: new AbortController().signal,
     watchlist: 536, deps: { now: () => new Date(), fetch: offline, sleep: async () => {} }, embedFetch: offline,
   });
   function post(body: unknown, origin = site, headers = {}) {
@@ -72,7 +74,13 @@ async function setup(enabled = true) {
       headers: { "content-type": "application/json", ...(origin ? { origin } : {}), ...headers },
     }));
   }
-  return { post, calls: () => calls, request };
+  function batch(body: unknown, origin = site, headers = {}) {
+    return request(new Request("https://api.test/api/contribute/batch", {
+      method: "POST", body: typeof body === "string" ? body : JSON.stringify(body),
+      headers: { "content-type": "application/json", ...(origin ? { origin } : {}), ...headers },
+    }));
+  }
+  return { post, batch, calls: () => calls, request };
 }
 
 test("only an explicit contribution writes a link. The private checker and live leaderboard stay separate", async () => {
@@ -138,7 +146,78 @@ test("Railway without a durable inbox leaves the checker online and rejects cont
   expect(inboxPath({ RAILWAY_PROJECT_ID: "demo" })).toBeUndefined();
   expect(inboxPath({ RAILWAY_VOLUME_MOUNT_PATH: "relative" })).toBeUndefined();
   expect(inboxPath({ RAILWAY_VOLUME_MOUNT_PATH: "/data" })).toBe("/data/contributions.sqlite");
-  const { post, request } = await setup(false);
+  const { post, request, batch } = await setup(false);
   expect((await post({ url })).status).toBe(503);
+  expect((await batch({ urls: [url] })).status).toBe(503);
+  expect((await request(new Request("https://api.test/api/review-status"))).status).toBe(503);
   expect((await request(new Request("https://api.test/api/health"))).status).toBe(200);
+});
+
+const urls = Array.from({ length: 31 }, (_, i) => url.replace(id, String(BigInt(id) + BigInt(i))));
+test("batch validation is atomic, first-party only, and protects private checks and authorship", async () => {
+  const { batch, request, calls } = await setup();
+  const endpoint = "https://api.test/api/contribute/batch";
+  const options = await request(new Request(endpoint, { method: "OPTIONS", headers: { origin: site } }));
+  expect(options.status).toBe(204);
+  expect(options.headers.get("access-control-allow-origin")).toBe(site);
+  for (const origin of ["", "https://unknown.test", "chrome-extension://" + "a".repeat(32)]) {
+    expect((await batch({ urls: [url] }, origin)).status).toBe(403);
+  }
+  expect((await batch({ urls: [url] }, site, { "content-type": "text/plain" })).status).toBe(415);
+  expect((await batch({ urls: [url] }, site, { "content-length": "4097" })).status).toBe(413);
+  expect((await batch(" ".repeat(4097))).status).toBe(413);
+  for (const data of [null, [], { url }, { urls: url }, { urls: [] }, { urls: urls.slice(0, 26) },
+    { urls: [url], text: "private" }, { urls: [url, next + "?s=20"] }, { urls: [url, { url: next }] },
+    { urls: [url, duplicate] }, { urls: [url, conflict] }, { urls: [url, next.replace(/\d+$/, "9999999999999999999")] }]) {
+    expect((await batch(data)).status).toBe(400);
+  }
+  expect(reviewLinks(path)).toEqual([]);
+  expect((await request(new Request(endpoint, { headers: { origin: site } }))).status).toBe(404);
+  expect(calls()).toBe(0);
+});
+
+test("a submitted batch discloses no previous submissions, keeps conflicts quarantined and never scores links", async () => {
+  inbox.close();
+  inbox = new ContributionInbox(path, 50);
+  const snapshot = { awaitingReview: 2, retrying: 1, pending: 4 };
+  const { request, batch, calls } = await setup(true, () => snapshot);
+  const earlier = Date.now() - 42_000;
+  inbox.submit(duplicate, earlier);
+  for (const first of [url, duplicate, conflict, url]) {
+    const response = await batch({ urls: [first, next] });
+    expect(response.status).toBe(202);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ accepted: true, submitted: 2 });
+    if (first === duplicate) expect(reviewLinks(path)[0].receivedAt).toBe(new Date(earlier).toISOString());
+  }
+  expect(reviewLinks(path).map(r => r.url)).toEqual([next]);
+  const response = await request(new Request("https://api.test/api/review-status", { headers: { origin: site } }));
+  expect(response.status).toBe(200);
+  expect(response.headers.get("access-control-allow-origin")).toBe(site);
+  expect(await response.json()).toEqual(snapshot);
+  expect(store.summary().scanned).toBe(0);
+  expect(calls()).toBe(0);
+});
+
+test("full inbox rejects a batch without inserting any new links", async () => {
+  const { batch } = await setup();
+  inbox.submit(url);
+  expect((await batch({ urls: [next, urls[2]] })).status).toBe(503);
+  expect((await batch({ urls: [next, url] })).status).toBe(503);
+  expect(reviewLinks(path).map(r => r.url)).toEqual([url]);
+  expect((await batch({ urls: [next] })).status).toBe(202);
+});
+
+test("concurrent batches and single links share one 30-link budget, including repeats", async () => {
+  inbox.close();
+  inbox = new ContributionInbox(path, 50);
+  const { batch, post, calls } = await setup();
+  const attempts = await Promise.all([batch({ urls: urls.slice(0, 25) }), batch({ urls: urls.slice(0, 25) })]);
+  expect(attempts.map(r => r.status).sort()).toEqual([202, 429]);
+  expect((await post({ url })).status).toBe(202);
+  expect((await batch({ urls: urls.slice(25, 30) })).status).toBe(429);
+  expect((await batch({ urls: urls.slice(25, 29) })).status).toBe(202);
+  expect((await post({ url: urls[30] })).status).toBe(429);
+  expect(reviewLinks(path)).toHaveLength(29);
+  expect(calls()).toBe(0);
 });

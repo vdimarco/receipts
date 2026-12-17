@@ -22,6 +22,9 @@ async function testContributions() {
     page.setDefaultTimeout(5000);
     const writes = [], errors = [];
     page.on("pageerror", e => errors.push(e.message));
+    page.on("console", msg => {
+      if (["error", "warning"].includes(msg.type()) && !/Failed to load resource/.test(msg.text())) errors.push(msg.text());
+    });
     await page.route(/^https?:/, async route => {
       const request = route.request();
       const { origin, pathname, search } = new URL(request.url());
@@ -37,6 +40,12 @@ async function testContributions() {
           json: { mode: "replay", record } });
         if (request.method() === "POST") {
           writes.push([pathname, request.postDataJSON()]);
+          if (pathname === "/api/contribute/batch") {
+            if (writes.filter(([path]) => path === pathname).length === 1)
+              return route.fulfill({ status: 429, headers: cors, json: { error: "Rate limited" } });
+            return route.fulfill({ status: 202, headers: cors,
+              json: { accepted: true, submitted: request.postDataJSON().urls.length } });
+          }
           if (pathname === "/api/check") return route.fulfill({ headers: cors,
             json: { mode: request.postDataJSON().url ? "public" : "claim", record } });
           if (pathname === "/api/contribute") {
@@ -114,12 +123,89 @@ async function testContributions() {
     await open("contribute", "https://example.org/other");
     assert(await share.isHidden());
     assert.equal(await input.inputValue(), "");
+
+    const base = (BigInt(Date.now() - 86400000) - 1288834974657n) << 22n;
+    const post = (index, handle = "Test_News") => "https://x.com/" + handle + "/status/" + (base + BigInt(index));
+    const first = post(1), next = post(2, "LongAuthorName2");
+    const batch = page.locator("#batch-send"), message = page.locator("#batch-feedback");
+    const rows = page.locator("#batch-list li"), draft = page.locator("#batch-input");
+    await page.goto("about:blank");
+    await page.goto(site + "/live.html#batch");
+    await page.locator("#state[data-mode=standby]").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert((await page.locator("#batch").boundingBox()).y < 100);
+    assert(await draft.isVisible());
+    await layout("batch-entry-mobile");
+    await open("batch", [first + "?s=20", post(1, "TEST_NEWS"), next, post(3), post(3, "another"), original,
+      "https://x.com/onlyprofile", "https://x.com.example.com/injected", post(4, "home")].join("\n"));
+    assert.equal(page.url(), site + "/live.html");
+    assert.match(await page.title(), /Receipts/);
+    assert((await page.locator("#batch").boundingBox()).y < 100);
+    assert.equal(await rows.count(), 2);
+    assert.equal(await page.locator("#batch-count").innerText(), "2 posts · 2 authors");
+    assert.match(await page.locator("#batch-summary").innerText(), /3 invalid.*1 too old.*1 duplicate.*1 conflicting/);
+    assert.deepEqual(await page.locator("#batch-list a").evaluateAll(links => links.map(a => a.href)), [first, next]);
+    assert.equal(writes.length, 5);
+    await layout("batch-mobile");
+    await rows.first().locator("input").uncheck();
+    await rows.last().locator("input").uncheck();
+    assert(await batch.isDisabled());
+    await rows.last().locator("input").check();
+    assert.equal(await batch.innerText(), "Send 1 link for review");
+    await batch.click();
+    await message.filter({ hasText: "Wait a minute" }).waitFor();
+    assert(await batch.isEnabled());
+    await batch.click();
+    await message.filter({ hasText: "Received 1 link" }).waitFor();
+    assert(await batch.isHidden());
+    assert.deepEqual(writes.slice(5), [1, 2].map(() => ["/api/contribute/batch", { urls: [next] }]));
+    await page.locator("#batch-edit").click();
+    assert.equal(await draft.inputValue(), "");
+    await draft.fill("invalid text");
+    await page.locator("#batch-preview").click();
+    assert.match(await message.innerText(), /No eligible links/);
+    await draft.fill("[" + first + "]");
+    await page.locator("#batch-preview").click();
+    assert.match(await message.innerText(), /Couldn’t read this JSON/);
+    await page.locator("#batch-file").setInputFiles({
+      name: "too-many.txt", mimeType: "text/plain", buffer: Buffer.from((first + "\n").repeat(2001)),
+    });
+    await message.filter({ hasText: "2,000 entries" }).waitFor();
+    assert.match(await message.innerText(), /2,000 entries/);
+    await page.locator("#batch-file").setInputFiles({ name: "large.txt", mimeType: "text/plain", buffer: Buffer.alloc(2000001) });
+    assert.match(await message.innerText(), /2 MB/);
+    await draft.fill(first.replace("x.com", "mobile.twitter.com") + "/#discard");
+    await page.locator("#batch-preview").click();
+    await page.locator("#batch-edit").click();
+    assert.equal(await draft.inputValue(), first);
+    await page.setViewportSize({ width: 1366, height: 880 });
+    const many = Array.from({ length: 26 }, (_, i) => post(10 + i, "news" + i));
+    const radar = JSON.stringify(many.map(url => ({ url, seenAt: "never share", handle: "discard", id: "discard" })));
+    await page.locator("#batch-file").setInputFiles({ name: "receipts-radar.json", mimeType: "application/json", buffer: Buffer.from(radar) });
+    await batch.waitFor();
+    assert.equal(await rows.count(), 25);
+    assert.equal(await page.locator("#batch-position").innerText(), "Set 1 of 2");
+    await page.locator("#batch-next").click();
+    assert.equal(await rows.count(), 1);
+    await page.locator("#batch-prev").click();
+    await layout("batch-desktop");
+    assert.equal(writes.length, 7);
+    await batch.click();
+    await message.filter({ hasText: "Received 25 links" }).waitFor();
+    assert.equal(writes.length, 8);
+    await page.locator("#batch-next").click();
+    assert.equal(writes.length, 8);
+    await batch.click();
+    await message.filter({ hasText: "Received 1 link" }).waitFor();
+    assert.deepEqual(writes.slice(7), [["/api/contribute/batch", { urls: many.slice(0, 25) }],
+      ["/api/contribute/batch", { urls: many.slice(25) }]]);
     await page.goto(pathToFileURL("site/live.html").href + "#contribute=" + encodeURIComponent(original));
     await page.getByText("Offline edition").waitFor();
     assert.equal(await send.count(), 0);
-    assert.equal(writes.length, 5);
+    assert(await page.locator("#batch").isHidden());
+    assert.equal(writes.length, 9);
     assert.deepEqual(errors, []);
-    console.log("Contribution preview, private checks, explicit confirmation, canonical URL, offline retry and 320px layout passed.");
+    console.log("Private checks, opt-in batches, canonical URLs, Radar import, rate-limit retry and responsive layout passed.");
   } finally {
     await browser.close();
   }

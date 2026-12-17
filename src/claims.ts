@@ -150,7 +150,7 @@ export const FORECAST_OR_HISTORY = /\b(?:targets?|retest|tests?|testing|floors?|
 const STOCK_POST = /\b(?:shares?|stocks?|ipo|nasdaq|nyse|s&p|opening bell|at the open|open for|wall street|price target|earnings|underwriters?)\b/i;
 const MAJOR_SET = new Set(["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "AVAX", "LINK", "TRX", "DOT", "TON", "HYPE", "SUI"]);
 // Words between a coin and a price that mean the price is about something else: "$4,000 in gold", "range that is $4,000 wide".
-const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:in|of|for|from|to|with|gains|past|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
+const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:reserves?|holdings|balances?|assets|in|of|for|from|to|with|gains|past|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
 const NOT_A_PRICE_AFTER = /^\s*(?:away|price target|target|worth|for every|per\b|wide|range|level|zone|support|resistance|in (?:gold|silver|market value|value|fees|revenue|volume|losses|profits?)\b)/i;
 const NONSPOT_PRICE = /\b(?:chances?|odds|probabilit(?:y|ies)|predictions?|bets?|betting|unless|tomorrow|yesterday|by (?:the )?(?:end|month[- ]end|year[- ]end)|(?:at|as of) \d{1,2}:\d{2})\b|\?/i;
 
@@ -377,12 +377,16 @@ export function parseClaims(text: string): Claim[] {
       const tokEnd = tok.index + (tok.len ?? tok.ref.length);
       // A coin named in an earlier line ("$SOL\n $57.76\n…\nHolding above $55") counts from the start of this sentence.
       const between = tok.index < at + dollarAt ? text.slice(Math.max(tokEnd, at), at + dollarAt) : "";
+      // Only an explicit move by the named asset supports a directional
+      // comparison. "past" on its own also occurs in historical references.
+      const cleared = /^(?:(?:has|just|has just)\s+)?(?:surpass(?:es|ed)|surg(?:es|ed) past|reclaims|reclaimed|breaks)$/i.test(between.trim());
+      if (cleared) candidate.cmp = "gte";
       if (
         tok.index >= at + dollarAt ||
         between.length > 60 ||
         // A timed arrow such as "BTC → $100K by November" is a future target.
         (between.includes("→") && /^\s*(?:by|before|within)\b/i.test(s.slice(m.index + m[0].length))) ||
-        (NOT_THIS_COIN_BETWEEN.test(between) && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
+        (NOT_THIS_COIN_BETWEEN.test(between) && !cleared && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
         NOT_A_PRICE_AFTER.test(s.slice(m.index + lead + raw.length))
       ) {
         add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });

@@ -24,6 +24,12 @@ In the December sample, 206 of 1,469 figures fell outside CoinGecko tolerances (
 
 Open `site/index.html` offline or run `bun run demo` with [Bun 1.4+](https://bun.sh). The replay verifies both historical response hashes. Neither path needs an API key, X login or wallet.
 
+## Help build more records
+
+[Find the next accounts to rank](https://receipts-blush.vercel.app/grow.html) · [Contribute up to 25 links](https://receipts-blush.vercel.app/live.html#batch) · [Download Chrome 0.7.0](https://receipts-blush.vercel.app/Receipts-Chrome.zip) · [Growth plan and operator guide](docs/GROWTH.md)
+
+The current series starts at 1,167 checked posts and 44 ranked accounts. The long-term goals are 116,700 distinct checked posts and 4,400 ranks. Progress counts reviewed public evidence only. [Account links](https://receipts-blush.vercel.app/leaderboard.html?account=coinbureau) open a specific record with post-level evidence.
+
 ## What the leaderboard measures
 
 The December 16, 2026 snapshot combines the [watchlist](accounts/crypto-kols.txt) with accounts found through searches and saved posts. The watchlist keeps 53 accounts visible even though we collected no posts from them. Of the 538 tracked accounts, 485 have posts and 443 have at least one checked post. **44 reached ten distinct checked posts** and earned a rank, including [27 with at least 100,000 followers](https://receipts-blush.vercel.app/leaderboard.html?record=major). Follower counts only control that filter.
@@ -115,7 +121,7 @@ The shortlist shows new authors. Turn on **Include watchlist posts** to save new
 
 Up to 2,000 canonical links and discovery times stay on this device. Use **Export JSON** to keep a copy. **Clear** removes the shortlist and turns off discovery. The master pause also pauses discovery. Hosted checking of open X posts is a separate opt-in. Discovery cannot change scores, the watchlist or paid intake.
 
-Choose **Contribute** on a public post and confirm **Send link for review** to share only that URL with Receipts. The [hourly review queue](docs/LIVE_STREAM.md#review-contributed-links) uses public, keyless endpoints. Suggestions expire after 30 days. Contributions require review before they can affect rankings.
+Select a batch in Radar and review each URL before sending it. For one link, choose **Contribute** on a public post and confirm **Send link for review** to share only that URL with Receipts. The [hourly review queue](docs/LIVE_STREAM.md#review-contributed-links) uses public, keyless endpoints. Suggestions expire after 30 days. Contributions require review before they can affect rankings.
 
 ### Check an X stream
 

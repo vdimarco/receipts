@@ -35,6 +35,7 @@
             <button type="button" id="replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 3v7h7"/></svg> Replay example</button>
           </div>
           <div id="notice" role="status">Your checks stay out of the public feed and rankings.</div>
+          <a href="#batch" class="batch-jump">Contribute multiple posts ↓</a>
           <details id="share" hidden>
             <summary>Contribute this post</summary>
             <p>Send the public link below to Receipts for review. We keep suggestions for up to 30 days. Reviewed links and findings may appear on the leaderboard.</p>
@@ -52,6 +53,44 @@
         </article>
       </div>
     </header>
+    <section id="batch" aria-labelledby="batch-title">
+      <div>
+        <h2 id="batch-title">Contribute <span>public posts.</span></h2>
+        <p>Help an account reach 10 checked posts. Choose original X posts with prices, market caps, daily moves or trading volumes from the last 364 days.</p>
+        <p>Include both hits and misses. Skip forecasts, promotions and reposts.</p>
+        <a class="batch-jump" href="grow.html">Find accounts close to ranking →</a>
+      </div>
+      <div class="batch-panel">
+        <form id="batch-entry" method="post">
+          <label for="batch-input">Public X post links</label>
+          <textarea id="batch-input" rows="4" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" required placeholder="Paste one link per line"></textarea>
+          <div class="batch-tools">
+            <button type="submit" id="batch-preview">Preview links →</button>
+            <button type="button" id="batch-import">Choose a file</button>
+            <input id="batch-file" type="file" accept=".json,.txt,application/json,text/plain" hidden>
+          </div>
+          <p>Import a Radar JSON export or text file with up to 2,000 entries. Preview stays on this device. Send up to 25 links at a time.</p>
+        </form>
+        <div id="batch-review" hidden>
+          <div class="batch-tools">
+            <h3 id="batch-count" tabindex="-1"></h3>
+            <button type="button" id="batch-edit">Edit links</button>
+          </div>
+          <p id="batch-summary"></p>
+          <div class="batch-tools" id="batch-pages" hidden>
+            <button type="button" id="batch-prev">← Back</button>
+            <span id="batch-position"></span>
+            <button type="button" id="batch-next">Next →</button>
+          </div>
+          <div id="batch-items">
+            <ul id="batch-list" aria-label="Post links for review"></ul>
+            <p id="batch-terms">Only selected URLs go to Receipts. We keep suggestions for up to 30 days. Reviewed links and findings may appear on the leaderboard.</p>
+            <button type="button" id="batch-send" aria-describedby="batch-terms"></button>
+          </div>
+        </div>
+        <div id="batch-feedback" role="status"></div>
+      </div>
+    </section>
     <section aria-labelledby="monitor">
       <div class="stream-head">
         <h2 id="monitor">X watchlist</h2>

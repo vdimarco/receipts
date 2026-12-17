@@ -64,6 +64,7 @@
   if (archive) {
     id("home").href = "index.html";
     id("forecasts").hidden = false;
+    id("grow").hidden = false;
     id(historical ? "feed-sources" : "sources").hidden = false;
     if (historicalFeeds) {
       id("samples").hidden = false;
@@ -131,7 +132,7 @@
     details.append(el("p", "Posted at " + time(post.postedAt) + (historical ? " · Coinbase BTC-USD" : " · CoinGecko observations")));
     for (const c of post.checks) {
       const change = c.kind === "change";
-      const label = change ? c.window + " move" : c.kind === "market_cap" ? "market cap" : "price";
+      const label = change ? c.window + " move" : c.kind === "market_cap" ? "market cap" : c.kind === "volume" ? "24h volume" : "price";
       const amount = n => {
         const digits = n.toLocaleString("en-US", { maximumFractionDigits: Math.abs(n) < 1 ? 5 : 2 });
         return change ? digits + "%" : "$" + digits;
@@ -146,6 +147,7 @@
         line.append(el("small", "Passed within tolerance. This reading did not cross the stated threshold."));
       }
       if (historical) line.append(link("Inspect minute candles", c.source));
+      else if (c.source?.startsWith("https://api.coingecko.com/api/v3/coins/")) line.append(link("Inspect market chart", c.source));
       if (c.reviewed) line.append(el("small", "Claim identified during review"));
       details.append(line);
     }
@@ -156,6 +158,28 @@
     const profile = el("div", undefined, "profile");
     profile.append(historical ? el("strong", "@" + a.handle) : link("@" + a.handle, "https://x.com/" + a.handle), el("span", a.group));
     cell.append(profile);
+    if (archive) {
+      const actions = el("div", undefined, "record-actions");
+      const record = el("a", "Account link");
+      record.href = "leaderboard.html?" + (historical ? "sample=feeds&" : "") + "account=" + encodeURIComponent(a.handle);
+      actions.append(record);
+      if (navigator.clipboard && location.protocol.startsWith("http")) {
+        const copy = el("button", "Copy link");
+        copy.type = "button";
+        copy.setAttribute("aria-live", "polite");
+        copy.onclick = async () => {
+          try { await navigator.clipboard.writeText(record.href); copy.textContent = "Link copied"; }
+          catch { copy.textContent = "Copy the account link manually"; }
+        };
+        actions.append(copy);
+      }
+      if (!historical) {
+        const add = el("a", "Contribute posts");
+        add.href = "live.html#batch";
+        actions.append(add);
+      }
+      cell.append(actions);
+    }
     if (archive && a.reach) {
       const { followers, source, asOf, url } = a.reach;
       const audience = el("p", undefined, "reach");
@@ -332,6 +356,20 @@
   }
   const refine = id("refine");
   refine.onclick = () => refine.setAttribute("aria-expanded", String(refine.getAttribute("aria-expanded") !== "true"));
+  const param = new URLSearchParams(location.search).get("account")?.toLowerCase();
+  let focused = archive && param ? accounts.find(a => a.handle.toLowerCase() === param) : undefined;
+  function leaveProfile() {
+    if (!archive || !new URLSearchParams(location.search).has("account")) return;
+    focused = undefined;
+    document.querySelector(".stats").hidden = false;
+    document.title = "Account leaderboard · Receipts";
+    document.querySelector("h1").textContent = "Account leaderboard";
+    if (location.protocol.startsWith("http")) {
+      const url = new URL(location.href);
+      url.searchParams.delete("account");
+      history.replaceState(null, "", url);
+    }
+  }
   function refresh() {
     const changed = [...id("filterOptions").querySelectorAll("select")].filter(select => select.selectedIndex > 0).length;
     showView(id("status").value);
@@ -340,15 +378,15 @@
     const group = id("group").value;
     const test = statuses[id("status").value][1];
     const sort = sorters[id("sort").value];
-    matches = accounts.filter(a => test(a) && (!group || a.group === group) &&
+    matches = accounts.filter(a => (!focused || a === focused) && test(a) && (!group || a.group === group) &&
       (a.handle + " " + a.name).toLowerCase().includes(query));
     matches.sort((a, b) => sort(a, b) || sorters.checked(a, b) || sorters.posts(a, b) || sorters.handle(a, b));
     show(0);
   }
-  id("filters").oninput = refresh;
+  id("filters").oninput = () => { leaveProfile(); refresh(); };
   id("filters").onsubmit = event => event.preventDefault();
   // The browser restores form values after the reset event and its microtasks.
-  id("filters").onreset = () => requestAnimationFrame(refresh);
+  id("filters").onreset = () => { leaveProfile(); requestAnimationFrame(refresh); };
   function navigate(direction) {
     show(page + direction);
     id("filters").scrollIntoView({ block: "start" });
@@ -395,6 +433,25 @@
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
   const requested = new URLSearchParams(location.search).get("record");
-  if (Object.hasOwn(views, requested)) id("status").value = requested;
+  if (focused) {
+    id("status").value = "all";
+    id("search").value = "@" + focused.handle;
+    const heading = "@" + focused.handle;
+    document.querySelector("h1").textContent = heading;
+    document.title = heading + " · " + focused.checked + " checked posts · Receipts";
+  } else if (Object.hasOwn(views, requested)) id("status").value = requested;
   refresh();
+  if (focused) {
+    document.querySelector(".stats").hidden = true;
+    const overview = id("intro");
+    const detail = focused.checked
+      ? focused.clean + " of " + focused.checked + " checked posts were within tolerance. "
+      : "No checked posts yet. ";
+    const rank = focused.rank ? "Rank #" + focused.rank + " · " + points(focused) + ". " :
+      (minimum - focused.checked) + " more checked posts to rank. ";
+    const all = el("a", "All accounts →");
+    all.href = "leaderboard.html" + (historical ? "?sample=feeds" : "");
+    overview.replaceChildren(detail + rank, all);
+    body.querySelector("button[aria-controls]")?.click();
+  }
 })();

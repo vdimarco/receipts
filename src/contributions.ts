@@ -8,6 +8,7 @@ import { parseStatusUrl } from "./scores.ts";
 
 const retention = 30 * 86_400_000;
 const canonical = (handle: string, id: string) => "https://x.com/" + handle + "/status/" + id;
+export const MAX_CONTRIBUTIONS = 25;
 
 export function inboxPath(env: Record<string, string | undefined>) {
   const mount = env.RAILWAY_VOLUME_MOUNT_PATH;
@@ -38,25 +39,47 @@ export class ContributionInbox {
     // attribution permanently quarantines this ID until the entry expires.
     const quarantine = db.query("UPDATE suggestions SET handle=NULL WHERE id=? AND handle COLLATE NOCASE <> ?");
     const save = db.query("INSERT INTO suggestions(id,handle,received) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING");
-    this.accept = db.transaction((id: string, handle: string, now: number) => {
+    this.accept = db.transaction((rows: { id: string; handle: string }[], now: number) => {
       this.expire(now);
-      quarantine.run(id, handle);
-      if (count.get()!.n >= capacity) return "full" as const;
-      save.run(id, handle, now);
+      for (const row of rows) quarantine.run(row.id, row.handle);
+      // Reserve space for every submitted ID, including repeats. Never leak
+      // which IDs already exist through a full-inbox response. Conflicting
+      // authors stay quarantined even if there is no room for new links.
+      if (count.get()!.n + rows.length > capacity) return "full" as const;
+      for (const row of rows) save.run(row.id, row.handle, now);
       return "accepted" as const;
     });
   }
 
   submit(url: unknown, now = Date.now()) {
-    const status = parseStatusUrl(url);
-    if (!status || url !== canonical(status.handle, status.id) || status.id.startsWith("0")) return "invalid";
-    const posted = postedFromId(status.id);
-    if (!posted || Date.parse(posted) > now) return "invalid";
-    return this.accept.immediate(status.id, status.handle, now);
+    return this.submitBatch([url], now);
+  }
+
+  submitBatch(urls: unknown, now = Date.now()) {
+    if (!Array.isArray(urls) || !urls.length || urls.length > MAX_CONTRIBUTIONS) return "invalid";
+    const ids = new Set<string>(), rows = [];
+    // Validate the entire batch before touching the database. In particular,
+    // two different bylines for one ID cannot be smuggled into a single batch.
+    for (const url of urls) {
+      const status = parseStatusUrl(url);
+      if (!status || url !== canonical(status.handle, status.id) || status.id.startsWith("0") || ids.has(status.id)) return "invalid";
+      const posted = postedFromId(status.id);
+      if (!posted || Date.parse(posted) > now) return "invalid";
+      ids.add(status.id);
+      rows.push(status);
+    }
+    return this.accept.immediate(rows, now);
   }
 
   expire(now = Date.now()) {
     this.db.query("DELETE FROM suggestions WHERE received <= ?").run(now - retention);
+  }
+
+  // Operator-only count. Never surface links with conflicting attributions.
+  quarantined(now = Date.now()) {
+    return this.db.query<{ n: number }, [number]>(
+      "SELECT count(*) AS n FROM suggestions WHERE handle IS NULL AND received>?"
+    ).get(now - retention)!.n;
   }
 
   close() { this.db.close(); }

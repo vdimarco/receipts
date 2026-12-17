@@ -1,0 +1,104 @@
+// Disposable synthetic evidence. Never open a live post or provider.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
+const { execFileSync } = require("node:child_process");
+const { pathToFileURL } = require("node:url");
+
+async function testForm() {
+  const browser = await chromium.launch({ channel: "chromium" });
+  const dir = mkdtempSync(join(tmpdir(), "receipts-form-browser-"));
+  try {
+    const source = join(dir, "export.jsonl"), form = join(dir, "form.html");
+    const start = Date.parse("2026-11-02T08:00:00Z");
+    const stamps = ["2026-11-02T08:00:00.000Z", "2026-11-02T09:00:00.000Z", "2026-11-03T08:00:00.000Z"];
+    const checkedAt = "2026-11-04T08:00:00.000Z";
+    const url = "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=" +
+      (start / 1000) + "&to=" + (Date.parse(checkedAt) / 1000);
+    const rows = stamps.map((at, i) => ({
+      url: "https://x.com/FixtureAuthor/status/" + String(BigInt(Date.parse(at) + 5000 - 1288834974657) << 22n),
+      checkedAt, outcome: "review", checks: [{ token: "BTC", kind: "price", cmp: "lte", value: 52000, at,
+        actual: i === 2 ? 61000 : 52210, match: i !== 2, source: { url, responseSha256: "a".repeat(64), fetchedAt: checkedAt } }],
+    }));
+    writeFileSync(source, rows.map(r => JSON.stringify(r)).join("\n"));
+    execFileSync("bun", ["run", "scripts/review-form.ts", source, form]);
+    const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+    const el = id => page.locator("#" + id);
+    page.setDefaultTimeout(4500);
+    const errors = [];
+    page.on("pageerror", err => errors.push(err.message));
+    page.on("console", msg => { if (["error", "warning"].includes(msg.type())) errors.push(msg.text()); });
+    await page.route(/^https?:/, route => { errors.push("Unexpected request " + route.request().url()); return route.abort(); });
+    const shot = async name => {
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name + " overflows");
+      if (process.env.RECEIPTS_SHOTS) await page.screenshot({ path: join(process.env.RECEIPTS_SHOTS, name + ".png"), fullPage: true });
+    };
+    const download = async () => {
+      const pending = page.waitForEvent("download");
+      await el("save").click();
+      return JSON.parse(readFileSync(await (await pending).path(), "utf8"));
+    };
+    const resume = async rows => el("resumeFile").setInputFiles({
+      name: "review-progress.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(rows)),
+    });
+    const reveal = async () => {
+      assert(await el("include").isDisabled());
+      assert(await el("reveal").isDisabled());
+      await el("authorConfirmed").check();
+      assert(await el("reveal").isDisabled());
+      await el("contextConfirmed").check();
+      await el("reveal").click();
+      assert(await el("include").isDisabled());
+      assert.equal(await page.locator("#claims a").getAttribute("href"), url);
+      await el("marketConfirmed").check();
+    };
+    await page.goto(pathToFileURL(form).href);
+    assert.match(await page.title(), /Private evidence review/);
+    assert.equal(await el("post").getAttribute("href"), rows[0].url);
+    assert.doesNotMatch(await el("claims").innerText(), /52210|tolerance/i);
+    assert.equal(await page.locator("#claims a").count(), 0);
+    await shot("review-start");
+    await reveal();
+    assert.match(await el("claims").innerText(), /Within tolerance only/);
+    await el("contextConfirmed").uncheck();
+    assert(await el("market").isHidden());
+    assert(await el("include").isDisabled());
+    await reveal();
+    await el("include").click();
+    assert.match(await el("message").innerText(), /already included/);
+    await reveal();
+    assert(await el("include").isDisabled());
+    await el("reason").selectOption("duplicate");
+    await el("exclude").click();
+    const progress = await download();
+    assert.deepEqual(progress.map(r => r.decision), ["include", "duplicate", "pending"]);
+    await page.reload();
+    const changed = structuredClone(progress);
+    changed[0].digest = "a".repeat(64);
+    await resume(changed);
+    await el("notice").filter({ hasText: "Couldn’t resume" }).waitFor();
+    assert.match(await el("count").innerText(), /0 of 3/);
+    await resume(progress);
+    await el("notice").filter({ hasText: "Resumed" }).waitFor();
+    assert.equal(await el("post").getAttribute("href"), rows[2].url);
+    await reveal();
+    assert.match(await el("claims").innerText(), /Outside tolerance/);
+    await page.setViewportSize({ width: 360, height: 840 });
+    await shot("review-figures");
+    await el("include").click();
+    const output = join(dir, "decisions.json"), staged = join(dir, "batch.json");
+    writeFileSync(output, JSON.stringify(await download()));
+    execFileSync("bun", ["run", "scripts/release.ts", "stage", source, output, staged]);
+    const data = JSON.parse(readFileSync(staged, "utf8"));
+    assert.deepEqual(data.accounts[0].posts.map(p => [p.held, p.off]), [[1, 0], [0, 1]]);
+    assert.equal(data.provenance.excluded, 1);
+    assert.deepEqual(errors, []);
+    console.log("Private offline review, source gating, duplicate guard, resume, download and staging passed.");
+  } finally {
+    await browser.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+testForm().catch(e => { console.error(e); process.exitCode = 1; });

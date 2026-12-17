@@ -46,6 +46,7 @@
     <a href="live.html">Check a post</a>
     <a href="leaderboard.html">Leaderboard</a>
     <a href="forecasts.html">Forecasts</a>
+    <a class="repo" href="grow.html">Contribute</a>
     <a class="repo" href="https://github.com/vdimarco/receipts/tree/codex/receipts-live">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
     <a class="setup" href="#install">Set up</a>
   </nav>
@@ -123,6 +124,7 @@
         <p class="post-result">In <strong>978 posts</strong>, every checked number held up. In <strong>189 posts</strong>, at least one fell outside tolerance.</p>
         <div class="explore">
           <a href="leaderboard.html?record=ranked">Compare ranked accounts <svg aria-hidden="true"><use href="#chevron"/></svg></a>
+          <a href="grow.html">Help rank more accounts <svg aria-hidden="true"><use href="#chevron"/></svg></a>
           <a href="leaderboard.html?record=major">27 with 100K+ followers <svg aria-hidden="true"><use href="#chevron"/></svg></a>
         </div>
       </div>
@@ -197,9 +199,9 @@
       <div>
         <h2>Try it in Chrome.</h2>
         <p>Check posts as you scroll, or <a href="live.html">try the checker</a> without installing anything.</p>
-        <a class="download" href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-live.zip">Download ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
+        <a class="download" href="Receipts-Chrome.zip" download>Download extension ZIP <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M6 19h13V6"/></svg></a>
         <a class="guide" href="https://github.com/vdimarco/receipts/tree/codex/receipts-live#run-it">Full setup guide <svg aria-hidden="true"><use href="#external"/></svg></a>
-        <p class="privacy"><strong>Help build a record.</strong> Open Radar discovery to find new authors and follow accounts approaching 10 checks. Your shortlist stays in Chrome. Choose <b>Contribute</b> and confirm the public link to send it for review.</p>
+        <p class="privacy"><strong>Help build a record.</strong> Open Radar discovery to find new authors and follow accounts approaching 10 checks. Your shortlist stays in Chrome. Choose up to 25 public links, <a href="live.html#batch">review the batch</a> and confirm before sending. <a href="grow.html">See which accounts need evidence</a>.</p>
         <p class="privacy"><strong>What gets shared?</strong> Hosted checks send Receipts only the URLs of visible crypto posts on X. These links can reveal what you read. The extension sends no post text or cookies. These checks stay out of the public feed and rankings.</p>
       </div>
       <div class="terminal">
@@ -212,8 +214,8 @@
         </div>
         <div id="chrome">
           <ol>
-            <li>Download and unzip the project. In desktop Chrome, open <samp>chrome://extensions</samp> and turn on <strong>Developer mode</strong>.</li>
-            <li>Click <strong>Load unpacked</strong> and select the <samp>extension/</samp> folder inside the project.</li>
+            <li>Download and unzip the extension. In desktop Chrome, open <samp>chrome://extensions</samp> and turn on <strong>Developer mode</strong>.</li>
+            <li>Click <strong>Load unpacked</strong> and select the <samp>extension/</samp> folder from the ZIP.</li>
             <li>To start without Bun, open the Receipts popup, turn on <strong>Use hosted checks</strong> and grant access. Open or reload X.</li>
           </ol>
           <p class="local"><strong>Run locally (default)</strong> · Skip step 3. Install <a href="https://bun.sh">Bun 1.4+</a> and run this in the project folder.</p>
@@ -221,7 +223,7 @@
           <p>Leave the server running and reload X. A CoinGecko key and Solana wallet are optional.</p>
         </div>
         <div id="offline">
-          <p>Unzip the project, install <a href="https://bun.sh">Bun 1.4+</a> and run this in the project folder.</p>
+          <p>Unzip the <a href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-live.zip">full project</a>, install <a href="https://bun.sh">Bun 1.4+</a> and run this in the <a href="https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-live.zip">full project</a> folder.</p>
           <code>bun run demo</code>
           <p>Replay the rankings, dated forecasts and two market cap checks offline. No API key, X login or wallet needed.</p>
           <a href="https://github.com/vdimarco/receipts/blob/codex/receipts-live/DEMO.md">Demo walkthrough <svg aria-hidden="true"><use href="#external"/></svg></a>

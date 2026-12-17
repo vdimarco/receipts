@@ -29,3 +29,9 @@ npm install --no-save --package-lock=false --ignore-scripts typescript@7.0.2 @ty
 - Keep claim interpretation in `src/claims.ts` and verdict rules in `src/verify.ts`. Missing or ambiguous evidence cannot count as a win or a loss. Preserve source references on figures.
 - Use the record functions in `src/scores.ts` to change an indexed store. The server and batch grader each expect sole write access to their score file. Use `--data` or `RECEIPTS_DATA` to isolate a batch.
 - The importer can incur charges. The CLI and live server can submit transactions when a wallet is configured. Use injected fixtures and disposable paths for repeatable tests.
+
+## Coverage and publication
+
+- Read docs/GROWTH.md before processing public contributions. Never commit raw queue exports, operator forms or decisions. Only explicitly reviewed community batches belong in examples/community-batches.json.
+- Run `bun run build:leaderboard && bun run growth && python3 scripts/package-extension.py` after changing evidence. Repackage the extension after any extension change. Keep site/Receipts-Chrome.zip byte-reproducible.
+- Use `bun test test/growth.test.ts test/review.test.ts test/contributions.test.ts` for focused checks, then `bun test`, `bun run typecheck` and `bun run test:browser`. `bun run bench:growth 116700` uses offline fixtures only. Keep simulated counts separate from published metrics.

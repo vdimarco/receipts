@@ -46,7 +46,7 @@
             <button disabled id="export" type="button" title="Export all saved links and discovery times">Export JSON ↓</button>
             <button disabled id="clear" type="button">Clear</button>
           </div>
-          <p class="note">Save up to 2,000 links locally. Contribute opens a review step. Private checks never affect rankings.</p>
+          <p class="note">Save up to 2,000 links on this device. Select posts across both lists, then review up to 25 at a time before sharing.</p>
           <details id="importPanel">
             <summary>Add public X links</summary>
             <form id="importForm">
@@ -70,10 +70,19 @@
             <label id="savedFilter" hidden><input type="checkbox" id="withLinks"> Saved posts only</label>
           </div>
           <p id="matches" role="status"></p>
+          <div id="selection" hidden>
+            <span id="selected" role="status"></span>
+            <button type="button" id="pick">Select shown</button>
+            <button type="button" id="unpick" hidden>Deselect all</button>
+            <a id="preview" target="_blank" rel="noopener noreferrer" hidden>Preview ↗</a>
+          </div>
           <ul id="leads"></ul>
           <button type="button" id="more" hidden>Show more accounts</button>
         </section>
         <aside aria-labelledby="searchTitle">
+          <h2>Help an account qualify</h2>
+          <p>Choose Watchlist to see who’s closest to 10 checked posts. Use Find posts and look for original market reports from the past year. Include misses as well as matches.</p>
+          <a class="grow" href="https://receipts-blush.vercel.app/grow.html" target="_blank" rel="noopener noreferrer">Explore coverage ↗</a>
           <h2 id="searchTitle">Search in Radar</h2>
           <p>Paste a query into X Radar and browse the results. Open a result to reveal its post link.</p>
           <div class="example">

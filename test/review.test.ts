@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ContributionInbox } from "../src/contributions.ts";
-import { importLinks } from "../scripts/review.ts";
+import { ContributionInbox, reviewLinks } from "../src/contributions.ts";
+import { importLinks, importReport } from "../scripts/review.ts";
 import { ReviewQueue, chartUrl } from "../src/review.ts";
 import { postedFromId } from "../src/grade.ts";
 import type { Deps } from "../src/ledger.ts";
@@ -29,7 +29,7 @@ function make() {
       return { id, url, handle, postedAt: postedFromId(id)!, text: texts.get(id) ?? "$BTC at $50000" };
     },
     deps: {
-      now: () => new Date(now), sleep: async () => {},
+      now: () => new Date(now), sleep: async (_ms: number) => {},
       fetch: (async (url: string, init: RequestInit) => {
         calls.push(url);
         expect(init.credentials).toBe("omit");
@@ -40,9 +40,10 @@ function make() {
   };
   const queue = new ReviewQueue(opts);
   return {
-    now, inbox, calls, queue, texts, opts,
+    get now() { return now; }, inbox, calls, queue, texts, opts,
     submit: (n: number, handle?: string) => inbox.submit(url(n, handle), now),
-    advance: () => { now += 31 * 86400000; inbox.expire(now); },
+    tick: (ms: number) => { now += ms; },
+    advance: (hours = 31 * 24) => { now += hours * hour; inbox.expire(now); },
     close() { queue.close(); inbox.close(); rmSync(dir, { recursive: true, force: true }); },
   };
 }
@@ -101,4 +102,263 @@ test("weekly grouping permits prior observations and rejects future or out-of-ra
 test("Radar exports and public link lists use only URL fields", () => {
   expect(importLinks(JSON.stringify([{ handle: "someone", url: url(0), id: idFor(1) }]))).toEqual([url(0)]);
   expect(importLinks(url(0) + "\n" + url(1))).toEqual([url(0), url(1)]);
+  expect(importLinks("\uFEFF" + JSON.stringify([url(0), { url: url(1) }, null]))).toEqual([url(0), url(1), ""]);
+  expect(() => importLinks('[{"url":"private draft"')).toThrow("Invalid Radar JSON");
+});
+
+test("private import counts unique posts, conflicted rows and skipped profiles without returning links", () => {
+  const t = make();
+  try {
+    t.submit(2);
+    const links = importLinks(JSON.stringify([
+      url(0).replace("x.com", "mobile.twitter.com") + "?private=discard",
+      { url: url(0, "REPORTER"), seenAt: "private", handle: "ignored" },
+      url(1), url(1, "other"), url(2, "other"), "https://x.com/reporter",
+      null, url(21), url(3) + "/photo/1", "https://x.com.evil/reporter",
+    ]));
+    const report = importReport(t.inbox, t.opts.path, links, t.now);
+    expect(report).toEqual({ links: 10, accepted: 1, duplicates: 1, invalid: 4, profiles: 1, conflicts: 3, full: 0, skipped: 9 });
+    expect(reviewLinks(t.opts.path, t.now).map(row => row.url)).toEqual([url(0)]);
+    expect(t.inbox.quarantined(t.now)).toBe(2);
+    expect(importReport(t.inbox, t.opts.path, links, t.now)).toEqual({ ...report, accepted: 0, duplicates: 2, skipped: 10 });
+    expect(t.calls).toHaveLength(0);
+  } finally { t.close(); }
+});
+
+test("partial imports distinguish full from repeats, preserve conflicts and permit retry", () => {
+  const dir = mkdtempSync(join(tmpdir(), "receipts-import-"));
+  const path = join(dir, "inbox.sqlite");
+  const inbox = new ContributionInbox(path, 2);
+  const now = start + 20 * hour;
+  try {
+    const links = [url(0), url(1), url(2)];
+    expect(importReport(inbox, path, links, now)).toMatchObject({ accepted: 2, full: 1, duplicates: 0 });
+    expect(importReport(inbox, path, links, now)).toMatchObject({ accepted: 0, full: 1, duplicates: 2 });
+    expect(importReport(inbox, path, [url(0, "other")], now)).toMatchObject({ conflicts: 1, full: 0 });
+    expect(reviewLinks(path, now).map(row => row.url)).toEqual([url(1)]);
+    expect(importReport(inbox, path, [url(2)], now + 31 * 24 * hour)).toMatchObject({ accepted: 1, full: 0 });
+  } finally { inbox.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("hourly import command emits one JSON summary and uses the supplied private inbox", () => {
+  const dir = mkdtempSync(join(tmpdir(), "receipts-import-cli-"));
+  try {
+    const file = join(dir, "radar.json");
+    const id = String(BigInt(Date.now() - hour - 1288834974657) << 22n);
+    const link = "https://x.com/test/status/" + id;
+    writeFileSync(file, JSON.stringify([link, { url: link, text: "private" }, "https://x.com/test"]));
+    const run = Bun.spawnSync([process.execPath, "--no-env-file", "run", "scripts/review.ts", "import", file], {
+      env: { RAILWAY_VOLUME_MOUNT_PATH: dir, BUN_CONFIG_NO_LOAD_ENV: "1" },
+    });
+    expect(run.exitCode).toBe(0);
+    expect(run.stderr.toString()).toBe("");
+    expect(JSON.parse(run.stdout.toString())).toEqual({
+      links: 3, accepted: 1, duplicates: 1, profiles: 1, invalid: 0, conflicts: 0, full: 0, skipped: 2,
+    });
+    expect(reviewLinks(join(dir, "contributions.sqlite")).map(r => r.url)).toEqual([link]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("closed-week charts survive restarts with original source identity and independent post cutoffs", async () => {
+  const t = make();
+  try {
+    t.advance(168);
+    t.submit(0);
+    expect(await t.queue.run()).toEqual({ considered: 1, ready: 1, charts: 1 });
+    const source = t.queue.results(t.now)[0].checks[0].source;
+    const restarted = new ReviewQueue(t.opts);
+    try {
+      t.advance(1);
+      t.submit(1);
+      expect(await restarted.run()).toEqual({ considered: 1, ready: 1, charts: 0 });
+      expect(restarted.passMetrics).toEqual({ cacheHits: 1, throttled: false });
+      expect(restarted.results(t.now)[1].checks[0]).toMatchObject({ actual: 60000, match: false, source });
+      t.advance(30 * 24);
+      t.submit(2);
+      expect((await restarted.run())?.charts).toBe(1);
+      expect(t.calls).toHaveLength(2);
+    } finally { restarted.close(); }
+  } finally { t.close(); }
+});
+
+test("open weekly charts, failed calls and malformed series never enter the durable cache", async () => {
+  const t = make();
+  try {
+    t.submit(0);
+    await t.queue.run();
+    t.submit(1);
+    expect((await t.queue.run())?.charts).toBe(1);
+    t.advance(168);
+    const normal = t.opts.deps.fetch;
+    t.opts.deps.fetch = (async (_: unknown) => Response.json({ prices: [] })) as typeof fetch;
+    t.submit(2);
+    expect(await t.queue.run()).toEqual({ considered: 1, ready: 0, charts: 1 });
+    t.opts.deps.fetch = (async (_: unknown) => Response.json({}, { status: 503 })) as typeof fetch;
+    t.submit(4);
+    expect(await t.queue.run()).toEqual({ considered: 1, ready: 0, charts: 1 });
+    t.opts.deps.fetch = normal;
+    t.submit(5);
+    expect((await t.queue.run())?.charts).toBe(1);
+    expect(t.queue.counts(t.now)).toEqual({ pending: 0, awaitingReview: 2, retrying: 1, exhausted: 0, unscored: 2, ignored: 0 });
+  } finally { t.close(); }
+});
+
+test("backlog counters distinguish unattempted, ignored, quarantined, published and exhausted links", async () => {
+  const t = make();
+  try {
+    t.submit(0); t.submit(1); t.submit(2); t.submit(3); t.submit(-365 * 24);
+    t.submit(2, "Other");
+    expect(t.queue.counts(t.now)).toMatchObject({ pending: 2, ignored: 2 });
+    const read = t.opts.read;
+    t.opts.read = async link => {
+      if (link === url(1)) throw new Error("Transient failure");
+      return read(link);
+    };
+    await t.queue.run();
+    expect(t.queue.counts(t.now)).toMatchObject({ pending: 0, retrying: 1, awaitingReview: 1 });
+    t.opts.published.add(idFor(0));
+    expect(t.queue.results(t.now).map(r => r.url)).toEqual([url(1)]);
+    for (let i = 0; i < 2; i++) { t.advance(1); await t.queue.run(); }
+    expect(t.queue.counts(t.now)).toEqual({ pending: 0, awaitingReview: 0, retrying: 0, exhausted: 1, unscored: 0, ignored: 3 });
+    t.advance(1);
+    expect((await t.queue.run())?.considered).toBe(0);
+  } finally { t.close(); }
+});
+
+test("a provider throttle stops this worker and an immediate restart without spending more attempts", async () => {
+  const t = make();
+  try {
+    t.submit(0); t.submit(1);
+    const read = t.opts.read;
+    t.opts.read = async () => { throw new Error("X is busy. Please try again later."); };
+    expect((await t.queue.run())?.considered).toBe(1);
+    expect(t.queue.passMetrics.throttled).toBe(true);
+    t.opts.read = read;
+    const restarted = new ReviewQueue(t.opts);
+    try {
+      expect((await restarted.run())?.considered).toBe(0);
+      expect(restarted.counts(t.now)).toMatchObject({ pending: 1, retrying: 1 });
+      t.advance(1);
+      expect(await restarted.run()).toEqual({ considered: 2, ready: 2, charts: 1 });
+      expect(restarted.passMetrics.throttled).toBe(false);
+    } finally { restarted.close(); }
+  } finally { t.close(); }
+});
+
+test("the thirteenth chart is deferred without using a retry even when the worker reopens", async () => {
+  const t = make();
+  try {
+    for (let i = 0; i < 13; i++) t.submit(-i * 168);
+    const stats = await t.queue.run();
+    expect(stats?.charts).toBe(12);
+    expect(t.queue.counts(t.now)).toMatchObject({ pending: 1, retrying: 0 });
+    const restarted = new ReviewQueue(t.opts);
+    try {
+      expect((await restarted.run())?.charts).toBe(0);
+      expect(t.calls).toHaveLength(12);
+      t.advance(1);
+      expect((await restarted.run())?.charts).toBe(1);
+      expect(restarted.counts(t.now).pending).toBe(0);
+    } finally { restarted.close(); }
+  } finally { t.close(); }
+});
+
+test("unsupported and missing secondary figures cannot give a post a partial result", async () => {
+  const t = make();
+  try {
+    t.texts.set(idFor(0), "$BTC at $50000 and $ETH at $2000");
+    t.texts.set(idFor(1), "$BTC at $50000 and $XYZ at $2000");
+    t.texts.set(idFor(2), "$BTC at $50000. $ETH up 30%.");
+    const normal = t.opts.deps.fetch;
+    t.opts.deps.fetch = (async (resource: string, init: RequestInit) => resource.includes("/ethereum/")
+      ? Response.json({ prices: [] }) : normal(resource, init)) as typeof fetch;
+    t.submit(0); t.submit(1); t.submit(2);
+    expect(await t.queue.run()).toEqual({ considered: 3, ready: 0, charts: 2 });
+    expect(t.queue.counts(t.now).unscored).toBe(3);
+    for (const row of t.queue.results(t.now)) expect(row.checks).toEqual([]);
+  } finally { t.close(); }
+});
+
+test("mixed spot headlines and probabilistic, mining or investment scenarios stay out of review", async () => {
+  const t = make();
+  try {
+    const extra = ["72% chance BTC drops below $70,000 this month.", "Chances look good.",
+      "Implied probability rises.", "The cost to mine one BTC.", "Terminal value for this investment exercise."];
+    extra.forEach((body, i) => {
+      t.texts.set(idFor(-i), "$BTC at $50000. " + body);
+      t.submit(-i);
+    });
+    expect(await t.queue.run()).toEqual({ considered: extra.length, ready: 0, charts: 0 });
+    expect(t.queue.counts(t.now).unscored).toBe(extra.length);
+  } finally { t.close(); }
+});
+
+test("overlapping workers for the same inbox never dispatch the same batch twice", async () => {
+  const t = make();
+  const second = new ReviewQueue(t.opts);
+  try {
+    t.submit(0);
+    const first = t.queue.run();
+    expect(await second.run()).toBeUndefined();
+    expect((await first)?.ready).toBe(1);
+    expect((await second.run())?.considered).toBe(0);
+    expect(t.calls).toHaveLength(1);
+  } finally { second.close(); t.close(); }
+});
+
+test("a faster pass observes rolling dispatch limits after a slow first request in the previous hour", async () => {
+  const t = make();
+  try {
+    const times: number[] = [];
+    const read = t.opts.read;
+    t.opts.read = async link => {
+      times.push(t.now);
+      if (times.length === 1) t.tick(20_000);
+      return { ...await read(link), text: "No checkable figure" };
+    };
+    t.opts.deps.sleep = async (ms: number) => t.tick(ms);
+    for (let j = 1; j <= 60; j++) t.submit(-j);
+    expect((await t.queue.run())?.considered).toBe(60);
+    t.tick(times[0] + hour - t.now);
+    t.submit(0); t.submit(1);
+    expect((await t.queue.run())?.considered).toBe(2);
+    expect(times[60] - times[0]).toBe(hour);
+    expect(times[61] - times[1]).toBeGreaterThanOrEqual(hour);
+  } finally { t.close(); }
+});
+
+test("a 1,500-link synthetic inbox drains in 25 capped passes, sharing one chart and reserving room for discovery", async () => {
+  const t = make();
+  try {
+    t.advance(168);
+    const arrivals: string[] = [];
+    const read = t.opts.read;
+    t.opts.read = async link => { arrivals.push(link); return read(link); };
+    const links = Array.from({ length: 1500 }, (_, i) => {
+      const author = i === 0 ? "discovery" : "author_" + (i % 125);
+      if (i !== 0) t.opts.progress.set(author, 9);
+      return "https://x.com/" + author + "/status/" + (BigInt(idFor(i < 750 ? 0 : 1)) + BigInt(i));
+    });
+    for (let i = 0; i < links.length; i += 25) {
+      expect(t.inbox.submitBatch(links.slice(i, i + 25), t.now)).toBe("accepted");
+    }
+    for (let pass = 0; pass < 25; pass++) {
+      expect(await t.queue.run()).toEqual({ considered: 60, ready: 60, charts: pass ? 0 : 1 });
+      if (pass === 0) {
+        expect(arrivals[3]).toBe(links[0]);
+        expect(new Set(arrivals.map(link => link.split("/")[3])).size).toBe(60);
+        const restarted = new ReviewQueue(t.opts);
+        try { expect((await restarted.run())?.considered).toBe(0); }
+        finally { restarted.close(); }
+      }
+      expect(t.queue.counts(t.now).pending).toBe(links.length - (pass + 1) * 60);
+      t.advance(1);
+    }
+    expect(t.calls).toHaveLength(1);
+    expect(new Set(arrivals).size).toBe(links.length);
+    const results = t.queue.results(t.now);
+    expect(results.filter(r => r.checks[0].match)).toHaveLength(750);
+    expect(results.filter(r => !r.checks[0].match)).toHaveLength(750);
+    expect(t.queue.counts(t.now).awaitingReview).toBe(1500);
+  } finally { t.close(); }
 });

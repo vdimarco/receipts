@@ -29,6 +29,7 @@
     result.replaceChildren(node("div", "Offline edition", "byline"), node("h2", "Saved receipts"),
       node("div", null, "stamp"), archive, node("br"), forecasts, node("div", null, "source"), node("div", null, "barcode"));
     $("monitor").closest("section").hidden = true;
+    $("batch").hidden = true;
     return;
   }
   const date = new Intl.DateTimeFormat("en-GB", {
@@ -140,7 +141,7 @@
   async function api(path, options = {}) {
     const response = await fetch(root + path, { ...options, cache: "no-store", credentials: "omit" });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "The check is temporarily unavailable.");
+    if (!response.ok) throw Object.assign(new Error(data.error || "The check is temporarily unavailable."), { status: response.status });
     return data;
   }
 
@@ -189,6 +190,152 @@
     } finally {
       sending = send.disabled = false;
     }
+  };
+
+  // A Radar export can also contain profiles and local discovery times.
+  // Keep only post URLs. Drop every attribution when the same ID has two handles.
+  const batchSize = 25, maxBytes = 2_000_000;
+  function parseBatch(raw) {
+    if (new Blob([raw]).size > maxBytes) throw new Error("Choose a file or list up to 2 MB.");
+    const input = raw.trim();
+    let values;
+    if (input.startsWith("[")) {
+      try { values = JSON.parse(input); }
+      catch { throw new Error("Couldn’t read this JSON. Use a Radar export or paste post links."); }
+    } else values = input.split(/\s+/, 2001);
+    if (values.length > 2000) throw new Error("Split this list into groups of up to 2,000 entries.");
+    const byId = new Map(), now = Date.now();
+    let invalid = 0, older = 0, repeated = 0, conflicts = 0;
+    for (const row of values) {
+      const rawUrl = typeof row === "string" ? row : row?.url;
+      const match = typeof rawUrl === "string" && rawUrl.length <= 2048 &&
+        /^https:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/(\w{1,15})\/status\/([1-9]\d{14,19})\/?(?:[?#]\S*)?$/i.exec(rawUrl.trim());
+      if (!match || /^(i|home|search|explore)$/i.test(match[1])) { invalid++; continue; }
+      const [, handle, id] = match;
+      const time = Number((BigInt(id) >> 22n) + 1288834974657n);
+      if (time > now) { invalid++; continue; }
+      if (time < now - 364 * 86400000) { older++; continue; }
+      const url = "https://x.com/" + handle + "/status/" + id;
+      if (!byId.has(id)) byId.set(id, url);
+      else if (byId.get(id) && byId.get(id).toLowerCase() !== url.toLowerCase()) {
+        byId.set(id, null);
+        conflicts++;
+      } else repeated++;
+    }
+    const urls = [...byId.values()].filter(Boolean);
+    const skipped = [invalid && invalid + " invalid or profile " + (invalid === 1 ? "link" : "links"),
+      older && older + " too old", repeated && repeated + (repeated === 1 ? " duplicate" : " duplicates"),
+      conflicts && conflicts + (conflicts === 1 ? " conflicting post ID" : " conflicting post IDs")].filter(Boolean);
+    const note = skipped.length ? "Skipped " + skipped.join(", ") + "." : "";
+    if (!urls.length) throw new Error("No eligible links. " + note + " Use public X post URLs from the last 364 days.");
+    return { urls, note };
+  }
+
+  const entry = $("batch-entry"), review = $("batch-review"), draft = $("batch-input");
+  const items = $("batch-list"), confirmBatch = $("batch-send"), feedback = $("batch-feedback");
+  let pages = [], page = 0, busy = false;
+  function batchStatus(message, error = false) {
+    feedback.classList.toggle("error", error);
+    feedback.textContent = message;
+  }
+  function batchControls() {
+    $("batch-prev").disabled = busy || page === 0;
+    $("batch-next").disabled = busy || page === pages.length - 1;
+    $("batch-edit").disabled = busy;
+    for (const input of items.querySelectorAll("input")) input.disabled = busy;
+    const n = pages[page].posts.filter(p => p.checked).length;
+    confirmBatch.textContent = busy ? "Sending…" : "Send " + n + (n === 1 ? " link" : " links") + " for review";
+    confirmBatch.disabled = busy || !n || Boolean(pages[page].sent);
+  }
+  function showPage(index, focus = true) {
+    page = index;
+    const { posts, sent } = pages[index];
+    $("batch-position").textContent = "Set " + (index + 1) + " of " + pages.length;
+    $("batch-pages").hidden = pages.length < 2;
+    $("batch-items").hidden = Boolean(sent);
+    $("batch-edit").textContent = pages.every(p => p.sent) ? "Add more posts" : "Edit links";
+    items.replaceChildren();
+    if (!sent) for (const post of posts) {
+      const row = node("li"), input = node("input");
+      input.type = "checkbox";
+      input.setAttribute("aria-label", "Include " + post.url);
+      input.checked = post.checked;
+      input.onchange = () => { post.checked = input.checked; batchControls(); };
+      const a = link(post.url, post.url);
+      const [profile, id] = post.url.split("/status/");
+      a.replaceChildren(profile, node("wbr"), "/status/" + id + " ↗");
+      row.append(input, a);
+      items.append(row);
+    }
+    items.scrollTop = 0;
+    batchControls();
+    batchStatus(sent ? "Received " + sent + (sent === 1 ? " link" : " links") +
+      " for review. Only approved evidence affects rankings." +
+      (pages.some(p => !p.sent) ? " Review each remaining set separately." : "") : "");
+    if (focus) {
+      $("batch-count").focus({ preventScroll: true });
+      review.scrollIntoView({ block: "nearest" });
+    }
+  }
+  function previewBatch(raw, focus = true) {
+    try {
+      const { urls, note } = parseBatch(raw);
+      pages = [];
+      for (let i = 0; i < urls.length; i += batchSize)
+        pages.push({ posts: urls.slice(i, i + batchSize).map(url => ({ url, checked: true })) });
+      const authors = new Set(urls.map(url => url.split("/")[3].toLowerCase()));
+      $("batch-count").textContent = numbers(urls.length) + (urls.length === 1 ? " post" : " posts") +
+        " · " + numbers(authors.size) + (authors.size === 1 ? " author" : " authors");
+      $("batch-summary").textContent = "Review each link before sending." + (note ? " " + note : "");
+      draft.value = "";
+      entry.hidden = true;
+      review.hidden = false;
+      showPage(0, focus);
+    } catch (error) { batchStatus(error.message, true); }
+  }
+  entry.onsubmit = event => { event.preventDefault(); previewBatch(draft.value); };
+  $("batch-import").onclick = () => $("batch-file").click();
+  $("batch-file").onchange = async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > maxBytes) return batchStatus("Choose a file up to 2 MB.", true);
+    draft.disabled = $("batch-import").disabled = $("batch-preview").disabled = true;
+    try { previewBatch(await file.text()); }
+    catch { batchStatus("Couldn’t open this file. Try pasting the links instead.", true); }
+    finally { draft.disabled = $("batch-import").disabled = $("batch-preview").disabled = false; }
+  };
+  $("batch-prev").onclick = () => showPage(page - 1);
+  $("batch-next").onclick = () => showPage(page + 1);
+  $("batch-edit").onclick = () => {
+    draft.value = pages.filter(p => !p.sent).flatMap(p => p.posts.filter(post => post.checked).map(post => post.url)).join("\n");
+    pages = [];
+    items.replaceChildren();
+    review.hidden = true;
+    entry.hidden = false;
+    batchStatus("");
+    draft.focus();
+  };
+  confirmBatch.onclick = async () => {
+    if (busy || review.hidden || pages[page].sent) return;
+    const urls = pages[page].posts.filter(post => post.checked).map(post => post.url);
+    if (!urls.length) return;
+    busy = true;
+    batchControls();
+    batchStatus("");
+    try {
+      const response = await api("/api/contribute/batch", {
+        method: "POST", headers: { "Content-Type": "application/json" }, redirect: "error",
+        body: JSON.stringify({ urls }), signal: AbortSignal.timeout(12000),
+      });
+      if (response.accepted !== true || response.submitted !== urls.length) throw new Error();
+      pages[page].sent = urls.length;
+      showPage(page);
+    } catch (error) {
+      batchStatus(error.status === 429 ? "The shared submission limit is 30 links per minute. Wait a minute, then try again."
+        : error.status === 400 || error.status === 413 ? "Couldn’t accept this set. Edit the links and preview again."
+        : "Couldn’t confirm receipt. Your selection is still here. Try again.", true);
+    } finally { busy = false; batchControls(); }
   };
 
   function setMode(claim) {
@@ -279,7 +426,7 @@
     $("state").dataset.mode = state;
     $("state").textContent = states[state];
     $("updated").textContent = "Status at " + timestamp(updatedAt);
-    $("explanation").textContent = numbers(watchlist) + " accounts on the watchlist. " +
+    $("explanation").textContent = numbers(watchlist) + (watchlist === 1 ? " account" : " accounts") + " on the watchlist. " +
       (state === "streaming" ? "Only automatic checks appear here." : "You can still check posts and claims on demand.");
     const rows = JSON.stringify([summary, recent, leaderboard]);
     if (lastRows === rows) return;
@@ -322,7 +469,17 @@
   // A Radar link fills in the field locally. Only a submit sends it to the checker.
   const params = new URLSearchParams(location.hash.slice(1));
   const prefill = params.get("contribute") || params.get("post");
-  if (prefill && /^https:\/\/x\.com\/\w{1,15}\/status\/[1-9]\d{14,19}$/.test(prefill)) {
+  if (params.has("batch")) {
+    const raw = params.get("batch");
+    if (raw) {
+      history.replaceState(null, "", location.pathname + location.search);
+      previewBatch(raw, false);
+    }
+    // Avoid shifting the contribution form when a saved replay would load above it.
+    result.replaceChildren(node("div", "Private checker", "byline"), node("h2", "Your receipt"),
+      node("p", "Check a link or claim to compare it with market data."), node("div", null, "source"), node("span", null, "barcode"));
+    $("batch").scrollIntoView({ block: "start", behavior: "instant" });
+  } else if (prefill && /^https:\/\/x\.com\/\w{1,15}\/status\/[1-9]\d{14,19}$/.test(prefill)) {
     $("url").value = prefill;
     notice.textContent = "Review this link, then choose Check post. It won’t affect rankings.";
     updateShare();

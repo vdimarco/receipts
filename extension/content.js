@@ -350,6 +350,20 @@
 
   // The public link stays in a fragment until the reader confirms sharing
   // on Receipts. Never attach local results, text, votes or browser data.
+  function publicRecord(bar, textEl, url) {
+    const handle = handleOf(url);
+    const score = handle && globalThis.receiptsRanked?.get(handle.toLowerCase());
+    if (!score || privateSurface(textEl) || textEl.closest('article article, blockquote, [data-testid="quoteTweet"]')) return;
+    const [rank, clean, checked] = score;
+    const line = el("div", "rcpt-credits rcpt-public");
+    const link = el("a", "", "@" + handle + " · #" + rank + " · " + clean + "/" + checked + " clean posts ↗");
+    link.href = "https://receipts-blush.vercel.app/leaderboard.html?account=" + encodeURIComponent(handle);
+    link.rel = "noopener noreferrer";
+    link.target = "_blank";
+    line.append(el("span", "rcpt-dim", "Dec 2026 sample"), link);
+    bar.append(line);
+  }
+
   function contribution(bar, textEl, url) {
     const post = /^https:\/\/(?:x|twitter)\.com\/(\w{1,15})\/status\/([1-9]\d{14,19})$/.exec(url);
     if (!post || post[1].toLowerCase() === "i" || privateSurface(textEl) ||
@@ -404,6 +418,7 @@
     if (r && result.verdicts.length) accountRows(bar, r);
     for (const hint of body.forecasts ?? []) forecastRow(bar, r, hint);
     providerCredits(bar, body);
+    publicRecord(bar, textEl, r?.url);
     if (c.checks || c.off) contribution(bar, textEl, r?.url);
     bar.addEventListener("click", (e) => e.stopPropagation());
     textEl.after(bar);
@@ -455,6 +470,7 @@
     source.rel = "noopener noreferrer";
     credits.append(source, el("span", "rcpt-dim", [...times].join(" · ")));
     if (times.size) bar.append(credits);
+    publicRecord(bar, textEl, url);
     if (mode === "public" && (record.held || record.off)) contribution(bar, textEl, url);
     bar.addEventListener("click", event => event.stopPropagation());
     textEl.after(bar);

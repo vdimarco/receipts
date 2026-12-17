@@ -1,0 +1,110 @@
+# Growing the current Receipts leaderboard
+
+[Coverage](https://receipts-blush.vercel.app/grow.html) · [Contribute links](https://receipts-blush.vercel.app/live.html#batch) · [Current ranks](https://receipts-blush.vercel.app/leaderboard.html?record=ranked) · [Evidence rules](COVERAGE.md)
+
+## What counts
+
+Our target is **116,700 distinct checked posts** in the current series. The December 16, 2026 baseline was 1,167, leaving 115,533. The companion target is 4,400 accounts with at least ten distinct checked posts each. The series is a cumulative sample. A separate weekly measure tracks newly published checks, starting with the next releases. There is no reliable baseline for daily output yet.
+
+A checked post is a unique status ID with a verified author attribution and one or more eligible comparisons. A miss counts as a check. Repeated figures in the same post cannot add extra votes. Existing saved-handle attributions remain explicitly marked. Report the number of ranks excluding those attributions as a sensitivity check. The initial 44 ranks include five that depend on them. New community batches require author and context confirmation. A handle can change ownership. Hold ambiguous identities until resolved.
+
+Keep raw intake, provisional checks, approved evidence and public ranks separate. The 2022 price feed study, simulations, speculative targets, opinion, private browsing and unapproved suggestions never add to these goals. Track forecasts with deadlines in the separate forecast archive. No follower count, like, repost or contributor vote changes a score. Describe the results as sampled reporting accuracy, with supporting evidence, never a recommendation to trade.
+
+## Milestones and operating decisions
+
+| Current-series target | Minimum extra checks at baseline | Excluding saved-handle checks | Minimum new authors beyond 538 tracked |
+|---|---:|---:|---:|
+| 50 ranks | 22 | 52 | 0 |
+| 100 ranks | 393 | 440 | 0 |
+| 1,000 ranks | 9,045 | 9,110 | 462 |
+| 4,400 ranks | 43,045 | 43,110 | 3,862 |
+
+These are lower bounds assuming the best possible allocation. A post by an already qualified account improves its sample size but cannot close another account's gap. The 116,700-post goal requires deeper histories as well as more authors. Regenerate the figures with `bun run growth` and inspect the latest [coverage data](../site/coverage-data.js).
+
+### First 50
+
+Start with @carlmoon and @MasterCryptoHq at eight, @CryptoSavingExp and @MacroEdgeRes at six, and @CryptoRank_io and @InvestInNews at five. These six require 22 more eligible posts distributed 2, 2, 4, 4, 5, 5. Choose a date window before comparison. Find the earliest eligible original report on each UTC date and retain misses as well as matches. Move to the next candidate when coverage is sparse. Do not fill gaps with guesses.
+
+### 100 ranks
+
+1. Start on the [coverage page](https://receipts-blush.vercel.app/grow.html). Follow near-threshold authors with an explicit X search or in the Chrome watchlist. Contributors can also nominate a new author with a public post. Show the last observation date for audience counts.
+2. Start the first collection experiment with 100 distinct links from the priority authors. Measure eligible checks, new authors, duplicates, incomplete sources, reviewer time, approved checks per 100 links and additional ranks. Compare with the next 100 from open discovery using the same sampling rules. Rotation protects discovery when contributions concentrate on one publisher.
+3. Use a 10% approval assumption only to size the first campaign. Reaching 393 checks would take about 3,930 on-target links at that yield before oversupply. Re-estimate after each reviewed cohort. If approval falls below 10%, inspect rejected reasons before gathering more. If the backlog exceeds two days of observed review capacity, clear it before expanding intake.
+4. Publish links to the evidence in the product. The site and extension both open account records such as [@coinbureau](https://receipts-blush.vercel.app/leaderboard.html?account=coinbureau). Users can copy the URL and inspect misses. Do not automatically post replies, solicit users or upload browsing history.
+
+### 1,000 and beyond
+
+Build a contributor program around independent data publishers, communities and research teams who can supply authorized exports. Offer an evidence page that cites the sampling window and shows whether each post held up. Use the same inclusion rule for each partner. Keep automated price feeds separate. Review account identity across handle changes and record source permissions before a new source enters production.
+
+Proposed experiments for the first four weeks follow. These are targets, not completed outreach.
+
+| Week | Experiment | Continue when |
+|---|---|---|
+| 1 | Put coverage and batch entry on the homepage and in Chrome. Test the first six gaps. | A contributor can preview, remove and submit without exposing private checks. The reviewer can trace every figure. |
+| 2 | Compare opt-in watchlist links with open submissions. | Count approved checks per 100 unique links and minutes per approved check by source. Stop any source with systematic attribution errors. |
+| 3 | Offer a manually shareable weekly summary with a link to each underlying account. | Track aggregate referrals and follow-up links only if opt-in measurement is available. No tracking scripts are included here. |
+| 4 | Trial one authorized archive export against the existing sample. | Inspect duplicates, conflicting identities, promotional content and time precision. Release only reviewed examples with reproducible evidence. |
+
+**Staffing and cost.** At 45 seconds per approved check, the additional 115,533 checks alone take about 1,444 reviewer-hours. Exclusions add work. At 500 approved checks a day, plan on at least 6.25 review hours per day and 232 days. At 10% approval that requires 5,000 distinct links per day, above the current worker budget. Do not promise this rate. Measure actual time and separate provider, hosting and reviewer costs. No paid stream or new paid plan is part of this release.
+
+### Capacity and quality controls
+
+The keyless queue can attempt at most 60 posts and 12 new chart requests per rolling hour per inbox. For a single fully utilized worker this is at most 1,440 attempts per day. For the remaining 115,533 checks, the idealized lower bounds are **81 days** at 100% approval, **161 days** at 50% and **803 days** at 10%, rounded up. Throttling, retries, sampling and review extend those times. Improve relevance offline and reduce repeat chart downloads before considering capacity. Do not multiply workers to evade provider limits.
+
+The 50,000-link inbox expires entries after 30 days. At full throughput a worker can consider at most 43,200 per 30 days. Review the oldest pending entries well before expiry. The API returns aggregate status only. Stop new imports when backlog threatens retention. Any migration to a shared queue must preserve reservations, unique IDs, quarantine, timestamped source records, TTL and deletion handling. Split public evidence by account and load it on demand before the static data makes mobile navigation slow. Use stable numeric source identities when available, and publish a correction and removal process before onboarding high-volume partners.
+
+## Collect and review
+
+1. Use **Radar discovery** and optionally **Include watchlist posts** in Chrome. Readers initiate searches. Select up to 25 links or use the website to preview a file in batches. Only explicitly confirmed public URLs enter the hosted queue. Use **Check a post** for a private check.
+2. For an authorized offline JSONL archive, each line needs a canonical public `url`, complete `text` and precise ISO `archivedAt` or `postedAt`. Supply reply, repost, quote and truncation flags when available. The local shortlist checks status ID time, screens literal spot headlines and removes known IDs, conflicting bylines and repeated author-day, text and price combinations before any market comparison. Preserve the source, hash, permission, dates and exclusions privately. The output contains candidate URLs only. Spot reports are a narrow sample.
+3. Queue a reviewed list locally or use the confirmed hosted route. Keep the two inboxes separate. Do not submit the same export through both. An hourly desktop job reads only deliberate files inside its incoming directory. The hosted timer runs independently and never receives desktop exports on its own.
+
+```sh
+mkdir -p data/operator/incoming
+bun run shortlist source.jsonl data/leads.txt previous-links.txt
+# After screening links, place an approved file in data/operator/incoming.
+python3 scripts/hourly.py data/operator
+python3 scripts/hourly.py data/operator --status-only
+```
+
+The final argument listing previous links is optional. The default isolated queue lives in the private directory under `queue/`. Use `--queue /absolute/path/to/existing-directory` to reuse an existing contributions.sqlite. The hourly job writes dated CSV, URL list, private JSONL and HTML review form as appropriate. Its metrics log contains counts only. Keep access restricted, remove obsolete private exports according to retention, and never add them to the site or Git. Do not run a second scheduler on the same queue.
+
+For the hosted worker run the following from the authorized operator environment with its mounted volume. For a local queue outside the default data folder, supply its absolute directory as `RAILWAY_VOLUME_MOUNT_PATH` for the review CLI. The offline reviewer works without the volume once an export has been saved.
+
+```sh
+umask 077
+bun run review status
+bun run review export > data/review.jsonl
+bun run review:form data/review.jsonl data/review.html
+```
+
+Open the generated HTML privately. Inspect the original post, author, date, quotes, full context and every supported claim before revealing the market reading. Reject incomplete or edited evidence, duplicate reports, promotions, predictions, unsupported currency, ambiguous timing and unresolved bylines. Confirm the market window, exact unit, comparator, observation at or before publication, source digest and tolerance. A reading within a directional margin cannot establish a crossing. Use the exclusion reasons, save progress and resume from the downloaded decisions. No review data is posted by the form.
+
+## Publish a reviewed batch
+
+Before staging, reconcile the same rows against a fresh queue export. Remove expired, withdrawn or quarantined links from consideration. Start a new review for any changed evidence. Keep the original input and decisions together. Run the offline stage command with a new output filename.
+
+```sh
+bun run release stage data/review.jsonl data/review-decisions.json data/approved.json
+```
+
+The stage command requires a disposition for every candidate, explicit confirmation for every included post, consistent source windows, tenable timestamps and matching arithmetic. It refuses duplicate IDs, forecasts and multiple community reports per author per UTC day, including across registered batches. An approved batch can include fewer than ten posts for an author. Only the combined current sample confers a rank.
+
+Copy only the reviewed, sanitized output to `examples/community-YYYYMMDD-NN-counts.json`. Add its stem without `-counts.json` to [the manifest](../examples/community-batches.json) in a reviewed commit. Regenerate the board, roster and extension. Keep the dated hackathon recording and historical sample fixed. Reconcile current snapshot labels, counts and pinned regression expectations with the new exports. Inspect any changes to ranks, selected candidates and public files. Use the existing release branch after review.
+
+```sh
+bun run build:leaderboard
+bun run growth
+python3 scripts/package-extension.py
+bun test
+bun run typecheck
+bun run demo
+bun run test:browser
+bun run bench:growth 116700
+```
+
+The last command is an offline simulation with three shared assets, a synthetic clock and mock providers. It verifies duplicate handling, cache reuse, expiry, throughput and provisional export consistency. It never changes public scores. Run it separately from short CI checks. Verify both production aliases against the release files, the queue status, the extension ZIP and the paid stream's standby state. Revert a bad batch via the manifest and regenerate all outputs.
+
+## Weekly scorecard
+
+Measure new published distinct status IDs, new ranks, ranks independent of handle-only records, usable links by source, rejection reasons, queue age and retries, chart calls per checked post, reviewer minutes per accepted post and any added API spend. Separate the share of clean posts from the share of matching figures. Report abstentions and missed coverage. Compute new publications from successive public snapshots, never by summing cumulative queue gauges. A flat intake period means no new evidence arrived.
