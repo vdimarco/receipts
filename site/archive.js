@@ -27,14 +27,16 @@
   function choose(f) {
     file = undefined;
     $("posts-file").value = "";
-    $("chosen").textContent = "Choose tweets.js";
-    $("file-detail").textContent = "or drop the file here";
+    $("chosen").textContent = "Choose your X archive";
+    $("file-detail").textContent = "the .zip from X, or drop it here";
     notice("");
     if (!f) return;
-    if (!/^tweets(?:-part[0-9]+)?\.js$/i.test(f.name)) {
-      return notice("Choose tweets.js or a numbered tweets-part file from the unzipped data folder.",true);
+    const zip = /\.zip$/i.test(f.name);
+    if (!zip && !/^tweets(?:-part[0-9]+)?\.js$/i.test(f.name)) {
+      return notice("Choose the .zip file X sent you, or tweets.js from its data folder.",true);
     }
-    if (!f.size || f.size > 32 * 1024 * 1024) return notice("Choose one nonempty post file up to 32 MiB.",true);
+    if (!f.size) return notice("This file is empty. Download the archive from X again.",true);
+    if (!zip && f.size > 256 * 1024 * 1024) return notice("Choose a post file up to 256 MiB.",true);
     file = f;
     $("chosen").textContent = file.name;
     $("file-detail").textContent = format(file.size) + " bytes · Change file";
@@ -51,7 +53,7 @@
     choose(e.dataTransfer.files[0]);
     if (e.dataTransfer.files.length !== 1) {
       choose();
-      notice("Choose one post file at a time.",true);
+      notice("Choose one file at a time: the archive .zip, or tweets.js.",true);
     }
   };
   function busy(value) {
@@ -122,7 +124,8 @@
   function finish(id, name, result) {
     if (id !== pass) return;
     cancel();
-    if (result?.error || !result?.stats) return notice("Couldn’t read this post export. Choose the original tweets.js file or one numbered part.",true);
+    if (result?.error || !result?.stats) return notice(result?.message ||
+      "Couldn’t read this file. Choose the .zip X sent you, or tweets.js from its data folder.",true);
     const { stats } = result;
     const summary = format(stats.total) + " posts scanned · " + format(stats.excluded) + " known · " +
       format(stats.repeated) + " repeated · " + format(stats.unsuitable) + " outside the screen";
@@ -143,7 +146,7 @@
   $("scan").onsubmit = async e => {
     e.preventDefault();
     if (!valid()) { $("handle").focus(); return notice("Enter your X handle using up to 15 letters, numbers or underscores.",true); }
-    if (!file) { $("choose").focus(); return notice("Choose the post file from your own X archive.",true); }
+    if (!file) { $("choose").focus(); return notice("Choose your X archive .zip, or tweets.js from it.",true); }
     const id = ++pass, name = handle();
     const days = new Map(index.days).get(name.toLowerCase()) || [];
     busy(true);
@@ -156,10 +159,14 @@
         worker.postMessage({file,handle:name,ids:index.ids,days});
       } else {
         // A downloaded copy also works without a server or web worker.
-        const text = new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-        if (id === pass) finish(id,name,ReceiptsArchive.screen(text,name,Date.now(),index.ids,days));
+        const source = /\.zip$/i.test(file.name) ? await ReceiptsZip.postFiles(file)
+          : new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+        if (id === pass) finish(id,name,ReceiptsArchive.screen(source,name,Date.now(),index.ids,days));
       }
-    } catch { finish(id,name); }
+    } catch (e) {
+      const own = e instanceof Error && /^(?:This |No post |A post |The post )/.test(e.message) ? e.message : undefined;
+      finish(id,name,{error:true,message:own});
+    }
   };
   function clearScan() {
     cancel();

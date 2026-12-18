@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="archive.css">
   <script defer src="archive-index.js"></script>
   <script defer src="archive-model.js"></script>
+  <script defer src="archive-zip.js"></script>
   <script defer src="archive.js"></script>
 </head>
 <body>
@@ -36,13 +37,19 @@
           <label for="handle">Your X handle</label>
           <div class="handle"><span aria-hidden="true">@</span><input type="text" id="handle" required placeholder="yourhandle" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
           <small id="gap" role="status"></small>
-          <label for="posts-file">Post file</label>
-          <input id="posts-file" type="file" accept=".js" hidden>
+          <label for="posts-file">Your X archive</label>
+          <input id="posts-file" type="file" accept=".zip,.js,application/zip" hidden>
           <button type="button" id="choose" aria-describedby="file-help">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5zM14 3v5h5M9 13h6M9 17h4"/></svg>
-            <span><strong id="chosen">Choose tweets.js</strong><small id="file-detail">or drop the file here</small></span>
+            <span><strong id="chosen">Choose your X archive</strong><small id="file-detail">the .zip from X, or drop it here</small></span>
           </button>
-          <p id="file-help">Unzip your X archive and open the <code>data</code> folder. Select one post file up to 32 MiB. Leave out ZIP files and messages.</p>
+          <p id="file-help">Don’t unzip it. This page reads only your posts from inside the file. Messages, likes and media are never opened, and nothing is uploaded.</p>
+          <ol class="steps" aria-label="How to get your archive">
+            <li>Open <a href="https://x.com/settings/download_your_data" target="_blank" rel="noopener noreferrer">x.com/settings/download_your_data ↗</a> and sign in. It works in a phone browser.</li>
+            <li>Tap <strong>Request archive</strong> and confirm with your password and code.</li>
+            <li>X notifies you when it’s ready, often within a day. Download the .zip.</li>
+            <li>Come back here and choose that .zip.</li>
+          </ol>
           <button class="primary" id="submit" type="submit">Scan on this device <span aria-hidden="true">→</span></button>
           <button type="button" id="cancel" hidden>Cancel scan</button>
         </form>
@@ -77,8 +84,9 @@
     </div>
     <div class="notes">
       <details>
-        <summary>Where do I find the file?</summary>
-        <p><a href="https://help.x.com/en/managing-your-account/how-to-download-your-x-archive" target="_blank" rel="noopener noreferrer">Request your archive from X ↗</a>. Unzip it on your own device. Look for <code>data/tweets.js</code> or a numbered file such as <code>tweets-part1.js</code>. Scan each part separately.</p>
+        <summary>Already unzipped it, or no archive yet?</summary>
+        <p>If you unzipped the archive, open its <code>data</code> folder and choose <code>tweets.js</code>. A large archive splits posts into <code>tweets-part1.js</code> and so on. Choosing the .zip scans every part at once. X’s own steps are on <a href="https://help.x.com/en/managing-your-account/how-to-download-your-x-archive" target="_blank" rel="noopener noreferrer">its help page ↗</a>.</p>
+        <p>Don’t want to wait for the archive? <a href="live.html#batch">Paste up to 25 links</a> to your own public price posts instead.</p>
       </details>
       <details>
         <summary>What gets selected?</summary>

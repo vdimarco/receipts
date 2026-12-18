@@ -28,6 +28,9 @@ small { color: var(--muted); font-weight: 450; display: block; }
 #start[hidden], #results[hidden], #results .line[hidden], #preview[hidden] { display: none; }
 #gap:not(:empty) { margin: -10px 0 16px; color: var(--mint); }
 #file-help, #notice, #handoff { font-size: .9rem; line-height: 1.5; margin: .6em 0 1.25em; }
+.steps { font-size: .9rem; line-height: 1.5; margin: -.5em 0 1.25em; padding-left: 1.3em; }
+.steps li { margin: .25em 0; }
+.steps li::marker { color: var(--mint); font-weight: 720; }
 #notice:empty { display: none; }
 #notice { color: var(--mint); margin: 13px 0 0; }
 #notice.error { color: #ffbab5; }
