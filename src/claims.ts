@@ -155,7 +155,10 @@ const MAJOR_SET = new Set(["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "AV
 const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:reserves?|holdings|balances?|assets|in|of|for|from|to|with|gains|past|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
 const NOT_A_PRICE_AFTER = /^\s*(?:away|price target|target|worth|for every|per\b|wide|range|level|zone|support|resistance|in (?:gold|silver|market value|value|fees|revenue|volume|losses|profits?)\b)/i;
 // "Up to $200,000 bug bounty", "$50K prize pool": money being paid out, not a market price.
-const PAYOUT = /\b(?:bug bount(?:y|ies)|bount(?:y|ies)|prizes?|prize pool|rewards? pool|grants?|giveaways?|payouts?|salar(?:y|ies)|hackathon)\b/i;
+const PAYOUT = /\b(?:bount(?:y|ies)|prizes?|rewards? pool|grants?|giveaways?|payouts?|salar(?:y|ies)|hackathon)\b/i;
+// "Win $5,000 building on Solana", "Solana fund raised $20,000": the verb must sit right before the figure.
+const PAID_BEFORE = /\b(?:earn(?:s|ed|ing)?|win|wins|won|award(?:s|ed|ing)?|rais(?:es|ed|ing)|donat(?:es?|ed|ing)|pa(?:ys|id)(?: out)?)\s+(?:up to\s+|over\s+|more than\s+|a\s+)?$/i;
+const PAID_AFTER = /^\s*(?:in (?:usdc|usdt|prizes?|rewards?|grants?)\b|for\s+(?:\S+\s+)?(?:developers|devs|builders|creators|finding|building)\b)/i;
 const NONSPOT_PRICE =/\b(?:chances?|odds|probabilit(?:y|ies)|predictions?|bets?|betting|unless|tomorrow|yesterday|by (?:the )?(?:end|month[- ]end|year[- ]end)|(?:at|as of) \d{1,2}:\d{2})\b|\?/i;
 
 // "Bitcoin falls below $53,000, its lowest level since August 2024" reports a
@@ -374,7 +377,11 @@ export function parseClaims(text: string): Claim[] {
       // "between $1,450 and $1,469" is a range, not a price; skip both ends.
       if (/\bbetween\s*$/i.test(pre) || /\bbetween\s+\$[\d,.]+k?\s+and\s*$/i.test(pre)) continue;
       // A payout amount is not about any coin's price, so it gets no mark at all.
-      if (/\bup to\s*$/i.test(pre) || PAYOUT.test(s)) continue;
+      const rest = s.slice(m.index + m[0].length);
+      const clause = s.slice(0, dollarAt).split(/[,;]\s/).pop()! + s.slice(dollarAt, m.index + m[0].length) + rest.split(/[,;]\s/)[0];
+      if (PAYOUT.test(clause) || PAID_BEFORE.test(pre) || PAID_AFTER.test(rest)) continue;
+      // "Up to $200,000" with the coin named only later is not about that coin.
+      if (/\bup to\s*$/i.test(pre) && tok.index >= at + dollarAt) continue;
       const anchor = raw.slice(raw.indexOf("$"));
       const value = num(m[2], m[3]);
       const candidate: Claim = { kind: "price", raw: anchor, anchor, index: at + dollarAt, value, cmp, token: tok };
