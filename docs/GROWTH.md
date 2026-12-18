@@ -157,9 +157,27 @@ bun run review:form --verify data/review.jsonl data/review.html data/review.proo
 bun run review:sampled data/review.jsonl data/review.proof.json data/review-decisions.json data/review-audit.json
 ```
 
-The rule reads each post through the public embed and includes it only when the fetched author matches the link, every money, percent or magnitude figure in the text is one of the checked claims, the wording reports a level rather than hedging or predicting ("around", "near", "if", "will", a question), the text has no liquidation, candle or "wiped" context, and every claim replayed exact or corroborated against its pinned chart. Posts with extra figures or hedged wording are held as ambiguous. Posts the rule cannot settle (missing text, a different author, missing or changed market evidence) stay pending, so staging refuses the set until a person decides them. On the five December 18 batches the rule agreed with manual review on 158 of 160 decided posts. One difference was a duplicate that staging also refuses, and in the other the rule held an unchecked "down 5%" that the manual review had let through.
+The rule reads each post through the public embed and includes it only when the fetched author matches the link, every money, percent or magnitude figure in the text is one of the checked claims, the wording reports a level rather than hedging or predicting ("around", "near", "if", "will", a question), the text has no liquidation, candle or "wiped" context, and every claim replayed exact or corroborated against its pinned chart. Posts with extra figures or hedged wording are held as ambiguous. Posts the rule cannot settle (missing text, a different author, missing or changed market evidence) stay pending, so staging refuses the set until a person decides them.
 
-The audit file lists one in twenty included posts, drawn from the post digest and a random salt recorded in the file. A person checks each sampled post against the review rules before the batch is merged. Any sampled error stops the batch: fix the rule, rerun on the whole batch and draw a new sample. Record sampled errors in the weekly scorecard so the published error rate stays measurable.
+The audit file lists one in twenty included posts, drawn from the post digest and a random salt recorded in the file. Checking that sample by hand is optional. It is the only measure here that does not depend on a model, so do it when a person has time, and record any error in the weekly scorecard.
+
+### Multi-model QA
+
+Run the panel on every batch after `review:sampled` and before staging. Stage the file it writes:
+
+```sh
+bun run review:qa data/review-decisions.json.posts.jsonl data/review-decisions.json data/review-decisions-qa.json data/qa-report.json
+bun run release stage data/review.jsonl data/review-decisions-qa.json data/approved.json
+```
+
+- **Blind.** Each model sees the author, time, text and claims. It never sees the rule's answer, the market reading or another vote.
+- **One objection holds the post.** Nothing passes on a majority. A missing vote leaves the post pending, and staging refuses the set.
+- **Traps.** Every request hides two synthetic posts that must be held and one that must pass. A model that approves a bad trap loses all its votes in that request.
+- **Contained.** Models run in an empty folder without tools or API keys, because post text is untrusted. They use signed-in subscription CLIs, so the panel adds no metered API spend.
+
+The default panel is Claude Opus, Sonnet and Haiku. They come from one vendor and can share blind spots. Add another vendor with `--models claude:opus,claude:sonnet,codex:default` when that CLI is available. `--audit` checks published posts and changes nothing.
+
+The stage command does not yet verify that the panel ran. Keep the report with the review files. The panel reads text only: it cannot see images, judge market data or spot same-day duplicates, which the other steps handle.
 
 Run staging against the same mounted inbox. The command rechecks every review record against the current queue and replays each included comparison from stored market data. It refuses changed, quarantined or expired submissions, unresolved earlier reports and missing or inconsistent readings. A corroborating chart must match the specific source the reviewer saw. It is stored under `corroboration` alongside the original reference. An archive reading replays from the stored Binance files: a missing file holds the post, and a file whose SHA-256 differs from the pin is invalid. Archive figures carry a `basis` pin and never a corroborating chart. Review promptly because a busy queue can evict charts before the 30-day link expiry. Hold missing evidence until it can be reproduced.
 
