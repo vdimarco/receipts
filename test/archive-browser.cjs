@@ -83,7 +83,7 @@ async function run() {
     assert(await el("results").isHidden());
     await shot("archive-desktop");
     await page.locator("summary",{hasText:"Let your AI agent"}).click();
-    assert.match(await el("agent-prompt").innerText(),/archive\.html[\s\S]*Never type my password[\s\S]*not approved/);
+    assert.match(await el("agent-prompt").innerText(),/Never type my password[\s\S]*archive\.html[\s\S]*not approved/);
     await el("copy-agent").click();
     await el("copy-status").filter({hasText:/Copied|Copy it by hand/}).waitFor();
     assert(requests.every(([method,path])=>method==="GET" && !path.startsWith("api/")));
