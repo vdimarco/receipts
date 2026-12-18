@@ -191,3 +191,12 @@ describe("upstream data", () => {
     expect(receipt?.error).toContain("provider");
   });
 });
+
+test("payout amounts such as bug bounties get no mark, even when a coin is named later", () => {
+  const bounty = "Up to $200,000 bug bounty (2x boost) 🔥\n\n🥇 Critical: $100K–$200K\n\n🥈 High: $20K–$100K\n\n" +
+    "Find vulnerabilities in Jump Crypto's Firedancer validator client for Solana and submit through their bounty portal.\n\n" +
+    "Paid in USDC on Solana. 2x rewards apply through Jan 15.";
+  expect(parseClaims(bounty)).toEqual([]);
+  expect(parseClaims("$50K prize pool for the hackathon, $SOL at $250")).toEqual([]);
+  expect(parseClaims("$SOL at $250").map(c => [c.kind, c.value])).toEqual([["price", 250]]);
+});
