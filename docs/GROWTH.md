@@ -144,6 +144,19 @@ Before staging, reconcile the same rows against a fresh queue export. Remove exp
 bun run release stage data/review.jsonl data/review-decisions.json data/approved.json
 ```
 
+### Sampled review
+
+A person does not have to decide every post. `review:sampled` fills the sheet by rule and draws an audit sample:
+
+```sh
+bun run review:form --verify data/review.jsonl data/review.html data/review.proof.json
+bun run review:sampled data/review.jsonl data/review.proof.json data/review-decisions.json data/review-audit.json
+```
+
+The rule reads each post through the public embed and includes it only when the fetched author matches the link, every money, percent or magnitude figure in the text is one of the checked claims, the wording reports a level rather than hedging or predicting ("around", "near", "if", "will", a question), the text has no liquidation, candle or "wiped" context, and every claim replayed exact or corroborated against its pinned chart. Posts with extra figures or hedged wording are held as ambiguous. Posts the rule cannot settle (missing text, a different author, missing or changed market evidence) stay pending, so staging refuses the set until a person decides them. On the five December 18 batches the rule agreed with manual review on 158 of 160 decided posts. One difference was a duplicate that staging also refuses, and in the other the rule held an unchecked "down 5%" that the manual review had let through.
+
+The audit file lists one in twenty included posts, drawn from the post digest and a random salt recorded in the file. A person checks each sampled post against the review rules before the batch is merged. Any sampled error stops the batch: fix the rule, rerun on the whole batch and draw a new sample. Record sampled errors in the weekly scorecard so the published error rate stays measurable.
+
 Run staging against the same mounted inbox. The command rechecks every review record against the current queue and replays each included comparison from stored market data. It refuses changed, quarantined or expired submissions, unresolved earlier reports and missing or inconsistent readings. A corroborating chart must match the specific source the reviewer saw. It is stored under `corroboration` alongside the original reference. Review promptly because a busy queue can evict charts before the 30-day link expiry. Hold missing evidence until it can be reproduced.
 
 The stage command requires a disposition for every candidate, explicit confirmation for every included post, consistent source windows, tenable timestamps and matching arithmetic. It refuses duplicate IDs, forecasts and multiple community reports per author per UTC day, including across registered batches. An approved batch can include fewer than ten posts for an author. Only the combined current sample confers a rank.
