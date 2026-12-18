@@ -6,7 +6,7 @@
   <title>Receipts · Check crypto claims on X</title>
   <meta name="description" content="A Chrome extension that checks prices, moves and market caps in posts on X against CoinGecko. Inspect the data behind each mark.">
   <meta property="og:title" content="Receipts · Check crypto claims on X">
-  <meta property="og:description" content="Receipts checked 1,167 posts and ranked 44 accounts. See the evidence behind each score.">
+  <meta property="og:description" content="Receipts checked 1,274 posts and ranked 45 accounts. See the evidence behind each score.">
   <meta property="og:image" content="https://receipts-blush.vercel.app/media/poster.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#090d0e">
@@ -100,13 +100,13 @@
         </article>
       </div>
       <ul class="coverage" aria-label="Current sample">
-        <li><strong data-stat="tracked">538</strong> accounts tracked</li>
-        <li><strong data-stat="scanned">1,944</strong> posts scanned</li>
-        <li><strong data-stat="checked">1,167</strong> posts checked</li>
-        <li><strong data-stat="ranked">44</strong> accounts ranked</li>
+        <li><strong data-stat="tracked">564</strong> accounts tracked</li>
+        <li><strong data-stat="scanned">2,051</strong> posts scanned</li>
+        <li><strong data-stat="checked">1,274</strong> posts checked</li>
+        <li><strong data-stat="ranked">45</strong> accounts ranked</li>
       </ul>
       <div class="cohorts">
-        <span>As of <time data-stat="asOf">16 Dec 2026</time></span>
+        <span>As of <time data-stat="asOf">18 Dec 2026</time></span>
         <a href="leaderboard.html?record=ranked">View current rankings ↗</a>
         <a href="leaderboard.html?sample=feeds">Archive · 64 BTC price feeds from Jan 2022 ↗</a>
       </div>
@@ -115,13 +115,13 @@
     <section id="results" class="snapshot" aria-label="Current sample results">
       <div>
         <p class="micro">Current sample · Powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a></p>
-        <h2><span data-stat="figures">1,469</span> numbers checked</h2>
+        <h2><span data-stat="figures">1,579</span> numbers checked</h2>
         <div class="breakdown">
-          <div class="bar" aria-hidden="true" style="grid-template-columns: 1263fr 206fr"></div>
-          <span><strong data-stat="held">1,263</strong> within tolerance</span>
-          <span><strong data-stat="off">206</strong> outside (<span data-stat="pct">14.0%</span>)</span>
+          <div class="bar" aria-hidden="true" style="grid-template-columns: 1355fr 224fr"></div>
+          <span><strong data-stat="held">1,355</strong> within tolerance</span>
+          <span><strong data-stat="off">224</strong> outside (<span data-stat="pct">14.2%</span>)</span>
         </div>
-        <p class="post-result">In <strong><span data-stat="clean">978</span> posts</strong>, every checked number held up. In <strong><span data-stat="missed">189</span> posts</strong>, at least one fell outside tolerance.</p>
+        <p class="post-result">In <strong><span data-stat="clean">1,068</span> posts</strong>, every checked number held up. In <strong><span data-stat="missed">206</span> posts</strong>, at least one fell outside tolerance.</p>
         <div class="explore">
           <a href="leaderboard.html?record=ranked">Compare ranked accounts <svg aria-hidden="true"><use href="#chevron"/></svg></a>
           <a href="grow.html">Help rank more accounts <svg aria-hidden="true"><use href="#chevron"/></svg></a>
@@ -165,13 +165,13 @@
       <div>
         <h2>How checks work</h2>
         <p>As you scroll, Receipts finds numbers, identifies the asset and looks up the market data for that time. It skips claims without enough evidence.</p>
-        <p class="sample">In the current sample, <strong data-stat="sampled">485</strong> of <strong data-stat="tracked">538</strong> accounts had posts. We checked at least one number for <strong data-stat="authors">443</strong> accounts. The <strong data-stat="ranked">44</strong> with 10 or more checked posts qualified for a rank.</p>
+        <p class="sample">In the current sample, <strong data-stat="sampled">511</strong> of <strong data-stat="tracked">564</strong> accounts had posts. We checked at least one number for <strong data-stat="authors">469</strong> accounts. The <strong data-stat="ranked">45</strong> with 10 or more checked posts qualified for a rank.</p>
       </div>
       <div class="faq">
         <details>
           <summary>Download the evidence</summary>
-          <p>The current sample has <a href="posts.csv" download><span data-stat="scanned">1,944</span> posts (CSV)</a>. Each row links to X and lists the outcome. The <a href="figures.csv" download><span data-stat="itemized">1,415</span> comparisons (CSV)</a> include the claim, CoinGecko reading and timestamp for <span data-stat="detailed">1,148</span> posts.</p>
-          <p>Saved receipts for <span data-stat="receipts">4</span> more posts cover <span data-stat="onReceipts">37</span> figures. For <span data-stat="countsOnly">15</span> posts we have counts only, covering <span data-stat="inCounts">17</span> figures. Together these total <span data-stat="figures">1,469</span> comparisons across <span data-stat="checked">1,167</span> checked posts. For <span data-stat="archive">91</span> posts, only the archived screen name identifies the author.</p>
+          <p>The current sample has <a href="posts.csv" download><span data-stat="scanned">2,051</span> posts (CSV)</a>. Each row links to X and lists the outcome. The <a href="figures.csv" download><span data-stat="itemized">1,525</span> comparisons (CSV)</a> include the claim, CoinGecko reading and timestamp for <span data-stat="detailed">1,255</span> posts.</p>
+          <p>Saved receipts for <span data-stat="receipts">4</span> more posts cover <span data-stat="onReceipts">37</span> figures. For <span data-stat="countsOnly">15</span> posts we have counts only, covering <span data-stat="inCounts">17</span> figures. Together these total <span data-stat="figures">1,579</span> comparisons across <span data-stat="checked">1,274</span> checked posts. For <span data-stat="archive">91</span> posts, only the archived screen name identifies the author.</p>
           <p>The separate <a href="leaderboard.html?sample=feeds">January 2022 archive</a> compares 885 BTC quotes from 64 price feeds against Coinbase. These feeds can be automated. The archive does not establish that the accounts are active today.</p>
           <p>Price reports are overrepresented. A miss means the available reading fell outside tolerance. Brief moves can happen between readings.</p>
         </details>
