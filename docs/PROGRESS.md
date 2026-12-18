@@ -8,26 +8,28 @@ This page records what the growth pipeline has produced, measured against the De
 |---|---:|---:|---:|
 | Distinct checked posts | 1,167 | 1,309 | 116,700 |
 | Ranked accounts (ten or more checked posts) | 44 | 45 | 100, then 1,000, then 4,400 |
-| Tracked accounts | 538 | 582 | |
-| Paid API spend | none | none | none |
+| Tracked accounts | | 582 | |
+| Added paid API spend | | none | none |
 
-The 142 new checked posts are 1.1% of the way from the baseline to the goal. Misses count the same as hits, and the ten-distinct-post floor is unchanged.
+The 142 new checked posts are 0.12% of the 115,533 needed to get from the baseline to the goal. The total is 1.1% of the goal. Misses count the same as hits, and the ten-distinct-post floor is unchanged.
 
 ## Published community batches
 
-| Batch | Reviewed | Held or excluded | Accounts | Review |
-|---|---:|---:|---:|---|
-| community-20261218-01 | 49 | 1 | 24 | every post decided by a person |
-| community-20261218-02 | 40 | 4 | 25 | every post decided by a person |
-| community-20261218-03 | 32 | 9 | 18 | every post decided by a person |
-| community-20261218-04 | 36 | 4 | 24 | every post decided by a person |
-| community-20261218-05 | 3 | 0 | 2 | every post decided by a person |
+| Batch | Reviewed | Published | Held or excluded | Accounts |
+|---|---:|---:|---:|---:|
+| community-20261218-01 | 49 | 48 | 1 | 24 |
+| community-20261218-02 | 40 | 36 | 4 | 25 |
+| community-20261218-03 | 32 | 23 | 9 | 18 |
+| community-20261218-04 | 36 | 32 | 4 | 24 |
+| community-20261218-05 | 3 | 3 | 0 | 2 |
 
-Posts were held for unchecked figures (liquidation totals, percentage moves, candle counts), approximate wording ("around", "near") and same-day duplicates. Two posts with missing market evidence stay queued. Staging rejected nothing that review had passed.
+**An AI assistant made the decisions in all five batches.** The operator asked it to review the posts and approved publishing them, but no person checked each post. The 142 posts therefore do not yet meet this project's human-review rule. An earlier version of this page wrongly said a person decided every post.
+
+Posts were held for unchecked figures (liquidation totals, percentage moves, candle counts), approximate wording ("around", "near") and same-day duplicates. Two posts with missing market evidence were left out after staging refused the batch that contained them.
 
 ## Where new posts come from
 
-Every link came from user-initiated discovery or opt-in submission: the Radar roster, contributor batches and publisher pages saved by the operator. Accepted links per hourly intake run, in order: 39, 19, 13, 3, 4, 12, then 0 in each of the four runs on December 18 from 04:00 to 06:00 UTC. The free sources in use are exhausted at this rate.
+No contributor has sent an archive export yet. Accepted links per intake run through 12:02 UTC on December 18, in order: 39, 19, 13, 3, 4, 0, 12, then 0 in each of the last six runs. The free sources in use are exhausted at this rate.
 
 Two sources were tested and dropped. Public Telegram channels of the ranked publishers (WatcherGuru, Bitcoin Magazine, Coin Bureau, Cointelegraph, Whale Alert) repost headlines as Telegram messages without linking the X post, so they yield nothing to check. Widening the claim parser would recover about 6 of the 63 queued posts that never scored. About 30 of those no longer load, and about 20 mix the price with figures review would hold anyway.
 
@@ -37,7 +39,9 @@ Two sources were tested and dropped. Public Telegram channels of the ranked publ
 
 ## Review capacity
 
-Manual review of every post costs about 45 seconds a post, or about 1,444 reviewer-hours to reach the goal. `review:sampled` (see [GROWTH.md](GROWTH.md#sampled-review)) fills decisions by rule and sends a salted 1-in-20 sample to a person. On the five batches above the rule agreed with manual review on 158 of 160 decided posts. Of the other two, one was a same-day duplicate that staging also refuses, and the other was an unchecked "down 5%" that manual review had let through and the rule held. Run end to end on the 04:00 UTC export, the rule matched all 36 manual decisions.
+At an assumed 45 seconds a post, human review of every post takes about 1,444 reviewer-hours to reach the goal. `review:sampled` (see [GROWTH.md](GROWTH.md#sampled-review)) fills decisions by rule and draws a salted 1-in-20 sample for a person to audit. No published batch has used it yet.
+
+On the five batches above the rule agreed with the AI assistant's decisions on 158 of 160 posts. Of the other two, one was a same-day duplicate that staging also refuses, and the other was an unchecked "down 5%" that the assistant had let through and the rule held. The assistant also wrote the rule and adjusted it on these posts, so this shows consistency. It does not measure accuracy against human review.
 
 ## Nearest ranks
 
@@ -47,12 +51,12 @@ Ten accounts have 5 to 9 checked posts. carlmoon, MasterCryptoHq and CryptoSavin
 
 - Supply is the constraint. Review, staging, publication and deployment now take minutes per batch, while the free link sources produce a few posts an hour at most.
 - The largest free source is contributor X archives, scanned on the author's own device through the [archive page](https://receipts-blush.vercel.app/archive.html). It needs authors to opt in. No such export has arrived yet.
-- The free CoinGecko worker creates 12 new charts an hour. A large export would wait on it. Binance's public kline archive can be read and checksum-verified (`src/binance-archive.ts`), but it is not yet an evidence source.
+- The free CoinGecko worker creates 12 new charts an hour. A large export would wait on it. Binance's public minute archive can now settle clear spot-price claims without one (see [COVERAGE.md](COVERAGE.md)), but no published post has used it yet. Its ±2% allowance for the gap between USDT and USD prices is an assumption, not a measured bound.
 - Paid X search would remove the supply limit but breaks the no-paid-spend rule, so it is not used.
 
 ## Next steps
 
-1. Invite ranked and near-threshold authors to scan their own archives.
-2. Use Binance's archive as evidence so a large export is not held to 12 charts an hour.
-3. Switch review to sampled review once supply exceeds what a person can review by hand.
+1. Have a person audit the 142 posts published on December 18, and correct or withdraw any that fail.
+2. Find authors willing to scan their own archives.
+3. Check the first Binance readings by hand before publishing them.
 4. Keep the hourly intake running and record each run in the weekly scorecard.
