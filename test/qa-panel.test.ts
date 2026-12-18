@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { runPanel } from "../scripts/qa-panel.ts";
-import { consensus, HOLD_TRAPS, PASS_TRAPS, readVotes, requests, type QaItem, type Vote } from "../src/qa-panel.ts";
+import { assertPanel, consensus, decisionsHash, HOLD_TRAPS, PASS_TRAPS, readVotes, requests, type QaItem, type Vote } from "../src/qa-panel.ts";
 
 const item = (n: number): QaItem => ({ url: "https://x.com/fixture/status/" + n, handle: "fixture", postedAt: "2026-12-01T00:00:00.000Z",
   text: "JUST IN: Bitcoin falls below $" + (50000 + n), claims: [{ token: "BTC", kind: "price", cmp: "lte", value: 50000 + n }] });
@@ -48,6 +48,17 @@ describe("multi-model QA panel", () => {
     const { results, errors } = await runPanel(items, ["a", "b"], "s", async (m, p) => careful(m === "b" ? [4] : [])(m, p));
     expect(errors).toEqual([]);
     expect(results.filter(r => r.outcome !== "pass").map(r => [r.url, r.outcome])).toEqual([[items[3].url, "hold"]]);
+  });
+
+  test("staging needs a matching report with every vote for every included post", () => {
+    const text = JSON.stringify([{ url: "1", decision: "include" }, { url: "2", decision: "ambiguous" }]);
+    const ok = { models: ["a", "b"], decisionsSha256: decisionsHash(text), results: [{ url: "1", outcome: "pass", votes: { a: "include", b: "include" } }] };
+    expect(() => assertPanel(ok, text)).not.toThrow();
+    expect(() => assertPanel(ok, text + " ")).toThrow("does not match");
+    expect(() => assertPanel({ ...ok, models: ["a"] }, text)).toThrow("at least two models");
+    expect(() => assertPanel(null, text)).toThrow("at least two models");
+    for (const results of [[], [{ ...ok.results[0], outcome: "hold" }], [{ ...ok.results[0], votes: { a: "include" } }]])
+      expect(() => assertPanel({ ...ok, results }, text)).toThrow("did not clear 1");
   });
 
   test("rejects missing, repeated and unknown ids", () => {

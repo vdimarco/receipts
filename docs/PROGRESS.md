@@ -69,7 +69,7 @@ Ten accounts have 5 to 9 checked posts. carlmoon, MasterCryptoHq and CryptoSavin
 
 ## Next steps
 
-1. Add a second model vendor to the QA panel, and make staging require its report.
+1. Add a second model vendor to the QA panel. Staging already requires the panel report.
 2. Find authors willing to scan their own archives.
 3. Check the first Binance readings by hand before publishing them.
 4. Keep the hourly intake running and record each run in the weekly scorecard.

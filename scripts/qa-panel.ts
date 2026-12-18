@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { consensus, readVotes, requests, SCHEMA, SYSTEM, type QaItem, type Vote } from "../src/qa-panel.ts";
+import { consensus, decisionsHash, readVotes, requests, SCHEMA, SYSTEM, type QaItem, type Vote } from "../src/qa-panel.ts";
 
 const DEFAULT = "claude:opus,claude:sonnet,claude:haiku";
 
@@ -81,6 +81,7 @@ if (import.meta.main) {
   });
   const salt = randomBytes(16).toString("hex");
   const { results, errors, warnings, requests: count } = await runPanel(items, models, salt);
+  let decisionsSha256: string | undefined;
   if (!audit) {
     const by = new Map(results.map(r => [r.url, r.outcome]));
     const out = sheet.map(d => {
@@ -90,10 +91,12 @@ if (import.meta.main) {
       const rest = { ...kept, sourceExcluded: false, authorConfirmed: false, contextConfirmed: false, marketViewed: false, marketConfirmed: false };
       return o === "hold" ? { ...rest, decision: "ambiguous", sourceExcluded: true } : { ...rest, decision: "pending" };
     });
-    writeFileSync(args[2], JSON.stringify(out, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+    const text = JSON.stringify(out, null, 2) + "\n";
+    decisionsSha256 = decisionsHash(text);
+    writeFileSync(args[2], text, { flag: "wx", mode: 0o600 });
   }
   const tally = { checked: results.length, pass: 0, hold: 0, pending: 0 };
   for (const r of results) tally[r.outcome]++;
-  writeFileSync(args[audit ? 1 : 3], JSON.stringify({ at: new Date().toISOString(), models, salt, requests: count, tally, errors, warnings, results }, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+  writeFileSync(args[audit ? 1 : 3], JSON.stringify({ at: new Date().toISOString(), models, decisionsSha256, salt, requests: count, tally, errors, warnings, results }, null, 2) + "\n", { flag: "wx", mode: 0o600 });
   console.log(tally, { failedAttempts: errors.length, warnings: warnings.length });
 }
