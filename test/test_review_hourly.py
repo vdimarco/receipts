@@ -1,4 +1,4 @@
-"""Run with python3 -B -m unittest test.test_review_hourly. Synthetic inbox only."""
+"""Run with python3 -B -m unittest discover -s test -p test_review_hourly.py. Synthetic inbox only."""
 import json
 import os
 from pathlib import Path
