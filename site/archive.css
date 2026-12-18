@@ -81,3 +81,6 @@ details p { max-width: 82ch; }
   #results .line { gap: 2px; }
   #consent, .panel { padding: 1rem; }
 }
+#agent-prompt { white-space: pre-wrap; font-size: .82rem; line-height: 1.5; padding: .9em 1em; border: 1px solid var(--rule); border-radius: 7px; max-height: 18em; overflow: auto; }
+#copy-agent { margin: .2em .6em .6em 0; }
+#copy-status { color: var(--mint); }

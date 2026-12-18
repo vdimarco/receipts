@@ -200,5 +200,16 @@
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   };
+  $("copy-agent").onclick = async () => {
+    const text = $("agent-prompt").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      $("copy-status").textContent = "Copied. Paste it into your agent.";
+    } catch {
+      // Clipboard can be blocked; select the text so it can be copied by hand.
+      getSelection().selectAllChildren($("agent-prompt"));
+      $("copy-status").textContent = "Text selected. Copy it by hand.";
+    }
+  };
   clearScan();
 })();

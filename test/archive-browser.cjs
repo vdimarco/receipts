@@ -82,6 +82,11 @@ async function run() {
     assert(await el("start").isVisible());
     assert(await el("results").isHidden());
     await shot("archive-desktop");
+    await page.locator("summary",{hasText:"Let your AI agent"}).click();
+    assert.match(await el("agent-prompt").innerText(),/archive\.html[\s\S]*Never type my password[\s\S]*not approved/);
+    await el("copy-agent").click();
+    await el("copy-status").filter({hasText:/Copied|Copy it by hand/}).waitFor();
+    assert(requests.every(([method,path])=>method==="GET" && !path.startsWith("api/")));
     const day = 86400000, now = Date.now()-day;
     const rows=Array.from({length:12},(_,i)=>{
       const t=now-(11-i)*day, id=(BigInt(t-1288834974657)<<22n).toString();

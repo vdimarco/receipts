@@ -154,7 +154,9 @@ const MAJOR_SET = new Set(["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "AV
 // Words between a coin and a price that mean the price is about something else: "$4,000 in gold", "range that is $4,000 wide".
 const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:reserves?|holdings|balances?|assets|in|of|for|from|to|with|gains|past|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
 const NOT_A_PRICE_AFTER = /^\s*(?:away|price target|target|worth|for every|per\b|wide|range|level|zone|support|resistance|in (?:gold|silver|market value|value|fees|revenue|volume|losses|profits?)\b)/i;
-const NONSPOT_PRICE = /\b(?:chances?|odds|probabilit(?:y|ies)|predictions?|bets?|betting|unless|tomorrow|yesterday|by (?:the )?(?:end|month[- ]end|year[- ]end)|(?:at|as of) \d{1,2}:\d{2})\b|\?/i;
+// "Up to $200,000 bug bounty", "$50K prize pool": money being paid out, not a market price.
+const PAYOUT = /\b(?:bug bount(?:y|ies)|bount(?:y|ies)|prizes?|prize pool|rewards? pool|grants?|giveaways?|payouts?|salar(?:y|ies)|hackathon)\b/i;
+const NONSPOT_PRICE =/\b(?:chances?|odds|probabilit(?:y|ies)|predictions?|bets?|betting|unless|tomorrow|yesterday|by (?:the )?(?:end|month[- ]end|year[- ]end)|(?:at|as of) \d{1,2}:\d{2})\b|\?/i;
 
 // "Bitcoin falls below $53,000, its lowest level since August 2024" reports a
 // current price threshold. The historical comparison itself is not checked.
@@ -371,6 +373,8 @@ export function parseClaims(text: string): Claim[] {
       const pre = s.slice(Math.max(0, dollarAt - 34), dollarAt);
       // "between $1,450 and $1,469" is a range, not a price; skip both ends.
       if (/\bbetween\s*$/i.test(pre) || /\bbetween\s+\$[\d,.]+k?\s+and\s*$/i.test(pre)) continue;
+      // A payout amount is not about any coin's price, so it gets no mark at all.
+      if (/\bup to\s*$/i.test(pre) || PAYOUT.test(s)) continue;
       const anchor = raw.slice(raw.indexOf("$"));
       const value = num(m[2], m[3]);
       const candidate: Claim = { kind: "price", raw: anchor, anchor, index: at + dollarAt, value, cmp, token: tok };
