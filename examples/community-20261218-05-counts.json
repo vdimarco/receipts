@@ -1,0 +1,96 @@
+{
+  "checkedAt": "2026-12-18T05:02:51.140Z",
+  "provenance": {
+    "collection": "Opt-in public links, reviewed against CoinGecko",
+    "reviewed": 3,
+    "excluded": 0
+  },
+  "accounts": [
+    {
+      "handle": "BitcoinNews",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2127488629509689539",
+          "postedAt": "2026-11-30T19:43:10.759Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 58000,
+              "actual": 58264.51500466768,
+              "at": "2026-11-30T19:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2127786540462211429",
+          "postedAt": "2026-12-01T15:26:58.265Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 61000,
+              "actual": 61042.45105956678,
+              "at": "2026-12-01T15:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "WatcherGuru",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2129555032706347367",
+          "postedAt": "2026-12-06T12:34:19.673Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 46000,
+              "actual": 44974.03736253747,
+              "at": "2026-12-06T12:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    }
+  ]
+}

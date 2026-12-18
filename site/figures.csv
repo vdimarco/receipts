@@ -93,6 +93,7 @@ https://x.com/WatcherGuru/status/2132728133535273366,2026-12-15T06:43:05.000Z,BT
 https://x.com/WatcherGuru/status/2132688192872833472,2026-12-15T04:04:23.000Z,BTC,price,lte,,USD,45000,45157.33074319462,2026-12-15T04:00:00.000Z,1,1,0,0,https://www.coingecko.com/en/api
 https://x.com/WatcherGuru/status/2132606462535016766,2026-12-14T22:39:37.000Z,BTC,price,lte,,USD,46000,46367.6578368195,2026-12-14T22:00:00.000Z,1,1,0,0,https://www.coingecko.com/en/api
 https://x.com/WatcherGuru/status/2132606462535016766,2026-12-14T22:39:37.000Z,ETH,price,lte,,USD,1400,1423.698771221204,2026-12-14T22:00:00.000Z,0,0,0,0,https://www.coingecko.com/en/api
+https://x.com/WatcherGuru/status/2129555032706347367,2026-12-06T12:34:19.673Z,BTC,price,gte,,USD,46000,44974.03736253747,2026-12-06T12:00:00.000Z,0,0,1,0,https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771
 https://x.com/WatcherGuru/status/2129257914007191928,2026-12-05T16:53:41.000Z,ETH,price,lte,,USD,1285,1286.4992415913498,2026-12-05T16:00:00.000Z,1,1,0,0,https://www.coingecko.com/en/api
 https://x.com/WatcherGuru/status/2129257914007191928,2026-12-05T16:53:41.000Z,XRP,price,lte,,USD,0.72,0.709589159248577,2026-12-05T16:00:00.000Z,1,0,0,0,https://www.coingecko.com/en/api
 https://x.com/WatcherGuru/status/2129257914007191928,2026-12-05T16:53:41.000Z,BNB,price,lte,,USD,415,413.0124245156656,2026-12-05T16:00:00.000Z,1,0,0,0,https://www.coingecko.com/en/api
@@ -617,6 +618,8 @@ https://x.com/WhaleInsider/status/2019255548349411623,2026-02-05T03:43:33.000Z,B
 https://x.com/BitcoinNews/status/2128998715687899151,2026-12-04T23:43:43.000Z,BTC,price,lte,,USD,43000,45979.271231600294,2026-12-04T23:00:00.000Z,0,0,0,0,https://www.coingecko.com/en/api
 https://x.com/BitcoinNews/status/2128915743840342208,2026-12-04T18:14:01.000Z,BTC,price,lte,,USD,50000,50140.37328511337,2026-12-04T18:00:00.000Z,1,1,0,0,https://www.coingecko.com/en/api
 https://x.com/BitcoinNews/status/2128470613627113599,2026-12-03T12:45:14.000Z,BTC,price,lte,,USD,52000,52440.56109192421,2026-12-03T12:00:00.000Z,1,1,1,0,https://www.coingecko.com/en/api
+https://x.com/BitcoinNews/status/2127786540462211429,2026-12-01T15:26:58.265Z,BTC,price,gte,,USD,61000,61042.45105956678,2026-12-01T15:00:00.000Z,1,0,1,0,https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771
+https://x.com/BitcoinNews/status/2127488629509689539,2026-11-30T19:43:10.759Z,BTC,price,lte,,USD,58000,58264.51500466768,2026-11-30T19:00:00.000Z,1,1,1,0,https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771
 https://x.com/BitcoinNews/status/2123861745064141131,2026-11-20T19:31:14.000Z,BTC,price,lte,,USD,58000,58416.6471855373,2026-11-20T19:00:00.000Z,1,1,1,0,https://www.coingecko.com/en/api
 https://x.com/BitcoinNews/status/2123517880926978372,2026-11-19T20:44:50.000Z,BTC,price,lte,,USD,62000,62258.68728095967,2026-11-19T20:00:00.000Z,1,1,0,0,https://www.coingecko.com/en/api
 https://x.com/BitcoinNews/status/2121614451883589824,2026-11-14T14:41:17.000Z,BTC,price,lte,,USD,66000,66786.8048274595,2026-11-14T14:00:00.000Z,0,0,0,0,https://www.coingecko.com/en/api
