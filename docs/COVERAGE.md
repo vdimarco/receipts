@@ -1,12 +1,13 @@
 # What qualifies for a rank
 
-The two leaderboards cover 108 distinct handles. Each account has at least ten distinct posts with a market comparison in **one** sample. The score is the [90% Wilson lower bound](../README.md#account-scores) on clean posts. Ties share a rank. The site computes no combined rank, and the historical feed accounts do not join the active watchlist.
+A rank requires ten distinct posts with market comparisons in the same sample. The [current totals](https://receipts-blush.vercel.app/grow.html) exclude the 2022 price feeds. The score is the [90% Wilson lower bound](../README.md#account-scores) on clean posts. Ties share a rank. The site computes no combined rank, and the historical feed accounts do not join the active watchlist.
+
+## Baseline on December 16, 2026
 
 | Sample | Accounts listed | Posts collected | Checked posts | Ranked | Reference |
 | --- | ---: | ---: | ---: | ---: | --- |
 | [December 2026](https://receipts-blush.vercel.app/leaderboard.html?record=ranked) | 538 | 1,944 | 1,167 | 44 | CoinGecko |
 | [January 1–7, 2022](https://receipts-blush.vercel.app/leaderboard.html?sample=feeds) | 64 | 885 | 885 | 64 | Coinbase Exchange BTC-USD |
-| Both samples | 602 | 2,829 | 2,052 | 108 | Separate samples |
 
 No status ID or case-insensitive handle occurs in both sets. This does not identify independent owners. Five December accounts depend on archive records with screen names alone to reach ten. Excluding all such posts leaves 39 December accounts and all 64 historical publishers eligible, or **103** across the samples. No audience or active-account claim is implied by the combined total.
 

@@ -16,7 +16,8 @@ type Check = {
 };
 type Result = { url: string; outcome: string; checkedAt: string; checks: Check[] };
 const hash = (data: unknown) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
-const reasons = new Set(["duplicate", "forecast", "promotion", "ambiguous", "attribution", "incomplete", "outside_sample"]);
+const sourceReasons = new Set(["forecast", "promotion", "ambiguous", "attribution", "incomplete", "prior_copy"]);
+const reasons = new Set(["duplicate", "outside_sample", ...sourceReasons]);
 const hour = 3_600_000;
 
 function timestamp(s: string) {
@@ -72,7 +73,7 @@ export function reviewSheet(results: Result[], reserved: Set<string>) {
     return { url: r.url, postedAt, digest: hash(r),
       claims: r.checks.map(({token, kind, cmp, window, value, source}) =>
         ({ token, kind, cmp, window, value, chart: source.url })),
-      decision: "pending", authorConfirmed: false, contextConfirmed: false, marketConfirmed: false };
+      decision: "pending", sourceExcluded: false, marketViewed: false, authorConfirmed: false, contextConfirmed: false, marketConfirmed: false };
   });
 }
 
@@ -82,6 +83,18 @@ export function stage(results: Result[], decisions: ReturnType<typeof reviewShee
   if (!originals.length || !Array.isArray(decisions) || decisions.length !== rows.length) throw new Error("Incomplete review set");
   const seen = new Set<string>();
   const byURL = new Map(decisions.map(d => [d.url, d]));
+  // Use status order, even for a reversed export or ties in millisecond time.
+  // A generic skip or exclusion after looking at a miss cannot make the
+  // next post from the same author on the same UTC date eligible.
+  const first = new Map<string, bigint>();
+  for (const original of originals) {
+    const d = byURL.get(original.url);
+    if (d && sourceReasons.has(d.decision) && d.sourceExcluded === true &&
+        d.marketViewed === false && d.marketConfirmed === false) continue;
+    const [, , , handle, , id] = original.url.split("/");
+    const key = handle.toLowerCase() + "/" + original.postedAt.slice(0,10);
+    if (!first.has(key) || BigInt(id) < first.get(key)!) first.set(key, BigInt(id));
+  }
   const groups = new Map<string, { handle: string; name: string; group: string; posts: ReturnType<typeof approved>[] }>();
   function approved(r: Result) {
     const { id, postedAt } = candidate(r);
@@ -99,10 +112,12 @@ export function stage(results: Result[], decisions: ReturnType<typeof reviewShee
     if (reasons.has(d.decision)) continue;
     if (d.decision !== "include" || d.authorConfirmed !== true || d.contextConfirmed !== true ||
         d.marketConfirmed !== true) throw new Error("Unresolved review for " + d.url);
-    const {handle, postedAt} = candidate(rows[index]);
+    const {handle, postedAt, id} = candidate(rows[index]);
     const key = handle.toLowerCase();
     const day = key + "/" + postedAt.slice(0, 10);
     if (seen.has(day)) throw new Error("Select one original report per author per UTC day");
+    if (d.sourceExcluded || first.get(day) !== BigInt(id))
+      throw new Error("Review the earlier original before selecting a later report for " + day);
     seen.add(day);
     const group = groups.get(key) ?? { handle, name: "", group: "Community review", posts: [] };
     group.posts.push(approved(rows[index]));

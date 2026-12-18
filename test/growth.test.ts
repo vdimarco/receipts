@@ -122,3 +122,31 @@ test("the USD inbox abstains from non-USD spot reports", () => {
   }
   expect(eligible("Bitcoin at $50,000 USD")).toHaveLength(1);
 });
+
+test("a later hit cannot replace a same-day miss after the earlier market reading was seen", () => {
+  const early = sample(1,"Foo",60000), late = sample(1,"fOO");
+  // Even if the two IDs share a millisecond and the upload order is reversed.
+  late.url = late.url.replace(/\d+$/, id => String(BigInt(id)+1n));
+  const rows = [late,early], ds = approve(rows);
+  const attempt = () => stage(rows,ds,new Set(),now);
+  const prior = ds[1];
+  prior.marketConfirmed = false;
+  for (const reason of ["outside_sample","duplicate","ambiguous","forecast","promotion","incomplete"]) {
+    prior.decision = reason;
+    expect(attempt).toThrow("earlier original");
+  }
+  prior.sourceExcluded = true;
+  for (const reason of ["outside_sample","duplicate"]) {
+    prior.decision = reason;
+    expect(attempt).toThrow("earlier original");
+  }
+  prior.decision = "promotion";
+  expect(attempt().accounts[0].posts[0].held).toBe(1);
+  prior.marketViewed = true;
+  expect(attempt).toThrow("earlier original");
+  prior.sourceExcluded = false;
+  prior.marketConfirmed = true;
+  prior.decision = "include";
+  ds[0].decision = "duplicate";
+  expect(attempt().accounts[0].posts[0].off).toBe(1);
+});

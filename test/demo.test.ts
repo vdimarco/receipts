@@ -1,13 +1,24 @@
+import { decemberSnapshot } from "./december-snapshot.ts";
+import { leaderboardSnapshot } from "../scripts/build-leaderboard.ts";
+import { publicSummary } from "../scripts/publish-summary.ts";
 import { expect, test } from "bun:test";
 import { demo } from "../scripts/demo.ts";
 
 test("offline demo opens with the current leaderboard and real ranked accounts", async () => {
   const [board] = (await demo()).split("\n\n");
-  expect(board).toStartWith("Receipts · Current leaderboard\n538 accounts tracked · 1,944 posts scanned · 1,167 posts checked · 44 accounts ranked");
-  expect(board).toContain("485 accounts with posts · 443 with checks · 10 checked posts required to rank");
-  expect(board).toContain("1,469 comparisons · 206 outside tolerance · 978 clean posts");
-  expect(board).toContain("#1 @BTC_NewsBot · 50/50 clean posts · 94.9 points");
-  expect(board).toContain("#2 @SwapHunt · 25/25 clean posts · 90.2 points");
+  const base = decemberSnapshot();
+  expect(publicSummary(base)).toMatchObject({tracked:538, scanned:1944, checked:1167, ranked:44, sampled:485,
+    authors:443, figures:1469, off:206, clean:978});
+  const snapshot = leaderboardSnapshot();
+  const data = publicSummary(snapshot);
+  const fmt = (n:number) => n.toLocaleString("en-US");
+  expect(board).toStartWith(`Receipts · Current leaderboard\n${fmt(data.tracked)} accounts tracked · ${fmt(data.scanned)} posts scanned · ${fmt(data.checked)} posts checked · ${fmt(data.ranked)} accounts ranked`);
+  expect(board).toContain(`${fmt(data.sampled)} accounts with posts · ${fmt(data.authors)} with checks · 10 checked posts required to rank`);
+  expect(board).toContain(`${fmt(data.figures)} comparisons · ${fmt(data.off)} outside tolerance · ${fmt(data.clean)} clean posts`);
+  const top = (s: typeof snapshot) => s.accounts.filter(a => a.rank).sort((a,b) => a.rank! - b.rank!).slice(0,2)
+    .map(a => `#${a.rank} @${a.handle} · ${a.clean}/${a.checked} clean posts · ${(100*a.score!).toFixed(1)} points`);
+  expect(top(base)).toEqual(["#1 @BTC_NewsBot · 50/50 clean posts · 94.9 points","#2 @SwapHunt · 25/25 clean posts · 90.2 points"]);
+  expect(board.split("\n").slice(-2)).toEqual(top(snapshot));
 });
 
 test("forecast outcomes appear separately and only include dated targets", async () => {

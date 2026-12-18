@@ -1,3 +1,4 @@
+import { decemberSnapshot } from "./december-snapshot.ts";
 import { expect, test } from "bun:test";
 import { feedArchive } from "../scripts/feed-archive.ts";
 import { leaderboardSnapshot } from "../scripts/build-leaderboard.ts";
@@ -11,8 +12,9 @@ test("two samples have disjoint ranked handles and distinct source-linked posts"
   const ids = new Set(recent.accounts.flatMap(a => a.evidence.map(p => p.key)));
   const all = [...recent.accounts, ...history.accounts];
   expect(new Set(all.map(a => a.handle.toLowerCase())).size).toBe(all.length);
-  expect(all.filter(a => a.rank)).toHaveLength(108);
-  expect(all.filter(a => a.rank && a.evidence.filter(p => !p.archiveKind && (p.held || p.off)).length >= MIN_POSTS)).toHaveLength(103);
+  const baseline = [...decemberSnapshot().accounts,...history.accounts];
+  expect(baseline.filter(a => a.rank)).toHaveLength(108);
+  expect(baseline.filter(a => a.rank && a.evidence.filter(p => !p.archiveKind && (p.held || p.off)).length >= MIN_POSTS)).toHaveLength(103);
   expect(history.accounts).toHaveLength(64);
   const summary = publicCsv(history);
   expect(summary.posts).toBe(await Bun.file("site/feeds-posts.csv").text());

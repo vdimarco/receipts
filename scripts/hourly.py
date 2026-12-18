@@ -7,6 +7,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,27 +60,68 @@ def label_for_check(q):
     return "within tolerance"
 
 
+def review_order(row):
+    # Status IDs order originals even when they arrive in different passes.
+    url = row["url"].split("/")
+    status_id = int(url[5])
+    utc_day = ((status_id >> 22) + 1288834974657) // 86400000
+    return (url[3].lower(), utc_day, status_id)
+
+
 def review_group(rows, ready):
-    # Keep hourly deltas separate from overlapping review context. Status IDs
-    # order posts by original time, even when they arrive in different passes.
-    def key(row):
-        url = row["url"].split("/")
-        status_id = int(url[5])
-        utc_day = ((status_id >> 22) + 1288834974657) // 86400000
-        return (url[3].lower(), utc_day, status_id)
-    days = {key(r)[:2] for r in ready}
-    return sorted((r for r in rows if r["outcome"] == "review" and key(r)[:2] in days), key=key)
+    days = {review_order(r)[:2] for r in ready}
+    return sorted((r for r in rows if r["outcome"] == "review" and review_order(r)[:2] in days), key=review_order)
+
+
+def review_token(row):
+    # Private state tracks the specific check, never the text or a bare URL.
+    return hashlib.sha256((row["url"] + "\0" + row["checkedAt"]).encode()).hexdigest()
+
+
+def export_group(path, group):
+    with path.open("x") as f:
+        for row in group:
+            print(json.dumps(row), file=f)
+
+
+def refresh_holds(rows, ready, previous, queue, reports):
+    # A pending earlier read can expire, exhaust its retries or be unscored.
+    # In each case there may be no new review row to trigger a fresh form.
+    # Restrict tracking to the current export so expiry, publication and
+    # quarantine immediately retire old tokens. Never read an old report.
+    if not previous:
+        return set(), []
+    tracked = [r for r in rows if r["outcome"] == "review" and review_token(r) in previous]
+    live = {review_token(r) for r in tracked}
+    fresh = {review_order(r)[:2] for r in ready}
+    pending = [r for r in tracked if review_order(r)[:2] not in fresh]
+    if not pending:
+        return live, []
+    # Reuse the authoritative offline proof and include all same-day context.
+    # An unchanged hold creates no permanent exports or new review forms.
+    with tempfile.TemporaryDirectory(dir=reports) as temp:
+        export, proof = Path(temp) / "probe.jsonl", Path(temp) / "proof.json"
+        export_group(export, review_group(rows, pending))
+        call("scripts/review-proof.ts", str(export), str(proof), queue=queue)
+        cleared = {p["url"] for p in json.loads(proof.read_text())["posts"]
+                   if p["current"] and not p["earlierOutsideSet"]}
+    return live, [r for r in pending if r["url"] in cleared]
 
 
 def process(base, status_only=False, queue=None):
     os.umask(0o077)
     base = Path(base).resolve()
     queue = Path(queue).resolve() if queue else base / "queue"
+    base.mkdir(parents=True, exist_ok=True)
+    with (base / ".worker.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return _process(base, status_only, queue)
+
+
+def _process(base, status_only, queue):
     incoming, reports = base / "incoming", base / "reports"
-    incoming.mkdir(parents=True, exist_ok=True)
+    incoming.mkdir(exist_ok=True)
     reports.mkdir(exist_ok=True)
-    lock = (base / ".worker.lock").open("a")
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     label = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     statefile = base / "state.json"
     prior = json.loads(statefile.read_text()) if statefile.exists() else {}
@@ -140,19 +182,30 @@ def process(base, status_only=False, queue=None):
             for row in ready:
                 print(row["url"], file=f)
         result.update(report=str(report), links=str(links))
-        if ready:
-            group = review_group(rows, ready)
-            result.update(reviewBatchPosts=len(group), priorSameDay=len(group)-len(ready))
-            export = reports / (label+".jsonl")
-            form = reports / (label+".html")
-            with export.open("x") as f:
-                for row in group:
-                    print(json.dumps(row), file=f)
-            call("scripts/review-form.ts", "--verify", str(export), str(form), queue=queue)
-            result.update(reviewForm=str(form))
-            proof = reports / (label+".proof.json")
-            summary = json.loads(call("scripts/review-proof.ts", str(export), str(proof), queue=queue))
-            result.update(proof=str(proof), marketReplay=summary)
+    blocked, cleared = refresh_holds(rows, ready, set(prior.get("blockedReviews", [])), queue, reports)
+    refreshed = 0
+    if ready or cleared:
+        group = review_group(rows, ready + cleared)
+        result.update(reviewBatchPosts=len(group), priorSameDay=len(group)-len(ready))
+        export = reports / (label+".jsonl")
+        form = reports / (label+".html")
+        export_group(export, group)
+        proof = reports / (label+".proof.json")
+        # Use the same database snapshot for the form, proof and hold state.
+        call("scripts/review-form.ts", "--verify", str(export), str(form), str(proof), queue=queue)
+        audit = json.loads(proof.read_text())
+        summary = {**audit["totals"], "posts": len(audit["posts"]), "duplicateDays": len(audit["sameAuthorDay"])}
+        result.update(reviewForm=str(form), proof=str(proof), marketReplay=summary)
+        for row, post in zip(group, audit["posts"], strict=True):
+            if row["url"] != post["url"] or not post["current"]:
+                raise ValueError("Review changed while generating the form. Retry with a current export.")
+            token = review_token(row)
+            if post["earlierOutsideSet"]:
+                blocked.add(token)
+            elif token in blocked:
+                blocked.remove(token)
+                refreshed += 1
+    result.update(reviewBlocked=len(blocked), reviewRefreshed=refreshed)
     service = prior.get("service", {})
     try:
         service = hosted()
@@ -164,7 +217,7 @@ def process(base, status_only=False, queue=None):
         # Reports are independent of the hosted status. Preserve them and
         # advance the local cursor even during a hosted outage.
         result["hostedError"] = str(error)
-    state = {"files": sorted(files), "lastChecked": max([prior.get("lastChecked", "")] +
+    state = {"files": sorted(files), "blockedReviews": sorted(blocked), "lastChecked": max([prior.get("lastChecked", "")] +
              [r["checkedAt"] for r in rows]), "service": service}
     temp = statefile.with_suffix(".tmp")
     temp.write_text(json.dumps(state))

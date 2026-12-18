@@ -1,14 +1,18 @@
 # Receipts
 
-**108 ranked accounts across two samples · 2,052 distinct posts checked**
+<!-- current-sample -->
+**538 accounts tracked · 1,944 posts scanned · 1,167 checked · 44 ranked**
 
-[44 accounts in the December 2026 snapshot](https://receipts-blush.vercel.app/leaderboard.html?record=ranked) · [64 Bitcoin price feeds from January 2022](https://receipts-blush.vercel.app/leaderboard.html?sample=feeds) · [Sources and inclusion rules](docs/COVERAGE.md)
+Current sample as of 16 Dec 2026. The January 2022 feeds are separate.
+<!-- /current-sample -->
+
+[Current rankings](https://receipts-blush.vercel.app/leaderboard.html?record=ranked) · [64 Bitcoin price feeds from January 2022](https://receipts-blush.vercel.app/leaderboard.html?sample=feeds) · [Sources and inclusion rules](docs/COVERAGE.md)
 
 The older feeds include automated accounts. Each sample has its own standings. Both use the same ten-post minimum.
 
 Receipts is a Chrome extension that checks prices, moves and market caps as you scroll. Focus a number to see the claim, the market reading and when it was recorded.
 
-In the December sample, 206 of 1,469 figures fell outside CoinGecko tolerances (14.0%). The other 1,263 held up. Across 1,167 checked posts, 978 passed every check and 189 had at least one miss.
+In the December 16 baseline, 206 of 1,469 figures fell outside CoinGecko tolerances (14.0%). The other 1,263 held up. Across 1,167 checked posts, 978 passed every check and 189 had at least one miss.
 
 [Check a post](https://receipts-blush.vercel.app/live.html) · [Watch the Chrome extension in action](https://youtu.be/fG-YlhBxPXY) · [Set up the extension](https://receipts-blush.vercel.app/#install) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) · [Replay offline](DEMO.md) · [Run locally](#run-it)
 
@@ -127,7 +131,7 @@ Select a batch in Radar and review each URL before sending it. For one link, cho
 
 Use `bun run serve:live` to open the checker at [localhost](http://127.0.0.1:8080). Paste a public X URL for publication-time evidence or a claim for a current comparison. Visitor checks never change the rankings. The automatic watchlist stays off until separately enabled.
 
-Run `bun run live demo` to replay a post through the stream worker offline. Use `bun run live plan` to preview the filter rules for all 538 tracked accounts. The [stream guide](docs/LIVE_STREAM.md) covers opt-in paid intake, provider budgets and the separate local leaderboard. Both preview commands work without credentials.
+Run `bun run live demo` to replay a post through the stream worker offline. Use `bun run live plan` to preview the filter rules for all currently tracked accounts. The [stream guide](docs/LIVE_STREAM.md) covers opt-in paid intake, provider budgets and the separate local leaderboard. Both preview commands work without credentials.
 
 ### Optional paid X import
 

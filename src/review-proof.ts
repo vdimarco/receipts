@@ -34,9 +34,14 @@ export function proveReview(path: string, input: Rows, library: MarketLibrary | 
     const original = new Map<string, CallRecord | undefined>();
     const totals = { exact: 0, corroborated: 0, missing: 0, mismatch: 0, invalid: 0, changedPosts: 0, reproducedPosts: 0 };
     const days = new Map<string, number[]>();
+    const authors = new Set<string>();
     for (const [i, d] of sheet.entries()) {
-      const key = d.url.split("/")[3].toLowerCase() + "/" + d.postedAt.slice(0,10);
-      days.set(key, [...(days.get(key) ?? []), i+1]);
+      const author = d.url.split("/")[3].toLowerCase();
+      authors.add(author);
+      const key = author + "/" + d.postedAt.slice(0,10);
+      const entries = days.get(key) ?? [];
+      entries.push(i+1);
+      days.set(key, entries);
     }
     function proof(c: Reading, date: Date) {
       const key = keyOf(c.source);
@@ -72,17 +77,26 @@ export function proveReview(path: string, input: Rows, library: MarketLibrary | 
       return { status, token:c.token, kind:c.kind, originalSha256:c.source.responseSha256,
         replaySource:result?.source, observedAt:result?.at, actual:result?.actual, match:result?.match };
     }
-    // An earlier eligible report may have arrived in a different hourly
-    // export. Require its explicit disposition before staging a later one.
+    // One pass over the retained inbox, not one query per author/day. A
+    // pending read or a retry still cooling down can change the first eligible
+    // report. Mirror ReviewQueue.inspect's age and attempt limits for those
+    // rows only. Completed reviews stay in scope until the inbox expires.
     const present = new Set(sheet.map(r => r.url.split("/")[5]));
     const earliest = new Map<string,bigint>();
-    const others = db.query<{id:string; handle:string}, [number]>(
-      "SELECT s.id,s.handle FROM suggestions s JOIN preflight p ON s.id=p.id AND s.received=p.received " +
-      "WHERE s.handle IS NOT NULL AND s.received>? AND p.outcome='review'");
-    for (const {id,handle} of others.iterate(now - 30*86400000)) {
-      if (present.has(id) || reserved.has(id)) continue;
-      const key = handle.toLowerCase() + "/" + postedFromId(id)!.slice(0,10);
-      if (days.has(key) && (!earliest.has(key) || BigInt(id) < earliest.get(key)!)) earliest.set(key,BigInt(id));
+    const others = db.query<{id:string; handle:string; outcome:string | null}, [number]>(`
+      SELECT s.id,s.handle,p.outcome FROM suggestions s
+      LEFT JOIN preflight p ON s.id=p.id AND s.received=p.received
+      WHERE s.handle IS NOT NULL AND s.received>?
+        AND (p.id IS NULL OR p.outcome='review' OR (p.outcome='retry' AND p.attempts<3))`);
+    for (const {id,handle,outcome} of others.iterate(now - 30*86400000)) {
+      const author = handle.toLowerCase();
+      if (!authors.has(author) || present.has(id) || reserved.has(id)) continue;
+      const posted = postedFromId(id);
+      if (!posted || (outcome !== "review" && Date.parse(posted) < now - 364*86400000)) continue;
+      const key = author + "/" + posted.slice(0,10);
+      if (!days.has(key)) continue;
+      const status = BigInt(id);
+      if (!earliest.has(key) || status < earliest.get(key)!) earliest.set(key,status);
     }
     const posts = rows.map((row,i) => {
       const { digest, postedAt, url } = sheet[i];

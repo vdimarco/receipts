@@ -87,7 +87,7 @@
       <select id="queue" size="9" aria-label="Choose a post"></select>
       <div class="flex between"><span class="small" id="page"></span><div class="flex"><button id="prev">Back</button><button id="next">Next</button></div></div>
       <h3>Sampling rules</h3>
-      <p class="small">Choose one original report per author per UTC day. Use the same rule for matches and misses. Exclude unsupported claims before revealing the readings.</p>
+      <p class="small">Choose the earliest eligible original per author per UTC day. Use the same rule for matches and misses. Exclude unsupported claims before revealing the readings.</p>
     </aside>
     <article>
       <div class="flex between"><h2 tabindex="-1" id="author"></h2><a id="post" target="_blank" rel="noopener noreferrer">Open post ↗</a></div>
@@ -105,10 +105,12 @@
         <div class="flex between"><strong id="state"></strong><button id="undo">Reopen</button></div>
         <div id="actions">
           <div class="flex"><button class="main" id="include" disabled>Include &amp; next</button><button id="skip">Review later</button></div>
+          <label id="blind" hidden><input type="checkbox" id="sourceExcluded">I checked the original and ruled it out on source or context alone, before seeing market results.</label>
           <div class="flex">
             <select id="reason" aria-label="Reason for exclusion">
               <option value="">Reason for exclusion</option>
-              <option value="duplicate">Duplicate report</option>
+              <option value="duplicate">Same-day duplicate</option>
+              <option value="prior_copy">Copy of an earlier source</option>
               <option value="forecast">Forecast</option>
               <option value="promotion">Promotion</option>
               <option value="ambiguous">Ambiguous claim</option>
@@ -140,6 +142,22 @@
   const held = d => Array.isArray(d.replayPins) && !d.replayPins.length;
   const ready = d => !held(d) && flags.every(f => d[f] === true);
   const count = decisions.length, pageSize = 50;
+  const byDay = new Map();
+  for (const [i, d] of decisions.entries()) {
+    const key = day(d);
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(i);
+  }
+  for (const group of byDay.values()) group.sort((i,j) => BigInt(idOf(decisions[i])) < BigInt(idOf(decisions[j])) ? -1 : 1);
+  const sourceReason = reason => reasons.has(reason) && !["outside_sample","duplicate"].includes(reason);
+  const ruledOut = d => sourceReason(d.decision) && d.sourceExcluded && !d.marketViewed && !d.marketConfirmed;
+  function prior(rows, i) {
+    for (const j of byDay.get(day(rows[i]))) {
+      if (i === j) break;
+      if (!ruledOut(rows[j])) return j;
+    }
+    return -1;
+  }
   let active = 0, offset = 0, revealed = false, dirty = false;
   const node = (tag, text, style) => {
     const n = document.createElement(tag);
@@ -220,7 +238,15 @@
   }
   function controls() {
     const d = decisions[active];
-    const other = decisions.findIndex((r, i) => i !== active && day(r) === day(d) && r.decision === "include");
+    const siblings = byDay.get(day(d));
+    const later = siblings.at(-1) !== active;
+    const other = siblings.find(i => i !== active && decisions[i].decision === "include");
+    const laterViewed = siblings.find(i => decisions[i].marketViewed && BigInt(idOf(decisions[i])) > BigInt(idOf(d)));
+    const blocker = prior(decisions, active);
+    const blocked = blocker !== -1 || d.earlierOutsideSet || other !== undefined;
+    const canRuleOut = later && !d.marketViewed && sourceReason($("reason").value);
+    $("blind").hidden = !canRuleOut;
+    if (!canRuleOut) $("sourceExcluded").checked = false;
     const state = pending(d) ? "Pending" : d.decision === "include" ? "Included" : "Excluded · " + reasons.get(d.decision);
     $("state").textContent = state;
     for (const f of flags) {
@@ -228,17 +254,23 @@
       $(f).disabled = !pending(d) || (f === "marketConfirmed" && held(d));
     }
     $("reveal").hidden = revealed || !pending(d);
-    $("reveal").disabled = !d.authorConfirmed || !d.contextConfirmed;
+    $("reveal").disabled = blocked || !d.authorConfirmed || !d.contextConfirmed;
     $("market").hidden = !revealed;
     $("undo").hidden = pending(d);
+    $("undo").disabled = laterViewed !== undefined;
     $("actions").hidden = !pending(d);
     $("exclude").disabled = !reasons.has($("reason").value);
-    $("include").disabled = other !== -1 || !revealed || !ready(d);
-    $("message").textContent = pending(d) && d.earlierOutsideSet ?
-      "An earlier report for this author and UTC date is outside this file. Review both in a fresh export." :
-      pending(d) && held(d) ?
-      "Market evidence needs attention. Defer or exclude this post." : pending(d) && other !== -1 ?
-      "Entry " + (other + 1) + " is already included for this author and UTC day." : "";
+    $("include").disabled = blocked || !revealed || !ready(d);
+    $("message").textContent = $("undo").disabled ?
+      "Entry " + (laterViewed + 1) + " has already been revealed. A correction needs an independent review." :
+      pending(d) && d.earlierOutsideSet ?
+      "An earlier report for this author and UTC date is outside this file. Wait for it to finish and refresh the review." :
+      pending(d) && other !== undefined ?
+      "Entry " + (other + 1) + " is already included for this author and UTC day." :
+      pending(d) && blocker !== -1 ?
+      "Review entry " + (blocker + 1) + " first. Only an earlier exclusion based on the source alone allows a later selection." :
+      pending(d) && held(d) ? "Market evidence needs attention. Defer or exclude this post." :
+      pending(d) && later ? "This report precedes another on the same UTC day. Revealing its results prevents choosing a later post." : "";
   }
   function openRow(index, focus = false) {
     active = index;
@@ -248,6 +280,7 @@
     $("post").href = d.url;
     $("when").textContent = "Entry " + (index + 1) + " · Post " + idOf(d) + " · " + d.postedAt;
     $("reason").value = "";
+    $("sourceExcluded").checked = false;
     list(true);
     displayClaims();
     controls();
@@ -276,7 +309,9 @@
   };
   $("reveal").onclick = () => {
     const d = decisions[active];
-    if (!d.authorConfirmed || !d.contextConfirmed) return;
+    if ($("reveal").disabled || !pending(d)) return;
+    d.marketViewed = true;
+    markDirty();
     revealed = true;
     displayClaims();
     controls();
@@ -292,11 +327,14 @@
   $("exclude").onclick = () => {
     if (!reasons.has($("reason").value) || !pending(decisions[active])) return;
     decisions[active].decision = $("reason").value;
+    decisions[active].sourceExcluded = !$("blind").hidden && $("sourceExcluded").checked;
     markDirty();
     advance();
   };
   $("undo").onclick = () => {
     const d = decisions[active];
+    if ($("undo").disabled) return;
+    d.sourceExcluded = false;
     d.decision = "pending";
     for (const f of flags) d[f] = false;
     markDirty();
@@ -328,7 +366,10 @@
       const included = new Set();
       for (const [i, d] of saved.entries()) {
         if (signature(d) !== signature(decisions[i]) || !flags.every(f => typeof d[f] === "boolean") ||
-          (d.marketConfirmed && (!d.contextConfirmed || !d.authorConfirmed))) throw Error();
+          typeof d.sourceExcluded !== "boolean" || typeof d.marketViewed !== "boolean" ||
+          (d.sourceExcluded && !ruledOut(d)) ||
+          (d.marketConfirmed && (!d.marketViewed || !d.contextConfirmed || !d.authorConfirmed))) throw Error();
+        if (d.marketViewed && (d.earlierOutsideSet || prior(saved, i) !== -1)) throw Error();
         if (d.decision === "include") {
           if (!ready(d) || included.has(day(d))) throw Error();
           included.add(day(d));
@@ -336,7 +377,7 @@
       }
       if (dirty && !confirm("Replace unsaved decisions with this file?")) return;
       for (const [i, d] of saved.entries()) {
-        for (const f of [...flags, "decision"]) decisions[i][f] = d[f];
+        for (const f of [...flags, "decision", "sourceExcluded", "marketViewed"]) decisions[i][f] = d[f];
       }
       dirty = false;
       openRow(Math.max(0, decisions.findIndex(pending)));

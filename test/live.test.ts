@@ -1,3 +1,4 @@
+import { decemberSnapshot } from "./december-snapshot.ts";
 import { expect, test } from "bun:test";
 import { main, replayStream, roster } from "../scripts/live.ts";
 import type { Deps } from "../src/ledger.ts";
@@ -44,7 +45,10 @@ test("the offline stream uses archived observations and deduplicates an X frame"
 test("the December snapshot is usable as a watchlist without a provider call", () => {
   const accounts = roster();
   const all = planStreamRules(accounts);
-  expect(accounts.length).toBe(538);
+  const baseline = decemberSnapshot().accounts;
+  expect(baseline).toHaveLength(538);
+  const namesNow = new Set(accounts.map(h => h.toLowerCase()));
+  expect(baseline.every(a => namesNow.has(a.handle.toLowerCase()))).toBe(true);
   expect(all.length).toBeGreaterThan(1);
   expect(all.every(r => r.value.length <= 1024)).toBeTrue();
   const names = all.flatMap(r => Array.from(r.value.matchAll(/from:(\w+)/g), m => m[1]));

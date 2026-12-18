@@ -4,6 +4,7 @@ import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } fro
 import community from "../examples/community-batches.json";
 import { validateCommunityBatch } from "./community-validation.ts";
 import { feedArchive } from "./feed-archive.ts";
+import { publicSummary, renderReadme, renderSummary } from "./publish-summary.ts";
 import { publicCsv } from "./publish-csv.ts";
 import { join } from "node:path";
 import { EXAMPLES, exampleStore } from "../src/example-scores.ts";
@@ -234,7 +235,8 @@ export function leaderboardSnapshot(local?: Store, input?: Pilot | Publication |
       held: score?.held ?? 0, off: score?.off ?? 0, olderData: score?.olderData ?? 0,
       unknown: score?.unknown ?? 0, opinion: score?.opinion ?? 0, rank: score?.rank, score: score?.rankScore };
   });
-  return { archive: !local, minimum: MIN_POSTS, accounts };
+  const asOf = batches.map(b => timestamp(b.checkedAt)).sort().at(-1);
+  return { archive: !local, minimum: MIN_POSTS, accounts, ...(asOf ? { asOf } : {}) };
 }
 
 if (import.meta.main) {
@@ -255,6 +257,10 @@ if (import.meta.main) {
   }
   if (snapshot.archive) {
     const history = feedArchive(snapshot);
+    const summary = publicSummary(snapshot);
+    const readme = renderReadme(readFileSync("README.md", "utf8"), summary);
+    const home = renderSummary(readFileSync(join(dir, "index.html"), "utf8"), summary, "home");
+    const board = renderSummary(readFileSync(join(dir, "leaderboard.html"), "utf8"), summary, "board");
     const prices = publicCsv(history);
     writeFileSync(join(dir, "feeds-posts.csv"), prices.posts);
     writeFileSync(join(dir, "feeds-figures.csv"), prices.figures);
@@ -264,6 +270,9 @@ if (import.meta.main) {
       "const historicalFeeds = { archive: true, historical: true, minimum: " + history.minimum + ", accounts: [",
       history.accounts.map(a => "  " + JSON.stringify(a)).join(",\n"), "] };", "",
     ].join("\n"));
+    writeFileSync("README.md", readme);
+    writeFileSync(join(dir, "index.html"), home);
+    writeFileSync(join(dir, "leaderboard.html"), board);
     writeFileSync(join(dir, "posts.csv"), posts);
     writeFileSync(join(dir, "figures.csv"), figures);
   }

@@ -66,9 +66,10 @@ export function reviewForm(rows: Rows, reserved: Set<string>, proof?: ReviewProo
 if (import.meta.main) {
   const args = Bun.argv.slice(2);
   const verify = args[0] === "--verify";
-  const [input, output, ...rest] = args.slice(verify ? 1 : 0);
-  if (!input || !output || rest.length || !/\.html$/i.test(output)) {
-    throw new Error("Usage: bun run scripts/review-form.ts [--verify] export.jsonl out.html");
+  const [input, output, proof, ...rest] = args.slice(verify ? 1 : 0);
+  if (!input || !output || rest.length || !/\.html$/i.test(output) ||
+      (proof !== undefined && (!verify || !/\.json$/i.test(proof)))) {
+    throw new Error("Usage: bun run scripts/review-form.ts [--verify] export.jsonl out.html [proof.json with --verify]");
   }
   const rows = readFileSync(input, "utf8").split(/\r?\n/).filter(s => s.trim()).map((line, index) => {
     try { return JSON.parse(line); }
@@ -79,6 +80,7 @@ if (import.meta.main) {
   if (verify && !path) throw new Error("Open the original queue for evidence verification.");
   const audit = verify ? proveReview(path!, rows, loadMarkets(path!), reserved) : undefined;
   const html = reviewForm(rows, reserved, audit);
+  if (proof && audit) writeFileSync(proof, JSON.stringify(audit,null,2) + "\n", {flag:"wx", mode:0o600});
   writeFileSync(output, html, { flag: "wx", mode: 0o600 });
   console.log("Private review form created. Open locally, keep downloads private and use the same export for staging.");
 }

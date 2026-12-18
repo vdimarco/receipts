@@ -72,7 +72,7 @@ test("queue uses pinned charts without market traffic, keeps misses and identifi
     expect(proveReview(path,rows,second,reserved,now).totals.corroborated).toBe(2);
     expect(() => verifiedStage(path,[rows[1]],approved,library,reserved,now)).toThrow("earlier report");
     const focus = rows;
-    const combined = [ {...reviewSheet(focus,reserved)[0],decision:"ambiguous"}, approved[0] ];
+    const combined = [ {...reviewSheet(focus,reserved)[0],decision:"ambiguous",sourceExcluded:true}, approved[0] ];
     const stamp = new Date(now);
     expect(verifiedStage(path,focus,combined,library,reserved,+stamp).accounts[0].posts[0].off).toBe(1);
     expect(() => verifiedStage(path,focus,combined,undefined,reserved,now)).toThrow("market evidence");

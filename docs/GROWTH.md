@@ -112,13 +112,16 @@ For the hosted worker run the following from the authorized operator environment
 umask 077
 bun run review status
 bun run review export > data/review.jsonl
-bun run review:form --verify data/review.jsonl data/review.html
-bun run review:proof data/review.jsonl data/review.proof.json
+bun run review:form --verify data/review.jsonl data/review.html data/review.proof.json
 ```
 
-Use `--verify` with the original inbox to attach the current evidence to a private form. A form without that switch can preview exported rows but cannot confirm a separate supporting chart. Never copy decisions between differing exports or evidence versions. If a review was started on an earlier form, keep that record and reconfirm the affected entries on a new verified form.
+Use `--verify` with the original inbox to attach the current evidence to a private form. The optional last argument writes the proof from that same verification pass. A form without that switch can preview exported rows but cannot confirm a separate supporting chart. Never copy decisions between differing exports or evidence versions. If a review was started on an earlier form, keep that record and reconfirm the affected entries on a new verified form.
 
 Open the generated HTML privately. Inspect the original post, author, date, quotes, full context and every supported claim before revealing the market reading. Reject incomplete or edited evidence, duplicate reports, promotions, predictions, unsupported currency, ambiguous timing and unresolved bylines. Confirm the market window, exact unit, comparator, observation at or before publication, source digest and tolerance. A reading within a directional margin cannot establish a crossing. Use the exclusion reasons, save progress and resume from the downloaded decisions. No review data is posted by the form.
+
+Start with the earliest original on each author’s UTC date. If the source alone disqualifies it, select the specific reason and confirm the source exclusion before revealing any market reading. A generic same-day duplicate, an outside-sample decision or an exclusion after revealing results cannot make a later post eligible. Keep both a genuine hit and a genuine miss under the same rule. If an earlier original was misclassified after a reveal, set the day aside for independent review. The form records the reviewer's choices. It cannot establish that a person inspected a source.
+
+The hourly worker issues a new private form when an earlier unprocessed or retrying post stops blocking review. It keeps a fingerprint of each held record while it remains in the local inbox. The `reviewBlocked` count includes unresolved earlier reports and `reviewRefreshed` counts existing checks released from that hold. A refreshed form may exist with no new links, CSV or checked posts. Preserve earlier work and reconcile decisions before using a new form.
 
 Read the proof after independently checking the source. Run it again with a fresh output name before staging. The proof checks each candidate against the current local inbox and replays the market reading without a network request. The operator makes the final decision.
 
@@ -129,7 +132,7 @@ Read the proof after independently checking the source. Run it again with a fres
 | `missing`, `invalid` or `mismatch` | Hold the post and resolve the missing or conflicting evidence. Never select the more favorable reading. |
 | `changedPosts` | The record expired, changed or was removed. Reconcile with a fresh export. |
 | `sameAuthorDay` | These are one-based positions in the review form. Select at most one eligible original per author and UTC date. |
-| `earlierOutsideSet` | An earlier check for that author and date is in the inbox. Export both and assess the earlier one before selecting a later report. |
+| `earlierOutsideSet` | An earlier report from that author and date is pending, retrying or ready in another set. Wait for the worker to resolve pending cases. Assess reviewable reports together in a fresh verified form. |
 
 Neither a proof nor the hourly job approves any post. If a saved excerpt contains additional ambiguous figures, a timed target or a liquidation claim, set the entire post aside. Never count a margin-only directional match as evidence of a crossing.
 
@@ -147,13 +150,14 @@ The stage command requires a disposition for every candidate, explicit confirmat
 
 The public build validates the schema, exact post time derived from each ID, sources, verdict arithmetic, review flags and counts independently. It rejects raw text, unknown fields, forecast or historical-feed IDs and repeated author dates. It cannot independently establish bylines, reproduce private market payloads or substitute for a reviewer.
 
-Copy only the reviewed, sanitized output to `examples/community-YYYYMMDD-NN-counts.json`. Add its stem without `-counts.json` to [the manifest](../examples/community-batches.json) in a reviewed commit. Regenerate the board, roster and extension. Keep the dated hackathon recording and historical sample fixed. Reconcile current snapshot labels, counts and pinned regression expectations with the new exports. Inspect any changes to ranks, selected candidates and public files. Use the existing release branch after review.
+Copy only the reviewed, sanitized output to `examples/community-YYYYMMDD-NN-counts.json`. Add its stem without `-counts.json` to [the manifest](../examples/community-batches.json) in a reviewed commit. Regenerate the board, roster and extension. Keep the dated hackathon recording and historical sample fixed. The public build refreshes the homepage, social description, chart proportions, leaderboard evidence counts and README from the same current records. The latest batch check time supplies the snapshot date. Compare the new totals with both CSVs. Regression tests keep the original December baseline separate from new publications. Inspect any changes to ranks, selected candidates and public files. Use the existing release branch after review.
 
 ```sh
 bun run build:leaderboard
 bun run growth
 python3 scripts/package-extension.py
 bun test
+python3 -B -m unittest test.test_review_hourly
 bun run typecheck
 bun run demo
 bun run test:browser

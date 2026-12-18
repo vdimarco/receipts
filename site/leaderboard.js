@@ -70,7 +70,7 @@
       id("samples").hidden = false;
       const dec = leaderboardData.accounts.filter(a => a.rank).length;
       const jan = historicalFeeds.accounts.filter(a => a.rank).length;
-      id("total-ranked").textContent = (dec + jan) + " accounts ranked separately by sample";
+      id("total-ranked").textContent = historical ? "Historical sample" : "Current sample";
       id("december").textContent += " · " + dec;
       id("january").textContent += " · " + jan;
       id(historical ? "january" : "december").setAttribute("aria-current", "page");
@@ -84,7 +84,7 @@
       document.querySelector("#board th:nth-child(4)").textContent = "Median gap";
     }
   }
-  id("period").textContent = historical ? "BTC price feeds · 1–7 Jan 2022" : archive ? "Snapshot · 16 Dec 2026" : "Saved checks · Offline report";
+  id("period").textContent = historical ? "BTC price feeds · 1–7 Jan 2022" : archive ? "Current account rankings" : "Saved checks · Offline report";
   const intro = historical ? "Historical price feeds, including automated accounts. Each has at least 10 distinct quotes. Equal scores share a rank." : (ranked ? "" : "No account has qualified yet. ") +
     "Ranking requires " + minimum + " checked posts." + (majorCount ? "" : " Open an account to see its evidence.");
   const views = {

@@ -249,6 +249,9 @@ async function main() {
     assert.equal(await site.title(), "Receipts · Check crypto claims on X");
     const coverage = site.locator(".coverage li");
     const labels = await coverage.allTextContents();
+    const share = await site.locator('meta[property="og:description"]').getAttribute('content');
+    const split = await site.locator("#results .bar").evaluate(e => e.style.gridTemplateColumns);
+    assert.match(await site.locator(".cohorts").innerText(), /Archive.*Jan 2022/);
     const sample = await site.locator("#how .sample strong").allTextContents();
     await site.evaluate(() => document.fonts.ready);
     for (const [name, width, height] of [
@@ -332,9 +335,12 @@ async function main() {
       accounts: historicalFeeds.accounts.length, posts: historicalFeeds.accounts.reduce((n, a) => n + a.checked, 0),
     }));
     assert.deepEqual(labels, [
-      count(totals.listed + past.accounts) + " accounts listed", count(totals.posts + past.posts) + " posts collected",
-      count(totals.checked + past.posts) + " posts checked", count(totals.ranked + past.accounts) + " accounts ranked",
+      count(totals.listed) + " accounts tracked", count(totals.posts) + " posts scanned",
+      count(totals.checked) + " posts checked", count(totals.ranked) + " accounts ranked",
     ]);
+    assert(share.includes(count(totals.checked) + " posts and ranked " + count(totals.ranked) + " accounts"));
+    assert.equal(split, within + "fr " + outside + "fr");
+    assert.equal(await site.locator("#total-ranked").innerText(), "Current sample");
     assert.deepEqual(sample, [totals.sampled, totals.listed, records.filter(a => a.checked > 0).length, totals.ranked].map(count));
     assert.deepEqual(postCounts, [totals.checked - withMisses, withMisses].map(n => count(n) + " posts"));
     assert(snapshot.includes(count(within + outside) + " numbers checked"));
@@ -474,6 +480,7 @@ async function main() {
 
     await site.locator("#january").click();
     await site.locator("#january[aria-current=page]").waitFor();
+    assert.equal(await site.locator("#total-ranked").innerText(), "Historical sample");
     assert.equal(await site.locator("#ranked").innerText(), String(past.accounts));
     assert.equal(await site.locator("#provider").textContent(), "Coinbase BTC-USD");
     assert.equal(await site.locator("#sources").isVisible(), false);
