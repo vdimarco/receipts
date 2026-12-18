@@ -48,7 +48,8 @@ export function judge(url: string, claims: Claim[], post: Fetched | undefined, p
   const text = post.text.replace(/https?:\/\/\S+/g, " ");
   if (HEDGE.test(text)) return { url, decision: "ambiguous", reason: "approximate, conditional or forward-looking wording" };
   if (EXTRA.test(text)) return { url, decision: "ambiguous", reason: "context with its own unchecked figure" };
-  const claimed = claims.map(c => c.value);
+  // "down 5%" is stored as -5, while the text holds 5. The parser already settled the direction.
+  const claimed = claims.map(c => Math.abs(c.value));
   const extra = figures(text).filter(v => !claimed.some(c => same(v, c)));
   if (extra.length) return { url, decision: "ambiguous", reason: "unchecked figure " + extra[0] };
   if (claimed.some(c => !figures(text).some(v => same(v, c))))

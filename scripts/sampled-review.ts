@@ -22,11 +22,13 @@ if (import.meta.main) {
   const sheet = reviewSheet(rows, reservedIds());
   const counts: Record<string, number> = {};
   const audit: { url: string; reason: string }[] = [];
+  const texts: string[] = [];
   for (const d of sheet) {
     let post: Fetched;
     try {
       const p = await publicPost(d.url);
       post = { url: d.url, handle: p.handle, text: p.text };
+      texts.push(JSON.stringify({ url: d.url, handle: p.handle, postedAt: d.postedAt, text: p.text }));
     } catch (e) { post = { url: d.url, error: String(e) }; }
     await Bun.sleep(1500); // stay well under the public embed endpoint's limits
     const p = proofs.get(d.url);
@@ -43,5 +45,7 @@ if (import.meta.main) {
   }
   writeFileSync(out, JSON.stringify(sheet, null, 2) + "\n", { flag: "wx", mode: 0o600 });
   writeFileSync(auditOut, JSON.stringify({ salt, rate: "1 in 20", posts: audit }, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+  // Post text for `review:qa`. Keep it private with the other review files.
+  writeFileSync(out + ".posts.jsonl", texts.join("\n") + "\n", { flag: "wx", mode: 0o600 });
   console.log({ ...counts, audit: audit.length });
 }

@@ -54,3 +54,12 @@ test("the audit draw is stable per salt and near the requested rate", () => {
   expect(hits).toBeGreaterThan(120);
   expect(hits).toBeLessThan(280);
 });
+
+test("a checked fall such as 'down 5%' is not mistaken for an unchecked figure", () => {
+  const url = "https://x.com/Fixture_1/status/2034284599434441212";
+  const claims = [{ token: "BTC", kind: "price", cmp: "lte", value: 71000 }, { token: "BTC", kind: "change", cmp: "eq", value: -5, window: "24h" }];
+  const post = { url, handle: "Fixture_1", text: "JUST IN: Bitcoin crashes under $71,000, down 5% today." };
+  const proof = { url, current: true, earlierOutsideSet: false, figures: [{ status: "exact" }, { status: "exact" }] };
+  expect(judge(url, claims, post, proof).decision).toBe("include");
+  expect(judge(url, claims.slice(0, 1), post, { ...proof, figures: proof.figures.slice(1) }).decision).toBe("ambiguous");
+});
