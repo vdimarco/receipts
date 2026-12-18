@@ -32,7 +32,26 @@
         <p class="rule">Ten checked posts qualify an account for a rank. Hits and misses both count.</p>
       </div>
       <div class="panel">
-        <h2>Scan your posts</h2>
+        <section id="agent" aria-labelledby="agent-title">
+          <h2 id="agent-title">Let your AI agent do it</h2>
+          <p>Copy this prompt into an agent that can use a browser, such as Claude or ChatGPT. You sign in to X yourself and approve every link.</p>
+          <button type="button" id="copy-agent" class="primary">Copy prompt for your agent <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M15 5V4a1 1 0 00-1-1H5a1 1 0 00-1 1v11a1 1 0 001 1h1"/></svg></button>
+          <small id="copy-status" role="status"></small>
+          <details id="agent-read">
+            <summary>Read the prompt</summary>
+            <pre id="agent-prompt">Help me add my crypto price posts to Receipts, which checks posts on X against market data and ranks accounts by accuracy.
+
+1. Ask me for my X handle.
+2. Get my X archive. If I already have the .zip from X, ask me where it is saved. Never ask me to upload it to this chat. If not, open x.com/settings/download_your_data and let me sign in and confirm the request myself. Never type my password or codes. X notifies me when it is ready, often within a day. Then download the .zip.
+3. Open https://receipts-blush.vercel.app/archive.html, enter my handle, choose the .zip and press "Scan on this device". The scan runs on my device, and nothing is uploaded.
+4. Show me the candidate posts. Open each one on X and check that it is my own post, it is public now, and it states a price as a fact rather than a forecast. Keep posts where I was wrong as well as right.
+5. Tick only the posts I approve, tick the box confirming they are my own public posts, and press "Preview selected links". Submit them on the next page, at most 25 at a time.
+6. Tell me how many links you sent.
+
+Do not upload my archive anywhere, open my messages or other files, or submit any link I have not approved.</pre>
+          </details>
+        </section>
+        <h2 class="or">Or scan it yourself</h2>
         <form id="scan" autocomplete="off">
           <label for="handle">Your X handle</label>
           <div class="handle"><span aria-hidden="true">@</span><input type="text" id="handle" required placeholder="yourhandle" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
@@ -75,7 +94,7 @@
       </div>
       <div id="consent">
         <label><input id="owner" type="checkbox" autocomplete="off">I’ve checked that every selected link is my own post and is public now.</label>
-        <p id="handoff">Only the selected URLs go into the next preview. Confirm there to submit for human review. Nothing changes on the leaderboard until approval.</p>
+        <p id="handoff">Only the selected URLs go into the next preview. Confirm there to submit for review. Nothing changes on the leaderboard until approval.</p>
         <div class="actions">
           <button type="button" id="preview" class="primary" disabled>Preview selected links →</button>
           <button type="button" id="download" disabled>Save URLs as text</button>
@@ -83,22 +102,6 @@
       </div>
     </div>
     <div class="notes">
-      <details>
-        <summary>Let your AI agent do it</summary>
-        <p>Paste this into an agent that can use a browser, such as Claude or ChatGPT. You still sign in to X yourself and approve every link it sends.</p>
-        <button type="button" id="copy-agent">Copy prompt for your agent</button>
-        <small id="copy-status" role="status"></small>
-        <pre id="agent-prompt">Help me add my crypto price posts to Receipts, which checks posts on X against market data and ranks accounts by accuracy.
-
-1. Ask me for my X handle.
-2. Get my X archive. If I already have the .zip from X, ask me for it. If not, open x.com/settings/download_your_data and let me sign in and confirm the request myself. Never type my password or codes. X notifies me when it is ready, often within a day. Then download the .zip.
-3. Open https://receipts-blush.vercel.app/archive.html, enter my handle, choose the .zip and press "Scan on this device". The scan runs on my device, and nothing is uploaded.
-4. Show me the candidate posts. Open each one on X and check that it is my own post, it is public now, and it states a price as a fact rather than a forecast. Keep posts where I was wrong as well as right.
-5. Tick only the posts I approve, tick the box confirming they are my own public posts, and press "Preview selected links". Submit them on the next page, at most 25 at a time.
-6. Tell me how many links you sent.
-
-Do not upload my archive anywhere, open my messages or other files, or submit any link I have not approved.</pre>
-      </details>
       <details>
         <summary>Already unzipped it, or no archive yet?</summary>
         <p>If you unzipped the archive, open its <code>data</code> folder and choose <code>tweets.js</code>. A large archive splits posts into <code>tweets-part1.js</code> and so on. Choosing the .zip scans every part at once. X’s own steps are on <a href="https://help.x.com/en/managing-your-account/how-to-download-your-x-archive" target="_blank" rel="noopener noreferrer">its help page ↗</a>.</p>
