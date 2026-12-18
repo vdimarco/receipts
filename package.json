@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "bun test",
-    "test:browser": "bun run scripts/test-extension.ts && node test/radar-browser.cjs && node test/live-contribute-browser.cjs && node test/growth-browser.cjs && node test/review-form-browser.cjs",
+    "test:browser": "bun run scripts/test-extension.ts && node test/radar-browser.cjs && node test/live-contribute-browser.cjs && node test/growth-browser.cjs && node test/review-form-browser.cjs && node test/archive-browser.cjs",
     "typecheck": "tsc --noEmit --strict --module preserve --moduleResolution bundler --allowImportingTsExtensions --target ESNext --skipLibCheck --types bun src/*.ts test/*.ts scripts/*.ts",
     "demo": "bun run scripts/demo.ts",
     "serve:live": "bun run scripts/serve-live.ts",

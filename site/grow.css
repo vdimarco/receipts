@@ -95,3 +95,9 @@ th:first-child { padding-left: .55em; }
   th:first-child { padding-left: .2em; }
   th a, td a { display: inline-block; padding: .38em 0; }
 }
+.entry-options { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: .7em 1.5em; font-size: .92em; }
+.entry-options a:last-child { font-weight: 610; white-space: nowrap; }
+@media(max-width: 880px) {
+  header > .line:first-child { flex-wrap: wrap; }
+  .entry-options { justify-content: flex-start; }
+}

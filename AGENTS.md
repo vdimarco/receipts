@@ -24,6 +24,7 @@ npm install --no-save --package-lock=false --ignore-scripts typescript@7.0.2 @ty
 ## Conventions
 
 - Check the opt-in contribution path with `bun test test/contributions.test.ts test/review.test.ts`. The hosted process runs keyless checks of queued contributions on startup and hourly. Keep user exports and review databases under ignored `data/`.
+- After changing published records, forecast IDs or feed IDs, run `bun run growth` to refresh the archive reader’s local exclusions. Run `bun test test/archive-model.test.ts` and `node test/archive-browser.cjs` with inert fixtures. Never include an actual user export in tests.
 - Radar discovery is opt-in and keeps links local. After a snapshot roster change, run `bun run scripts/build-radar-roster.ts` and `bun test test/radar-model.test.ts` to verify the bundled exclusions.
 - Keep the Manifest V3 extension build-free. Use text nodes for untrusted content. Keep provider keys on the local server. The popup and records page share `extension/records.css`.
 - Keep claim interpretation in `src/claims.ts` and verdict rules in `src/verify.ts`. Missing or ambiguous evidence cannot count as a win or a loss. Preserve source references on figures.
