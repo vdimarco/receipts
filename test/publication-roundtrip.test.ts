@@ -10,6 +10,7 @@ import { ReviewQueue } from "../src/review.ts";
 import { postedFromId } from "../src/grade.ts";
 import { leaderboardSnapshot } from "../scripts/build-leaderboard.ts";
 import { publicSummary } from "../scripts/publish-summary.ts";
+import { decisionsHash } from "../src/qa-panel.ts";
 import { reviewSheet } from "../src/release.ts";
 
 test("two fixture releases cross ten posts, retain the miss and rebuild the public and extension snapshots", async () => {
@@ -58,8 +59,11 @@ test("two fixture releases cross ten posts, retain the miss and rebuild the publ
         put("rows.jsonl",part.map(r=>JSON.stringify(r)).join("\n"));
         const decisions = reviewSheet(part,new Set()).map(d=>({...d,decision:"include",marketViewed:true,
           authorConfirmed:true,contextConfirmed:true,marketConfirmed:true}));
-        put("decisions.json",JSON.stringify(decisions));
-        run("scripts/release.ts","stage","rows.jsonl","decisions.json",file);
+        const sheet = JSON.stringify(decisions);
+        put("decisions.json",sheet);
+        put("qa.json",JSON.stringify({models:["a","b"],decisionsSha256:decisionsHash(sheet),
+          results:decisions.map(d=>({url:d.url,outcome:"pass",votes:{a:"include",b:"include"}}))}));
+        run("scripts/release.ts","stage","rows.jsonl","decisions.json","qa.json",file);
         if (!index) {
           run("scripts/build-leaderboard.ts");
           expect(read("site/posts.csv")).not.toContain(author);

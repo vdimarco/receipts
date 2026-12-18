@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { reviewSheet } from "../src/release.ts";
 import { validateCommunityBatch } from "./community-validation.ts";
+import { assertPanel } from "../src/qa-panel.ts";
 import { verifiedStage } from "../src/review-proof.ts";
 import { inboxPath } from "../src/contributions.ts";
 import { loadMarkets } from "./review-markets.ts";
@@ -16,16 +17,18 @@ export function reservedIds() {
 }
 
 if (import.meta.main) {
-  const [action, exportPath, decisions, output, ...rest] = Bun.argv.slice(2);
-  if (!exportPath || !decisions || rest.length || !(action === "prepare" && !output || action === "stage" && output)) {
-    throw new Error("Usage: bun run release prepare export.jsonl review.json | stage export.jsonl review.json batch.json");
+  const [action, exportPath, decisions, qaReport, output, ...rest] = Bun.argv.slice(2);
+  if (!exportPath || !decisions || rest.length || !(action === "prepare" && !qaReport || action === "stage" && output)) {
+    throw new Error("Usage: bun run release prepare export.jsonl review.json | stage export.jsonl review.json qa-report.json batch.json");
   }
   const rows = readFileSync(exportPath, "utf8").split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
   const ids = reservedIds();
   const data = action === "prepare" ? reviewSheet(rows, ids) : (() => {
     const path = inboxPath(process.env);
     if (!path) throw new Error("Use the original review inbox for staging.");
-    return verifiedStage(path, rows, JSON.parse(readFileSync(decisions, "utf8")), loadMarkets(path), ids);
+    const text = readFileSync(decisions, "utf8");
+    assertPanel(JSON.parse(readFileSync(qaReport, "utf8")), text);
+    return verifiedStage(path, rows, JSON.parse(text), loadMarkets(path), ids);
   })();
   if (!Array.isArray(data)) {
     const prior = BOARD_BATCHES.filter(n => n.startsWith("community-"))

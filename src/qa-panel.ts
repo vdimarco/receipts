@@ -120,3 +120,23 @@ export function consensus(urls: string[], panel: Map<string, Map<string, Vote>>)
     return { url, outcome: held ? "hold" : missing ? "pending" : "pass", votes };
   });
 }
+
+export const decisionsHash = (text: string) => createHash("sha256").update(text).digest("hex");
+
+// Staging calls this. The report must belong to these exact decisions, and every
+// included post needs an include vote from every model. It guards against a skipped or
+// stale panel, not against an operator who forges a report.
+export function assertPanel(report: any, decisionsText: string) {
+  const models = report?.models;
+  if (!Array.isArray(models) || models.length < 2 || new Set(models).size !== models.length || !Array.isArray(report.results))
+    throw new Error("Staging needs a QA panel report from at least two models. Run review:qa.");
+  if (report.decisionsSha256 !== decisionsHash(decisionsText))
+    throw new Error("The QA panel report does not match these decisions. Run review:qa again.");
+  const by = new Map<string, Outcome>(report.results.map((r: Outcome) => [r.url, r]));
+  for (const d of JSON.parse(decisionsText)) {
+    if (d.decision !== "include") continue;
+    const r = by.get(d.url);
+    if (r?.outcome !== "pass" || models.some(m => r.votes?.[m] !== "include"))
+      throw new Error("The QA panel did not clear " + d.url);
+  }
+}

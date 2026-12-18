@@ -142,10 +142,10 @@ Neither a proof nor the hourly job approves any post. If a saved excerpt contain
 
 ## Publish a reviewed batch
 
-Before staging, reconcile the same rows against a fresh queue export. Remove expired, withdrawn or quarantined links from consideration. Start a new review for any changed evidence. Keep the original input and decisions together. Run the offline stage command with a new output filename.
+Before staging, reconcile the same rows against a fresh queue export. Remove expired, withdrawn or quarantined links from consideration. Start a new review for any changed evidence. Keep the original input and decisions together. Run the [model panel](#multi-model-qa), then the offline stage command with a new output filename.
 
 ```sh
-bun run release stage data/review.jsonl data/review-decisions.json data/approved.json
+bun run release stage data/review.jsonl data/review-decisions-qa.json data/qa-report.json data/approved.json
 ```
 
 ### Sampled review
@@ -167,7 +167,7 @@ Run the panel on every batch after `review:sampled` and before staging. Stage th
 
 ```sh
 bun run review:qa data/review-decisions.json.posts.jsonl data/review-decisions.json data/review-decisions-qa.json data/qa-report.json
-bun run release stage data/review.jsonl data/review-decisions-qa.json data/approved.json
+bun run release stage data/review.jsonl data/review-decisions-qa.json data/qa-report.json data/approved.json
 ```
 
 - **Blind.** Each model sees the author, time, text and claims. It never sees the rule's answer, the market reading or another vote.
@@ -177,7 +177,7 @@ bun run release stage data/review.jsonl data/review-decisions-qa.json data/appro
 
 The default panel is Claude Opus, Sonnet and Haiku. They come from one vendor and can share blind spots. Add another vendor with `--models claude:opus,claude:sonnet,codex:default` when that CLI is available. `--audit` checks published posts and changes nothing.
 
-The stage command does not yet verify that the panel ran. Keep the report with the review files. The panel reads text only: it cannot see images, judge market data or spot same-day duplicates, which the other steps handle.
+The stage command refuses a batch without a panel report that matches its exact decisions file and clears every included post. Changing a decision means running the panel again. This catches a skipped or stale panel, not a forged report. The panel reads text only: it cannot see images, judge market data or spot same-day duplicates, which the other steps handle.
 
 Run staging against the same mounted inbox. The command rechecks every review record against the current queue and replays each included comparison from stored market data. It refuses changed, quarantined or expired submissions, unresolved earlier reports and missing or inconsistent readings. A corroborating chart must match the specific source the reviewer saw. It is stored under `corroboration` alongside the original reference. An archive reading replays from the stored Binance files: a missing file holds the post, and a file whose SHA-256 differs from the pin is invalid. Archive figures carry a `basis` pin and never a corroborating chart. Review promptly because a busy queue can evict charts before the 30-day link expiry. Hold missing evidence until it can be reproduced.
 

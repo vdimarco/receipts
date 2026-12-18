@@ -110,8 +110,16 @@ async function testForm() {
     await shot("review-figures");
     await el("include").click();
     const output = join(dir, "decisions.json"), staged = join(dir, "batch.json");
-    writeFileSync(output, JSON.stringify(await download()));
-    execFileSync("bun", ["--no-env-file", "scripts/release.ts", "stage", source, output, staged], {env});
+    const sheet = JSON.stringify(await download()), qa = join(dir, "qa.json");
+    writeFileSync(output, sheet);
+    // Staging refuses a sheet without a matching panel report.
+    writeFileSync(qa, JSON.stringify({ models: ["a", "b"], decisionsSha256: "0".repeat(64), results: [] }));
+    assert.throws(() => execFileSync("bun", ["--no-env-file", "scripts/release.ts", "stage", source, output, qa, staged],
+      {env, stdio: "pipe"}), /does not match these decisions/);
+    writeFileSync(qa, JSON.stringify({ models: ["a", "b"],
+      decisionsSha256: require("node:crypto").createHash("sha256").update(sheet).digest("hex"),
+      results: rows.map(r => ({ url: r.url, outcome: "pass", votes: { a: "include", b: "include" } })) }));
+    execFileSync("bun", ["--no-env-file", "scripts/release.ts", "stage", source, output, qa, staged], {env});
     const data = JSON.parse(readFileSync(staged, "utf8"));
     assert.deepEqual(data.accounts[0].posts.map(p => [p.held, p.off]), [[1, 0], [0, 1]]);
     assert.equal(data.provenance.excluded, 1);
@@ -120,7 +128,7 @@ async function testForm() {
     writeFileSync(conflict, rows[0].url.replace("FixtureAuthor", "OtherByline"));
     execFileSync("bun", ["--no-env-file", "scripts/review.ts", "import", conflict], {env});
     assert.throws(() => execFileSync("bun", ["--no-env-file", "scripts/release.ts", "stage",
-      source, output, join(dir, "stale.json")], {env, stdio: "pipe"}), /Changed or expired submission/);
+      source, output, qa, join(dir, "stale.json")], {env, stdio: "pipe"}), /Changed or expired submission/);
     assert.deepEqual(errors, []);
     console.log("Private offline review, source gating, duplicate guard, resume, download and staging passed.");
   } finally {
