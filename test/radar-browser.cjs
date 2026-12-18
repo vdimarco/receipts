@@ -1,0 +1,210 @@
+// Optional offline integration check: node test/radar-browser.cjs
+// A temporary profile sees synthetic markup only. No X or market requests.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const { readFile } = require("node:fs/promises");
+const { resolve } = require("node:path");
+
+async function testRadar() {
+  const path = resolve("extension");
+  const browser = await chromium.launchPersistentContext("", {
+    channel: "chromium", args: ["--disable-extensions-except=" + path, "--load-extension=" + path],
+  });
+  try {
+    browser.setDefaultTimeout(5000);
+    const errors = [];
+    browser.on("page", page => page.on("pageerror", e => errors.push(e.message)));
+    const worker = browser.serviceWorkers()[0] ?? await browser.waitForEvent("serviceworker");
+    const page = await browser.newPage();
+    await page.goto(new URL("radar.html", worker.url()).href);
+    const { ranked, tracked, duplicate, total, minimum } = await worker.evaluate(() => {
+      // Intercept before opening the feed. Normal checks still use Chrome messaging.
+      self.calls = [];
+      self.fetch = async (url, init) => {
+        const p = new URL(url).pathname;
+        self.calls.push(p);
+        if (p === "/health") return Response.json({ ok: true });
+        if (p !== "/check") throw Error("Unexpected request " + p);
+        return Response.json({ result: {
+          sources: [], counts: { checks: 1 }, context: [],
+          verdicts: [{ status: "checks", anchor: "$40,000", text: "Checked", figs: [] }],
+        } });
+      };
+      const { accounts, minimum, ids } = receiptsRadarSnapshot;
+      const unranked = accounts.filter(a => a.checked < minimum);
+      return { ranked: accounts.find(a => a.checked >= minimum).handle, tracked: unranked.find(a => a.checked > 0),
+        duplicate: ids[0], total: unranked.length, minimum };
+    });
+    const capture = async (name, width, height) => {
+      await page.setViewportSize({ width, height });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (process.env.RECEIPTS_SHOTS) await page.screenshot({ path: process.env.RECEIPTS_SHOTS + "/" + name + ".png" });
+    };
+    const scan = page.locator("#radarEnabled");
+    const watch = page.locator("#radarWatch");
+    await page.locator("#radarEnabled:enabled").waitFor();
+    assert(!await scan.isChecked() && !await watch.isChecked() && await watch.isDisabled());
+    await page.locator("#watch").click();
+    assert.equal(await page.locator("#watchCount").innerText(), total.toLocaleString("en-US"));
+    await capture("radar-watchlist", 1366, 1024);
+    await capture("radar-watchlist-mobile", 320, 880);
+    await page.locator("#discover").click();
+    await scan.check();
+    await page.locator("#radarWatch:enabled").waitFor();
+    const url = (h, n) => "https://x.com/" + h + "/status/" + String(n);
+    const id = (BigInt(Date.now() - 86400000) - 1288834974657n) << 22n;
+    const a = url(tracked.handle, id + 1n);
+    const b = url(tracked.handle, id + 2n);
+    const other = url("otherlead", id + 4n);
+    const feed = await browser.newPage();
+    const card = (h, post) => '<div><div><a href="/' + h + '">@' + h + '</a></div>' +
+      '<p>$BTC at $40,000 <a href="' + post + '">Now</a></p></div>';
+    await feed.route("**/*", route => route.fulfill({ contentType: "text/html", body:
+      '<!doctype html><main>' + card(tracked.handle, a) + card(ranked, url(ranked, "1800000000000000003")) +
+      card("otherlead", other) + card("unseen", url("unseen", duplicate)) +
+      '<div data-testid="quoteTweet">' + card("quoted", url("quoted", "1800000000000000005")) + '</div></main>' }));
+    await feed.goto("https://x.com/i/radar/123");
+    await feed.bringToFront();
+    await page.locator("#leads .find").waitFor();
+    assert.equal(await page.locator("#posts").innerText(), "1");
+    assert.equal(await page.locator("#accounts").innerText(), "1");
+    await page.bringToFront();
+    await watch.check();
+    await page.locator("#watch").click();
+    await page.locator("#withLinks").check();
+    await feed.bringToFront();
+    await page.locator("#leads .check").waitFor();
+    await page.bringToFront();
+    assert.equal(await page.locator("#posts").innerText(), "2");
+    assert.equal(await page.locator("#accounts").innerText(), "1");
+    assert.equal(await page.locator("#leads .contribute").getAttribute("href"),
+      "https://receipts-blush.vercel.app/live.html#contribute=" + encodeURIComponent(a));
+    assert.equal(await page.locator("#leads .find").count(), 1);
+    await scan.uncheck();
+    await page.locator("#importPanel summary").click();
+    await page.locator("#urls").fill(a + "\n" + b + "?tracking=ignored");
+    await page.locator("#import").click();
+    await page.locator("#leads summary").waitFor();
+    assert.equal(await page.locator("#repeat").innerText(), "1");
+    assert.equal(await page.locator("#posts").innerText(), "3");
+    assert((await page.locator("#leads .progress").innerText()).includes(tracked.checked + "/" + minimum + " checked"));
+    await page.locator("#leads summary").click();
+    await page.locator("#leads .contribute").nth(1).waitFor();
+    assert(await page.locator("#preview").isHidden());
+    await page.locator("#pick").click();
+    assert.equal(await page.locator(".pick:checked").count(), 2);
+    await capture("radar-saved", 390, 1060);
+    await page.locator("#discover").click();
+    await page.locator(".pick").check();
+    const preview = page.locator("#preview");
+    const chosen = new URL(await preview.getAttribute("href"));
+    assert.equal(chosen.origin + chosen.pathname, "https://receipts-blush.vercel.app/live.html");
+    assert.equal(chosen.search, "");
+    assert.deepEqual(decodeURIComponent(chosen.hash.slice(7)).split("\n").sort(), [a, b, other].sort());
+    assert.equal(await page.locator("#selected").innerText(), "3 / 25 selected");
+    // Exercise the handoff with an intercepted site. A click can only preview,
+    // never send the selection until the separate confirmation on the site.
+    const requests = [];
+    await browser.route("https://receipts-blush.vercel.app/**", async route => {
+      const req = route.request();
+      const { pathname, search } = new URL(req.url());
+      assert.equal(req.method(), "GET");
+      assert.equal(search, "");
+      assert.match(pathname, /^\/(?:live\.html|live(?:-config)?\.js|(?:live|site)\.css|brand\.svg|(?:inter|space-grotesk)\.woff2|media\/paper\.webp)$/);
+      return route.fulfill({ path: "site" + pathname });
+    });
+    await browser.route("https://receipts-audit-production.up.railway.app/**", route => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      const headers = { "Access-Control-Allow-Origin": chosen.origin, "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Methods": "OPTIONS, GET, POST" };
+      if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      if (path === "/api/live" && req.method() === "GET") return route.fulfill({ headers, json: {
+        state: "standby", updatedAt: new Date().toISOString(), watchlist: 1, summary: { scanned: 0 }, recent: [], leaderboard: [],
+      } });
+      requests.push([path, req.postDataJSON()]);
+      return route.fulfill({ status: 202, headers, json: { accepted: true, submitted: 3 } });
+    });
+    const siteOpened = browser.waitForEvent("page");
+    await preview.click();
+    const live = await siteOpened;
+    await live.locator("#batch-list li").nth(2).waitFor();
+    assert.equal(live.url(), chosen.origin + chosen.pathname);
+    assert.deepEqual(requests, []);
+    assert.deepEqual(await live.locator("#batch-list a").evaluateAll(a => a.map(e => e.href).sort()), [a, b, other].sort());
+    await live.locator("#batch-send").click();
+    await live.locator("#batch-feedback").filter({ hasText: "Received 3 links" }).waitFor();
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0], ["/api/contribute/batch", { urls: decodeURIComponent(chosen.hash.slice(7)).split("\n") }]);
+    await live.close();
+    await page.bringToFront();
+    await page.locator("#unpick").click();
+    assert(await preview.isHidden());
+    assert.equal(await preview.getAttribute("href"), null);
+    const download = page.waitForEvent("download");
+    await page.locator("#export").click();
+    const file = await download;
+    const rows = JSON.parse(await readFile(await file.path(), "utf8"));
+    assert.deepEqual(rows.map(r => r.url).sort(), [a, b, other].sort());
+    for (const r of rows) assert.deepEqual(Object.keys(r).sort(), ["handle", "id", "seenAt", "url"]);
+    assert.deepEqual(await worker.evaluate(() => self.calls), []);
+    await feed.route(b, route => route.fulfill({ contentType: "text/html", body:
+      '<article><a href="' + b + '">Now</a><div lang="en">$BTC at $40,000</div></article>' +
+      '<article><span data-testid="icon-lock"></span><a href="' + a + '">Now</a><div lang="en">$BTC at $40,000</div></article>' }));
+    await feed.goto(b);
+    await feed.bringToFront();
+    await feed.locator(".rcpt-account").nth(1).waitFor();
+    assert.equal(await feed.locator(".rcpt-contribute a").getAttribute("href"),
+      "https://receipts-blush.vercel.app/live.html#contribute=" + encodeURIComponent(b));
+    assert.deepEqual(await worker.evaluate(() => self.calls.filter(p => p !== "/health")), ["/check", "/check"]);
+    await worker.evaluate(async () => {
+      self.calls = [];
+      chrome.permissions.contains = async () => true;
+      self.fetch = async (url, init) => {
+        const p = new URL(url).pathname;
+        if (p === "/api/health") return Response.json({ ok: true });
+        if (p !== "/api/check") throw Error("Unexpected request " + p);
+        const body = JSON.parse(init.body);
+        self.calls.push(body);
+        const [, , , handle, , id] = body.url.split("/");
+        return Response.json({ mode: "public", record: { handle, id, held: 1, off: 0, evidence: [] } });
+      };
+      await chrome.storage.local.set({ hosted: true });
+    });
+    const hosted = feed.locator(".rcpt-hosted .rcpt-contribute a");
+    await hosted.waitFor();
+    assert.equal(await hosted.getAttribute("href"),
+      "https://receipts-blush.vercel.app/live.html#contribute=" + encodeURIComponent(b));
+    assert.deepEqual(await worker.evaluate(() => self.calls), [{ url: b }]);
+    await page.bringToFront();
+    // One author can have more links than a set can hold. Collapsed rows
+    // stay unselected and opening them never silently expands a selection.
+    const many = Array.from({ length: 26 }, (_, i) => url("freshname", id + 100n + BigInt(i)));
+    await page.locator("#urls").fill(many.join("\n"));
+    await page.locator("#import").click();
+    await page.locator("#leads .lead").filter({ hasText: "freshname" }).waitFor();
+    await page.locator("#query").fill("freshname");
+    await page.locator("#pick").click();
+    assert.equal(await page.locator("#selected").innerText(), "1 / 25 selected");
+    await page.locator("#leads summary").click();
+    await page.locator("#pick").click();
+    assert.equal(await page.locator(".pick:checked").count(), 25);
+    assert.equal(await page.locator(".pick:disabled").count(), 1);
+    const urls = new URLSearchParams(new URL(await preview.getAttribute("href")).hash.slice(1)).get("batch").split("\n");
+    assert.equal(urls.length, 25);
+    assert(urls.every(u => many.includes(u)));
+    await capture("radar-batch", 1366, 1040);
+    page.once("dialog", d => d.accept());
+    await page.locator("#clear").click();
+    await page.locator("#leads .lead").waitFor({ state: "detached" });
+    assert.equal(await page.locator("#posts").innerText(), "0");
+    assert.equal(await preview.getAttribute("href"), null);
+    assert(!await scan.isChecked() && !await watch.isChecked());
+    assert.deepEqual(errors, []);
+    console.log("Radar watchlist, opt-ins, manual links, deduplication, contribution previews, batch handoff and mobile layout passed.");
+  } finally {
+    await browser.close();
+  }
+}
+
+testRadar().catch(e => { console.error(e); process.exitCode = 1; });

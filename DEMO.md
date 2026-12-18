@@ -1,47 +1,53 @@
-# Receipts · Hackathon walkthrough
+# Receipts walkthrough
 
-Two market caps in one post. One held up, one missed. A price target in the same post tells us nothing about either number. Receipts separates the three and shows its work.
+The [updated leaderboard](docs/COVERAGE.md) covers 108 ranked accounts across two samples. The video captures the following December 15 results.
 
-## 1. Open the demo
+**536 accounts tracked · 1,918 posts scanned · 1,141 posts checked · 41 accounts ranked**
 
-Download and unpack the repository, then open `site/index.html` in a browser. Select **$34B** or **$18B** on the receipt. Both checks use CoinGecko’s 09:00 UTC observations, the last readings in the archive before the 09:21 post. Choose **Watch demo** for a [one-minute silent walkthrough](site/media/receipts-demo.mp4) of the claims, the source data and the ranking rule.
+Receipts compared 1,439 numbers on X with CoinGecko. **203 fell outside tolerance (14.1%)** and 1,236 held up. Of the checked posts, 955 passed every check and 186 had at least one miss.
 
-Choose **Explore the checks**, search for `@DefiIgnas` and expand the row. All three checked posts were clean. Three posts still fall short of the ten needed to rank. Clear the search to browse all 37 accounts. The table runs offline. Following links to the original posts requires access to X.
+[Watch the Chrome extension in action](https://youtu.be/fG-YlhBxPXY) · [Open Receipts](https://receipts-blush.vercel.app) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html)
 
-## 2. Replay the receipt
+The video shows the unpacked Chrome extension replaying excerpts from a saved X post with archived CoinGecko responses. [Set up the extension](https://receipts-blush.vercel.app/#install) to check posts as you scroll. The [original hackathon video](https://youtu.be/sW6LCJ6bQN8) and [submitted release](https://github.com/vdimarco/receipts/tree/9e2f259e086eec3ae6e21ed2936f773877e62868) remain available.
 
-With [Bun 1.4 or later](https://bun.sh) installed, run this from the repository root. No package installation, API key, X login, wallet or network connection is needed.
+## 1. Inspect a miss
+
+Open [the receipt](https://receipts-blush.vercel.app/#hype) or unpack the repository and open `site/index.html`. Select **$18B**. [@Havochl_’s post](https://x.com/Havochl_/status/2131680778711167218) went up at 09:21 UTC on December 12. CoinGecko’s last reading before publication was at 09:00 UTC.
+
+| Claim | CoinGecko at 09:00 UTC | Result |
+|---|---:|---|
+| HYPE market cap of $18B | $14.25B | Outside the 15% margin |
+| SOL market cap of $34B | $34.32B | Within the margin |
+| HYPE target of $1,000 | No deadline | Unscored |
+
+That gives the account one checked post with one miss. Each post counts once, however many numbers it contains.
+
+## 2. Compare records
+
+Open **Leaderboard**. The December 16 update has 538 tracked accounts. These include 53 on the [watchlist](accounts/crypto-kols.txt) with no posts in this sample. Of the 485 accounts with posts, 443 have at least one check. **44 accounts** qualified for a rank with at least ten distinct checked posts. The [100K+ followers view](https://receipts-blush.vercel.app/leaderboard.html?record=major) contains **27** of them. Follower counts never affect the [score](README.md#account-scores).
+
+1. Search for `@WatcherGuru`. Expand the row, choose **With misses** and open **View figures** on [December 14](https://x.com/WatcherGuru/status/2132606462535016766). The post reported ETH below $1,400 at 22:39 UTC. The 22:00 snapshot showed $1,423.70, outside the 1% threshold margin.
+2. Select that account for comparison. Search for `@CoinDesk`, select it and choose **Compare**. In this sample, @CoinDesk had 12 clean posts out of 12. @WatcherGuru had seven out of 13.
+3. Use **Export CSV** to save all rows matching the current filters. On mobile, open **Filters** to change the view.
+
+The [sample](docs/COVERAGE.md) favors price reports. Hourly readings can miss brief crossings. For 91 posts, the only author evidence is a saved screen name. Their links use the status ID.
+
+## 3. Follow a prediction
+
+Open [Forecasts](https://receipts-blush.vercel.app/forecasts.html#post-2086718408121299318) and inspect **@CryptoXDElon**. Bitcoin started at $65,248.67. On November 20 at 16:00 UTC, the first reading below $60,000 came in at $59,402.03.
+
+At 16:00 UTC on December 15, 2026, **one of five dated forecasts had hit, three had missed and one was pending**. Explore **Misses** and **Pending** to see the deadlines and readings. [Forecast outcomes](docs/FORECASTS.md) never change account ranks.
+
+## 4. Reproduce the results offline
+
+With [Bun 1.4+](https://bun.sh), run this from the repository root. No packages, keys, X login, wallet or network access are required.
 
 ```sh
 bun run demo
 ```
 
-| Claim from [the post](https://x.com/Havochl_/status/2131680778711167218) | What the checker found | Verdict |
-|---|---|---|
-| SOL market cap of $34B | $34.32B at publication | Held |
-| HYPE market cap of $18B | $14.25B at publication | Off |
-| HYPE target of $1,000 | A forecast | Excluded |
+The command rebuilds the leaderboard totals, replays the dated predictions and checks the market caps using [saved claim anchors](examples/havochl.result.json) and [recorded CoinGecko responses](examples/havochl.calls.json). It verifies the verdicts and both historical response hashes.
 
-The script reconstructs short snippets from the [saved claim anchors](examples/havochl.result.json) and runs the current parser and checker against [recorded CoinGecko responses](examples/havochl.calls.json). It checks the verdicts and the SHA-256 hashes of both historical responses against the saved receipt. The full text and a live Solana transaction are unnecessary for this replay.
+## Optional live check
 
-## 3. Explain the ranking
-
-A post with 22 numbers counts once. A checked post is clean if all its checked numbers held up. One miss makes this example a single unclean post. Votes, forecasts and unknowns cannot add points.
-
-Of the 37 accounts in the [December 14 archive](examples/kol-grades.md), only 12 had checkable numbers, across 17 posts. Nobody had more than three. The preserved totals include two known false matches, a fund price and a one-year return. Regression tests cover both. The archive has not been regraded.
-
-The replay ends with **fictional examples**. Ten clean posts out of ten earn 78.7 points. Fifty out of fifty earn 94.9. Both are perfect samples, but the larger sample gives more evidence. See the [scoring rule](README.md#account-scores).
-
-## 4. Compare two records
-
-Open **Leaderboard** from the landing page. Search for `@CoinDesk` and expand the row. All 12 checked posts were clean. Select **View figures** to see the quoted price and the CoinGecko reading. Open the date to check the original X post. On mobile, **Filters** reveals the record, group and sort menus.
-
-Search for `@DefiIgnas`, select **Compare**, then search for `@ScarlettMetaX` and select that account too. Choose the **Compare** button. Three clean posts give the first account more progress toward a rank than the second account’s 22 matching numbers on one post.
-
-Reset the filters, choose **With misses** and sort by **Most misses**. Expand `@DustsCapital` to see how many misses matched earlier data and follow the saved receipt. Export the filtered CSV to inspect the counts offline.
-
-The [expanded board](docs/PILOT.md) covers 157 listed accounts. Of the 27 ranked accounts, 25 are publishers or commentators and two are market feeds. The **Ranked without feeds** filter keeps the overall ranks visible.
-
-## Optional live extension
-
-Run `bun run start`. In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select `extension/`. Open X and focus a marked number to inspect its source. Live checking depends on provider availability. Leave wallet settings empty to skip publishing Solana memos. See [setup](README.md#run-it).
+Run `bun run start`. In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select `extension/`. Open X and focus a marked number to inspect its source. Select [Check forecast](docs/EXTENSION-FORECASTS.md) on a supported dated target to request a chart. Live checks depend on provider availability. Leave the wallet unset to skip publishing Solana memos. See [setup](README.md#run-it).

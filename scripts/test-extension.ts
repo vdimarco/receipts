@@ -13,6 +13,10 @@ const fixture = (async (input: string) => {
   const sol = { id: "solana", symbol: "sol", name: "Solana", market_cap_rank: 5 };
   if (url.pathname.endsWith("/search")) return Response.json({ coins: [sol] });
   if (url.pathname.endsWith("/coins/markets")) return Response.json([{ ...sol, current_price: 240 }]);
+  if (url.pathname.endsWith("/coins/solana/market_chart/range")) {
+    const start = Number(url.searchParams.get("from")) * 1000 + 2 * 3600_000;
+    return Response.json({ prices: [[start, 240], [start + 3600_000, 255]] });
+  }
   return Response.json({}, { status: 404 });
 }) as typeof fetch;
 

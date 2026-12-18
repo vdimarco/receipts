@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d0e">
+  <meta name="description" content="Find crypto accounts close to a rank and contribute public posts for review. See which evidence counts toward the Receipts leaderboard.">
+  <title>Help rank more accounts · Receipts</title>
+  <link rel="icon" href="brand.svg">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="grow.css">
+  <script defer src="coverage-data.js"></script>
+  <script defer src="grow.js"></script>
+</head>
+<body>
+  <nav aria-label="Main">
+    <a class="brand" href="index.html"><img src="brand.svg" width="31" height="31" alt="">Receipts</a>
+    <a href="leaderboard.html">Leaderboard</a>
+    <a href="live.html">Check a post</a>
+    <a href="index.html#install">Try in Chrome ↗</a>
+  </nav>
+  <main>
+    <header>
+      <div class="line">
+        <div>
+          <h1>Help rank <span id="target">more</span> accounts.</h1>
+          <p>Each rank needs 10 distinct, checkable posts. Both hits and misses count.</p>
+        </div>
+        <div class="entry-options"><a class="cta" href="live.html#batch">Contribute links →</a>
+          <a href="archive.html">Scan your X archive →</a></div>
+      </div>
+      <noscript>Enable JavaScript to see the accounts closest to qualifying.</noscript>
+      <div class="line progress"><label for="progress" id="ranked"></label><progress id="progress"></progress></div>
+      <div class="line metadata">
+        <span id="summary"></span>
+        <button id="how" aria-controls="guide" aria-expanded="false">How it works
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div id="guide" hidden>
+        <p>Choose an account or bring a new author. Search opens X when you click. Use a fixed date range and include original price reports in chronological order, even if the numbers look wrong. Skip forecasts, promotions and repeated claims.</p>
+        <p>Paste up to 25 public post links per submission or import a <a href="index.html#install">Radar shortlist</a>. Check the preview and confirm before sending. Reviewers check authorship, timing, context and the market reference before a post can count. Suggestions never change a score automatically.</p>
+        <p id="method"></p>
+        <p id="output"></p>
+        <a href="https://github.com/vdimarco/receipts/blob/codex/receipts-live/docs/COVERAGE.md">Read the sampling rules ↗</a>
+      </div>
+    </header>
+    <section aria-labelledby="title">
+      <div class="line controls">
+        <h2 id="title">Closest to a rank</h2>
+        <label class="search">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+          <input type="search" id="query" placeholder="Find an account" aria-label="Find an account" autocomplete="off" spellcheck="false">
+        </label>
+        <select id="audience" aria-label="Filter by audience">
+          <option value="0">All audiences</option>
+          <option value="100000">100K+ followers</option>
+          <option value="1000000">1M+ followers</option>
+        </select>
+      </div>
+      <table aria-label="Unranked accounts ordered by additional posts needed">
+        <thead><tr><th>Account</th><th>Followers</th><th><span>Posts </span>checked</th><th>Needed</th><th>Find<span> posts</span></th></tr></thead>
+        <tbody id="list"></tbody>
+      </table>
+      <p id="empty" hidden>No unranked accounts match. <a href="leaderboard.html">Look on the leaderboard</a> or <a href="live.html#batch">suggest a new author</a>.</p>
+      <div class="line pages">
+        <span id="range" role="status"></span>
+        <button id="prev">Previous</button><button id="next">Next</button>
+      </div>
+    </section>
+  </main>
+  <footer><span>Current sample · Followers observed Dec 15, 2026. A dash means unavailable. * Includes saved-handle attribution.</span><a href="index.html">Receipts</a></footer>
+</body>
+</html>

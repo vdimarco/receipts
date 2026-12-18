@@ -145,12 +145,14 @@ const MOVE_OTHER_FIGURE_BEFORE = /\b(?:dominance|inflows?|outflows?|flows?|volum
 // A sentence that forecasts, plans or looks back is not a claim about the market now:
 // "likely to test $1,000 this cycle", "retest of $41,000", "In 2022 Bitcoin fell 64%", "bought ETH at $700".
 // Receipts would rather call such a number "can't check" than mark a person wrong for it.
+// A sampled price cannot establish a momentary print or the direction of a crossing.
+export const TRANSIENT_LEVEL = /\b(?:briefly|momentarily|for a moment|cross(?:es|ed|ing)?(?!-)|touch(?:es|ed|ing)?)\b/i;
 export const FORECAST_OR_HISTORY = /\b(?:targets?|retest|tests?|testing|floors?|ceilings?|bottom(?:s|ed)?|supports?|resistance|ranges?|reclaim|likely|could|would|will|might|may|maybe|potential(?:ly)?|probably|expect(?:s|ed)?|predict(?:s|ion|ions)?|forecast|next|send|back to|rally|bought|sold|entry|realized price|cost basis|average|ago|previous|prior|was|were|had|so far|drawdowns?|correction|if|when|until|once|cycle|years?|since|selling|sell|buying|buy|wanted|want|bear market|bull market|(?<![$.,])(?:19|20)\d\d)\b/i;
 // A post about shares, not coins: "$META falling 1.29% at the open", "Anthropic IPO".
 const STOCK_POST = /\b(?:shares?|stocks?|ipo|nasdaq|nyse|s&p|opening bell|at the open|open for|wall street|price target|earnings|underwriters?)\b/i;
 const MAJOR_SET = new Set(["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "AVAX", "LINK", "TRX", "DOT", "TON", "HYPE", "SUI"]);
 // Words between a coin and a price that mean the price is about something else: "$4,000 in gold", "range that is $4,000 wide".
-const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:in|of|for|from|to|with|gains|past|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
+const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:reserves?|holdings|balances?|assets|in|of|for|from|to|with|gains|past|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
 const NOT_A_PRICE_AFTER = /^\s*(?:away|price target|target|worth|for every|per\b|wide|range|level|zone|support|resistance|in (?:gold|silver|market value|value|fees|revenue|volume|losses|profits?)\b)/i;
 const NONSPOT_PRICE = /\b(?:chances?|odds|probabilit(?:y|ies)|predictions?|bets?|betting|unless|tomorrow|yesterday|by (?:the )?(?:end|month[- ]end|year[- ]end)|(?:at|as of) \d{1,2}:\d{2})\b|\?/i;
 
@@ -249,6 +251,7 @@ export function parseClaims(text: string): Claim[] {
   if (bulletin) add(bulletin);
   for (const sent of sentences(text)) {
     const { s, at } = sent;
+    if (TRANSIENT_LEVEL.test(s)) continue;
     const first = claims.length;
     let m: RegExpExecArray | null;
 
@@ -258,7 +261,18 @@ export function parseClaims(text: string): Claim[] {
       const kind = METRIC[m[3].toLowerCase().replace(/\s+/g, " ")] ?? METRIC[m[3].toLowerCase().replace(/\s/g, "")];
       if (!kind) continue;
       const idx = at + m.index;
-      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp: "eq", token: tokenFor(idx, sent), window: kind === "volume" ? volumeWindow(s, m.index, metricAfter.lastIndex) : undefined });
+      const reclaimed = kind === "market_cap" && /\breclaims\s+the\s+$/i.test(s.slice(0, m.index)) &&
+        /^\s+threshold\b/i.test(s.slice(metricAfter.lastIndex));
+      const crossing = kind === "market_cap" && /\b(above|below|over|under)(?:\s+the)?\s+$/i.exec(s.slice(0, m.index));
+      const cmp = crossing ? (/below|under/i.test(crossing[1]) ? "lte" : "gte") : reclaimed ? "gte" : "eq";
+      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp, token: tokenFor(idx, sent), window: kind === "volume" ? volumeWindow(s, m.index, metricAfter.lastIndex) : undefined });
+    }
+    // Read a reported cap crossing as a threshold, keeping the unit with the figure.
+    const capCrossing = new RegExp(String.raw`\bmarket ?cap\s+(?:officially\s+)?(falls\s+below|rises\s+above)\s+(?=\$)` + MONEY, "gi");
+    while ((m = capCrossing.exec(s))) {
+      const idx = at + m.index;
+      add({ kind: "market_cap", raw: m[0], anchor: m[0], index: idx, value: num(m[2], m[3]),
+        cmp: /below/i.test(m[1]) ? "lte" : "gte", token: tokenFor(idx, sent) });
     }
     const metricBefore = new RegExp(METRIC_WORDS + String.raw`(?:\s*(?:of|at|is|now|currently|sits|=|:|hit|hits|just|crossed|reached|passed|topped|surpassed|tops|above|over|below|under))*\s*` + MONEY, "gi");
     while ((m = metricBefore.exec(s))) {
@@ -344,7 +358,7 @@ export function parseClaims(text: string): Claim[] {
     }
 
     // Price: "$SOL at $250", "$JUP broke $1.20", "$BONK $0.00003".
-    const price = /(?:\b(at|hit|hits|reached|is|trading at|above|over|below|under|broke|flipped|to)\s+|^|\s)\$(\d+(?:,\d{3})*(?:\.\d+)?)(k)?\b(?![\d.,]*\d)(?!\s*(?:k|m|mm|b|bn|t|million|billion|thousand)?\s*(?:market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)\b)(?!\s*(?:m|mm|b|bn|t|million|billion)\b)/gi;
+    const price = /(?:\b(at|hit|hits|reached|is|trading at|above|over|below|under|broke|flipped|to)\s+|(?:[<>]=?|[≥≤])\s*|^|\s)\$(\d+(?:,\d{3})*(?:\.\d+)?)(k)?\b(?![\d.,]*\d)(?!\s*(?:k|m|mm|b|bn|t|million|billion|thousand)?\s*(?:market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)\b)(?!\s*(?:m|mm|b|bn|t|million|billion|trillion)\b)/gi;
     while ((m = price.exec(s))) {
       const lead = m[0].match(/^\s*/)![0].length;
       const idx = at + m.index + lead;
@@ -368,10 +382,18 @@ export function parseClaims(text: string): Claim[] {
       const tokEnd = tok.index + (tok.len ?? tok.ref.length);
       // A coin named in an earlier line ("$SOL\n $57.76\n…\nHolding above $55") counts from the start of this sentence.
       const between = tok.index < at + dollarAt ? text.slice(Math.max(tokEnd, at), at + dollarAt) : "";
+      // Only an explicit move by the named asset supports a directional
+      // comparison. "past" on its own also occurs in historical references.
+      const cleared = /^(?:(?:has|just|has just)\s+)?(?:surpass(?:es|ed)|surg(?:es|ed) past|reclaims|reclaimed|breaks)$/i.test(between.trim());
+      if (cleared || /^(?:>=?|≥)$/.test(between.trim())) candidate.cmp = "gte";
+      if (/^(?:<=?|≤)$/.test(between.trim())) candidate.cmp = "lte";
+      const symbolic = /^(?:[<>]=?|[≥≤])$/.test(between.trim());
       if (
         tok.index >= at + dollarAt ||
-        between.length > 60 ||
-        (NOT_THIS_COIN_BETWEEN.test(between) && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
+        between.length > 60 || (/[<>≥≤]/.test(between) && !symbolic) ||
+        // A timed arrow such as "BTC → $100K by November" is a future target.
+        (between.includes("→") && /^\s*(?:by|before|within)\b/i.test(s.slice(m.index + m[0].length))) ||
+        (NOT_THIS_COIN_BETWEEN.test(between) && !cleared && !symbolic && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
         NOT_A_PRICE_AFTER.test(s.slice(m.index + lead + raw.length))
       ) {
         add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });
@@ -394,9 +416,10 @@ export function parseClaims(text: string): Claim[] {
     }
 
     // Apply the same forecast and historical context to every claim kind in this sentence.
-    if (FORECAST_OR_HISTORY.test(s)) {
+    const forecast = FORECAST_OR_HISTORY.test(s);
+    if (forecast || NONSPOT_PRICE.test(s)) {
       for (const c of claims.slice(first)) {
-        if (!spotHeadline(c, text, at)) asVague(c);
+        if (forecast ? !spotHeadline(c, text, at) : c.kind === "market_cap") asVague(c);
       }
     }
     for (const re of VAGUE) {

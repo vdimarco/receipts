@@ -39,7 +39,19 @@
     }
   }
   choices.forEach(choice => choice.addEventListener("click", () => choose(choice)));
-  choose(choices[0]);
+  const chrome = modes.querySelector('[aria-controls="chrome"]');
+  choose(chrome);
+  // A second setup link after an offline replay can point to the current hash.
+  for (const link of document.querySelectorAll('a[href="#install"]')) {
+    link.addEventListener("click", event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      choose(chrome);
+      video.pause();
+    });
+  }
+  window.addEventListener("hashchange", () => {
+    if (location.hash === "#install") choose(chrome);
+  });
   modes.hidden = false;
 
   copy.addEventListener("click", async () => {

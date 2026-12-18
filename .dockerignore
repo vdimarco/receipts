@@ -1,0 +1,12 @@
+*
+!package.json
+!src/
+!src/**
+!scripts/
+!scripts/**
+!examples/
+!examples/**
+!accounts/
+!accounts/**
+!site/
+!site/**

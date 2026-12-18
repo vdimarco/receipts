@@ -1,0 +1,73 @@
+WEBVTT
+
+00:00.135 --> 00:03.170
+What if you could fact-check crypto Twitter as you scroll?
+
+00:03.550 --> 00:05.370
+Receipts is a Chrome extension
+
+00:05.380 --> 00:07.930
+that checks the numbers right inside a post.
+
+00:08.240 --> 00:10.480
+Hover over Solana’s market cap.
+
+00:10.660 --> 00:12.760
+The post says $34 billion.
+
+00:13.030 --> 00:16.330
+CoinGecko showed $34.32 billion.
+
+00:16.620 --> 00:17.780
+That checks out.
+
+00:18.150 --> 00:19.580
+Now hover over HYPE.
+
+00:19.810 --> 00:20.980
+$18 billion?
+
+00:21.120 --> 00:23.000
+The last reading before the post
+
+00:23.010 --> 00:24.420
+was fourteen and a quarter.
+
+00:24.610 --> 00:27.770
+That’s a $3.75 billion gap.
+
+00:28.030 --> 00:30.330
+Open Sources to see the evidence.
+
+00:30.520 --> 00:33.310
+We tracked 536 accounts,
+
+00:33.430 --> 00:36.120
+scanned 1,918 posts,
+
+00:36.390 --> 00:38.440
+checked 1,141,
+
+00:38.520 --> 00:40.470
+and ranked 41 accounts.
+
+00:40.690 --> 00:43.770
+Open the leaderboard to see where each account missed.
+
+00:43.960 --> 00:46.110
+Predictions get a separate test.
+
+00:46.350 --> 00:49.010
+Did Bitcoin fall below $60,000?
+
+00:49.380 --> 00:51.350
+Yes, on November 20th.
+
+00:51.470 --> 00:54.560
+You can even verify a saved check on Solana.
+
+00:54.800 --> 00:56.360
+Try the Chrome extension.
+
+00:56.450 --> 00:58.850
+Run it locally and check the receipts.

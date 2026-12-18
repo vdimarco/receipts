@@ -10,6 +10,7 @@ test("the expanded archive distinguishes watchlist, sample, checked and ranked a
   expect(new Set(accounts.map(a => a.handle.toLowerCase())).size).toBe(119);
   expect(accounts.filter(a => a.evidence.length)).toHaveLength(59);
   expect(accounts.filter(a => a.checked)).toHaveLength(14);
+  expect(accounts.some(a => a.reach)).toBe(false);
   expect(accounts.some(a => a.rank || a.score !== undefined)).toBe(false);
   expect(posts).toHaveLength(618);
   expect(new Set(posts.map(p => p.key)).size).toBe(618);
@@ -67,6 +68,48 @@ test("pilot IDs cannot duplicate the study, saved receipts, or each other under 
   }
 });
 
+const audience = { followers: 100_000, asOf: "2026-12-15", source: "X", url: "https://x.com/pilotexample" };
+
+test("later batches can complete a record, with independent audience evidence and globally distinct post IDs", () => {
+  const pilot = pilotSample();
+  const expansion = pilotSample();
+  pilot.accounts[1].posts.splice(9);
+  expansion.accounts.shift();
+  expansion.accounts[0].handle = "PILOTEXAMPLE";
+  expansion.accounts[0].posts = expansion.accounts[0].posts.slice(9, 10);
+  const reach = { pilotexample: { ...audience, private: "do-not-export" } };
+  const before = leaderboardSnapshot(undefined, { batches: [pilot], reach });
+  const prior = before.accounts.find(a => a.handle === "PilotExample")!;
+  expect(prior.reach).toEqual(audience);
+  expect(prior.checked).toBe(9);
+  expect(prior.rank).toBeUndefined();
+  const batches = [pilot, expansion];
+  const after = leaderboardSnapshot(undefined, { batches, reach });
+  expect(after.accounts).toHaveLength(before.accounts.length);
+  const added = after.accounts.find(a => a.handle === "PilotExample")!;
+  expect(added).toMatchObject({ checked: 10, clean: 10, score: 0.787, rank: 1, reach: audience });
+  expect(JSON.stringify(after)).not.toContain("do-not-export");
+  const smaller = leaderboardSnapshot(undefined, { batches, reach: { pilotexample: { ...audience, followers: 99_999 } } });
+  expect(smaller.accounts.find(a => a.handle === "PilotExample")).toMatchObject({ rank: 1, score: 0.787 });
+  expansion.accounts[0].posts[0].key = pilot.accounts[0].posts[0].key;
+  expect(() => leaderboardSnapshot(undefined, { batches, reach })).toThrow("Duplicate status ID");
+});
+
+test("audience metadata must cite the right profile with a valid date and count", () => {
+  const batches = [pilotSample()];
+  for (const change of [
+    { followers: -1 }, { followers: 1.25 }, { followers: "100000" }, { followers: Number.MAX_SAFE_INTEGER + 1 },
+    { asOf: "2026-02-29" }, { asOf: "2026-12-15T09:00:00Z" },
+    { url: "javascript:alert(1)" }, { url: "https://x.com/OtherHandle" }, { url: "https://x.com/pilotexample?extra=1" },
+    { source: "Unlisted" }, { source: "OffMedian" },
+  ]) {
+    const reach = { PilotExample: Object.assign({}, audience, change) };
+    expect(() => leaderboardSnapshot(undefined, { batches, reach })).toThrow("Invalid reach record");
+  }
+  const reach = { PilotExample: audience, pilotexample: audience };
+  expect(() => leaderboardSnapshot(undefined, { batches, reach })).toThrow("Invalid reach record");
+});
+
 test("invalid pilot records cannot enter the public board", () => {
   const sample = pilotSample();
   const row = sample.accounts[0].posts[0];
@@ -105,6 +148,9 @@ test("a custom report uses the standard ranks and only explicitly selected recor
   const report = leaderboardSnapshot(store);
   expect(report.archive).toBe(false);
   expect(leaderboardSnapshot(store, pilotSample())).toEqual(report);
+  const reach = { Alpha: { ...audience, url: "https://x.com/Alpha" } };
+  expect(leaderboardSnapshot(store, { batches: [pilotSample()], reach })).toEqual(report);
+  expect(report.accounts.some(a => a.reach)).toBe(false);
   expect(report.accounts.map(a => a.rank)).toEqual([1, 1, 3]);
   expect(report.accounts[0].score).toBe(0.787);
   expect(JSON.stringify(report)).not.toContain("do-not-export");

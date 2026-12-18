@@ -1,35 +1,33 @@
-# Superteam Earn submission draft (Long Tail, AI Agents track)
+# Receipts · Long Tail · AI Agents track
 
-Draft for Superteam Earn. The one-minute walkthrough uses archived post excerpts and CoinGecko data.
+**536 accounts tracked · 1,918 posts scanned · 1,141 posts checked · 41 accounts ranked**
 
-[Try the offline demo](DEMO.md). Open `site/index.html` to explore the study or choose **Leaderboard** to compare accounts and follow the posts behind their numbers. Run `bun run demo` with Bun 1.4+ to replay one check with recorded CoinGecko data and verify the two historical response hashes. Neither path needs an API key or wallet.
+A [single post](https://x.com/Havochl_/status/2131680778711167218) put Hyperliquid’s market cap at $18B and Solana’s at $34B. The last CoinGecko snapshot before publication showed $14.25B and $34.32B. One missed, one held. Receipts puts the figures, timestamp and source right under the post so readers can check the evidence as they scroll.
 
-- **Project name:** Receipts
-- **One line:** Receipts checks crypto claims on X against CoinGecko, shows the evidence under the post and can publish a result hash on Solana.
-- **Live link:** https://receipts-blush.vercel.app (landing page with the demo video and the archived study. Live checks use a Chrome extension and a local server)
-- **Repo:** https://github.com/vdimarco/receipts
-- **Demo video:** https://receipts-blush.vercel.app/media/receipts-demo.mp4 (1:00, also on the landing page)
+Of 1,439 numbers, **203 fell outside tolerance (14.1%)** and 1,236 matched CoinGecko within the stated margins. Of the posts checked, 955 passed every comparison and 186 had at least one miss.
 
-**What it does**
+The [leaderboard](https://receipts-blush.vercel.app/leaderboard.html) includes 53 [watchlist](accounts/crypto-kols.txt) accounts with no posts in the sample. We found posts for 483 accounts and checked numbers for 441. **41 accounts** met the minimum of ten distinct checked posts, including [27 with 100,000+ followers](https://receipts-blush.vercel.app/leaderboard.html?record=major). Each post counts once. Readers can compare records, inspect individual misses and export the results.
 
-Receipts marks prices, moves and market caps while you read X. Hover or focus a mark to inspect the comparison and its source. For posts over an hour old, the checker requires historical data. Accounts can rank after ten distinct checked posts. Each post counts once, and a clean post has no misses among its checked numbers. Votes and observed Community Notes are displayed separately.
+We ran 5,809 hourly checks across five [dated forecasts](https://receipts-blush.vercel.app/forecasts.html), scored separately. At 16:00 UTC on December 15, 2026, one target had been reached, three had missed and one remained open. The $1,000 HYPE target in the example had no deadline, so it stayed unscored.
 
-The 14 Dec 2026 study found 328 claims in 177 posts from 37 accounts. The original checker graded 19 numbers across 17 posts, including two known false matches. No account had more than three checked posts, so none qualify for a rank. See [the archived study](examples/kol-grades.md).
+| Superteam Earn field | Entry |
+|---|---|
+| Project name | Receipts |
+| One-line pitch | Receipts tracks 536 accounts on X. We scanned 1,918 posts, checked 1,141 against CoinGecko and ranked 41 accounts. |
+| Live project | [receipts-blush.vercel.app](https://receipts-blush.vercel.app) |
+| Repository | [github.com/vdimarco/receipts](https://github.com/vdimarco/receipts/tree/codex/long-tail-2026) |
+| Video | [Watch the narrated demo](https://youtu.be/sW6LCJ6bQN8) |
 
-The [live leaderboard](https://receipts-blush.vercel.app/leaderboard.html) ranks 25 publishers and commentators plus two market feeds. The combined sample covers 436 checked posts and 627 numerical comparisons. The [December 15 pilot](docs/PILOT.md) targeted market headlines and used historical CoinGecko observations. Expand an account to see the post links and pilot figures, compare up to three accounts or export the filtered table.
+## Data and method
 
-**How the checker uses CoinGecko**
+The [sample](docs/PILOT.md) favors price reports. Historical checks use market readings at or before publication. Hourly snapshots can miss brief price moves. For 65 archived posts, the saved screen name is the only author evidence.
 
-Receipts detects claims as you scroll, resolves the asset, selects a data source for the claim and checks the observation time before comparing the figures. If evidence is missing or ambiguous, it explains why it cannot give a verdict. Pattern matching and arithmetic handle the checks. No language model supplies the numbers.
+The Chrome extension sends candidate claims to a local server. Pattern matching identifies the asset and metric. CoinGecko’s `/search` and `/coins/solana/contract` resolve assets, `/coins/markets` supplies current prices and `/coins/{id}/market_chart/range` supplies historical readings. Receipts also uses `/global`, paid `/global/market_cap_chart` data and onchain token data for Solana liquidity. Each verdict links to its source requests. Missing evidence stays unscored.
 
-The checker uses `/search` and `/coins/solana/contract` to identify assets, `/coins/markets` for current market data and `/coins/{id}/market_chart/range` for historical comparisons. It also uses `/global` and, with a paid key, `/global/market_cap_chart` for global market data, plus the onchain token endpoint for Solana pool liquidity. Each comparison links back to its source requests.
+Solana holder checks use token supply and the largest token accounts. With a wallet configured, Receipts can publish a result hash through the Memo program. A reader can check the hash of a saved result against its on-chain memo. We matched a separate $57.76 SOL check to this [finalized devnet receipt](https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet). The offline demo verifies two CoinGecko response hashes for the market caps.
 
-**How Solana is used**
+## Try it
 
-Holder claims use token supply and the largest token accounts. With a wallet configured, the checker can submit a result hash to the Memo program. A confirmed memo lets a reader check whether a saved result has changed. The extension can summarize recent account memos from up to 1,000 transactions per selected wallet. First devnet receipt: https://explorer.solana.com/tx/2bkTnYUutAbVChEymYYYb8iQysTDcvAYadx56VUGpRqq3JTQ35Pga8chUPhkPXSeyaFfycenFZ7dbzd7jcvLKfHv?cluster=devnet
+Open `site/index.html` to explore the snapshot. Run `bun run demo` with Bun 1.4+ to reproduce the counts, replay the forecasts and verify both market cap responses offline. Neither path requires an API key or wallet. See the [walkthrough](DEMO.md) and [Chrome setup](README.md#run-it).
 
-**Who it's for:** anyone reading crypto Twitter before they buy, plus researchers, journalists and community moderators.
-
-**Build history**
-
-Work on Receipts began on 12 December 2026. The figure and call ledger modules (`src/fig.ts` and `src/ledger.ts`) came from my 2 December Treasury Watch build during the same hackathon.
+Work on Receipts began December 12, 2026. The figure and call ledger modules (`src/fig.ts` and `src/ledger.ts`) came from my December 2 Treasury Watch build during the same hackathon.

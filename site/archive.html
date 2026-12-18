@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d0e">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="description" content="Find public price reports in your own X post archive. Screen locally, then choose individual links for Receipts to check.">
+  <title>Scan your X archive · Receipts</title>
+  <link rel="icon" href="brand.svg">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="archive.css">
+  <script defer src="archive-index.js"></script>
+  <script defer src="archive-model.js"></script>
+  <script defer src="archive.js"></script>
+</head>
+<body>
+  <nav aria-label="Main">
+    <a class="brand" href="index.html"><img src="brand.svg" width="31" height="31" alt="">Receipts</a>
+    <a href="grow.html">Coverage</a>
+    <a href="leaderboard.html">Leaderboard</a>
+    <a class="manual" href="live.html#batch">Paste links →</a>
+  </nav>
+  <main>
+    <div id="start">
+      <div class="intro">
+        <div class="eyebrow"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0110 0v3M12 14v3"/></svg> On this device only</div>
+        <h1>Find the claims in <span>your X archive.</span></h1>
+        <p>Pick out the price reports you’ve posted over the last 364 days. Choose which public links to share for review.</p>
+        <p class="rule">Ten checked posts qualify an account for a rank. Hits and misses both count.</p>
+      </div>
+      <div class="panel">
+        <h2>Scan your posts</h2>
+        <form id="scan" autocomplete="off">
+          <label for="handle">Your X handle</label>
+          <div class="handle"><span aria-hidden="true">@</span><input type="text" id="handle" required placeholder="yourhandle" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+          <small id="gap" role="status"></small>
+          <label for="posts-file">Post file</label>
+          <input id="posts-file" type="file" accept=".js" hidden>
+          <button type="button" id="choose" aria-describedby="file-help">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5zM14 3v5h5M9 13h6M9 17h4"/></svg>
+            <span><strong id="chosen">Choose tweets.js</strong><small id="file-detail">or drop the file here</small></span>
+          </button>
+          <p id="file-help">Unzip your X archive and open the <code>data</code> folder. Select one post file up to 32 MiB. Leave out ZIP files and messages.</p>
+          <button class="primary" id="submit" type="submit">Scan on this device <span aria-hidden="true">→</span></button>
+          <button type="button" id="cancel" hidden>Cancel scan</button>
+        </form>
+        <p id="notice" role="status"></p>
+        <noscript>Enable JavaScript to scan locally.</noscript>
+      </div>
+    </div>
+    <div id="results" hidden>
+      <div class="line">
+        <div><p class="eyebrow" id="byline"></p><h1 id="total" tabindex="-1"></h1></div>
+        <button type="button" id="reset">Clear and start over</button>
+      </div>
+      <p id="breakdown"></p>
+      <div class="line" id="selection">
+        <strong id="selected" role="status"></strong>
+        <button type="button" id="clear">Clear selection</button>
+      </div>
+      <ol id="candidates" aria-label="Public post candidates"></ol>
+      <div class="line" id="pages">
+        <button id="prev" type="button">← Back</button>
+        <span id="page"></span>
+        <button id="next" type="button">Next →</button>
+      </div>
+      <div id="consent">
+        <label><input id="owner" type="checkbox" autocomplete="off">I’ve checked that every selected link is my own post and is public now.</label>
+        <p id="handoff">Only the selected URLs go into the next preview. Confirm there to submit for human review. Nothing changes on the leaderboard until approval.</p>
+        <div class="actions">
+          <button type="button" id="preview" class="primary" disabled>Preview selected links →</button>
+          <button type="button" id="download" disabled>Save URLs as text</button>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <details>
+        <summary>Where do I find the file?</summary>
+        <p><a href="https://help.x.com/en/managing-your-account/how-to-download-your-x-archive" target="_blank" rel="noopener noreferrer">Request your archive from X ↗</a>. Unzip it on your own device. Look for <code>data/tweets.js</code> or a numbered file such as <code>tweets-part1.js</code>. Scan each part separately.</p>
+      </details>
+      <details>
+        <summary>What gets selected?</summary>
+        <p>We look for simple USD reports, choose the earliest qualifying post per UTC day in this file and skip repeated levels, known post IDs, days already checked for this account and obvious forecasts. This is a shortlist. A reviewer still needs to verify each post and market reading. Keep both hits and misses.</p>
+      </details>
+      <details>
+        <summary>What stays private?</summary>
+        <p>Files and excerpts stay in this tab. Closing the page clears the scan. The file can contain old posts that are now private, deleted or under a different handle. Check each original before sharing. The next screen accepts only the URLs you select.</p>
+      </details>
+    </div>
+  </main>
+</body>
+</html>

@@ -84,7 +84,7 @@ export class CoinGecko {
     return this.cfg.apiKey && (this.cfg.plan ?? "pro") === "pro" ? PRO_BASE : PUBLIC_BASE;
   }
 
-  private get(label: string, path: string): Promise<CallRecord> {
+  private get(label: string, path: string, maxAttempts = 2): Promise<CallRecord> {
     const plan = this.cfg.plan ?? "pro";
     const headers: Record<string, string> = {};
     let auth: CallRecord["auth"] = "none";
@@ -92,7 +92,7 @@ export class CoinGecko {
       headers[plan === "pro" ? "x-cg-pro-api-key" : "x-cg-demo-api-key"] = this.cfg.apiKey;
       auth = plan === "pro" ? "coingecko-pro-key" : "coingecko-demo-key";
     }
-    return this.ledger.request({ kind: "coingecko", label, method: "GET", url: this.base() + path, headers, auth, maxAttempts: 2, backoffMs: 4000 });
+    return this.ledger.request({ kind: "coingecko", label, method: "GET", url: this.base() + path, headers, auth, maxAttempts, backoffMs: 4000 });
   }
 
   /** Ticker -> coin id. Picks the best-ranked coin with that exact symbol; reports when the choice is unclear. */
@@ -127,6 +127,11 @@ export class CoinGecko {
     const rec = await this.get(`history ${id}`, `/coins/${encodeURIComponent(id)}/market_chart/range?vs_currency=usd&from=${from}&to=${to}`);
     if (!rec.ok) return undefined;
     return parseHistory(rec.response, rec, postedAt);
+  }
+
+  /** A single user-requested look at later prices. The spot history parser discards those. */
+  forecastPrices(id: string, from: number, to: number): Promise<CallRecord> {
+    return this.get(`forecast ${id}`, `/coins/${encodeURIComponent(id)}/market_chart/range?vs_currency=usd&from=${from}&to=${to}`, 1);
   }
 
   /** Total crypto market cap and its 24-hour move, now. */
@@ -284,4 +289,30 @@ export function parsePool(json: any, rec: CallRecord): Pool {
     out.poolCreatedAt = included[pi]?.attributes?.pool_created_at;
   }
   return out;
+}
+
+/** Provider observation, distinct from the time the HTTP request was made.
+ * Derived changes use the more recent endpoint of the two observations. */
+export function observationTime(figure: Fig, calls: CallRecord[]): string | undefined {
+  let latest = -Infinity;
+  for (const source of figure.refs) {
+    if (source.kind !== "call") continue;
+    const call = calls[source.call - 1];
+    if (!call?.ok || call.kind !== "coingecko") continue;
+    const body = call.response as any;
+    const spot = /^\[(\d+)\]\./.exec(source.path);
+    const series = /^(prices|market_caps|total_volumes|market_cap_chart\.market_cap)\[(\d+)\]\[1\]$/.exec(source.path);
+    let ms: number | undefined;
+    if (call.label === "markets" && spot) {
+      const time = body?.[Number(spot[1])]?.last_updated;
+      if (typeof time === "string" && /^\d{4}-\d\d-\d\dT/.test(time)) ms = Date.parse(time);
+    } else if (call.label === "global market" && Number.isFinite(body?.data?.updated_at)) {
+      ms = body.data.updated_at * 1000;
+    } else if (series) {
+      const rows = series[1] === "market_cap_chart.market_cap" ? body?.market_cap_chart?.market_cap : body?.[series[1]];
+      ms = rows?.[Number(series[2])]?.[0];
+    }
+    if (typeof ms === "number" && Number.isFinite(ms) && ms > 0 && ms < 8.64e15) latest = Math.max(latest, ms);
+  }
+  return Number.isFinite(latest) ? new Date(latest).toISOString() : undefined;
 }
