@@ -14,6 +14,7 @@
     "publisher": "bun run scripts/publisher.ts",
     "review:markets": "bun run scripts/review-markets.ts",
     "review:proof": "bun run scripts/review-proof.ts",
+    "review:sampled": "bun run scripts/sampled-review.ts",
     "review:form": "bun run scripts/review-form.ts",
     "bench:growth": "bun run scripts/bench-growth.ts",
     "growth": "bun run scripts/build-radar-roster.ts",
