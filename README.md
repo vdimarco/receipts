@@ -1,7 +1,7 @@
 # Receipts
 
 <!-- current-sample -->
-**582 accounts tracked · 2,083 posts scanned · 1,306 checked · 45 ranked**
+**582 accounts tracked · 2,086 posts scanned · 1,309 checked · 45 ranked**
 
 Current sample as of 18 Dec 2026. The January 2022 feeds are separate.
 <!-- /current-sample -->
