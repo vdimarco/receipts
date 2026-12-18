@@ -82,7 +82,9 @@ async function run() {
     assert(await el("start").isVisible());
     assert(await el("results").isHidden());
     await shot("archive-desktop");
-    await page.locator("summary",{hasText:"Let your AI agent"}).click();
+    // Copying the agent prompt is the first action in the panel.
+    assert.equal(await page.locator(".panel button:visible, .panel input:visible, .panel a:visible").first().getAttribute("id"),"copy-agent");
+    await page.locator("summary",{hasText:"Read the prompt"}).click();
     assert.match(await el("agent-prompt").innerText(),/Never type my password[\s\S]*archive\.html[\s\S]*not approved/);
     await el("copy-agent").click();
     await el("copy-status").filter({hasText:/Copied|Copy it by hand/}).waitFor();

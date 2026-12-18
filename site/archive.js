@@ -207,6 +207,7 @@
       $("copy-status").textContent = "Copied. Paste it into your agent.";
     } catch {
       // Clipboard can be blocked; select the text so it can be copied by hand.
+      $("agent-read").open = true;
       getSelection().selectAllChildren($("agent-prompt"));
       $("copy-status").textContent = "Text selected. Copy it by hand.";
     }
