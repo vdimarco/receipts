@@ -129,25 +129,31 @@
     const details = el("details", undefined, "figures");
     const time = iso => iso.slice(11, 16) + " UTC";
     details.append(el("summary", "View figures"));
-    details.append(el("p", "Posted at " + time(post.postedAt) + (historical ? " · Coinbase BTC-USD" : " · CoinGecko observations")));
+    // Binance minute readings are USDT closes, never shown as dollars.
+    const binance = c => !historical && typeof c.source === "string" &&
+      c.source.startsWith("https://data.binance.vision/data/spot/daily/klines/");
+    details.append(el("p", "Posted at " + time(post.postedAt) + (historical ? " · Coinbase BTC-USD" :
+      post.checks.some(binance) ? " · CoinGecko and Binance observations" : " · CoinGecko observations")));
     for (const c of post.checks) {
       const change = c.kind === "change";
       const label = change ? c.window + " move" : c.kind === "market_cap" ? "market cap" : c.kind === "volume" ? "24h volume" : "price";
-      const amount = n => {
+      const amount = (n, usdt) => {
         const digits = n.toLocaleString("en-US", { maximumFractionDigits: Math.abs(n) < 1 ? 5 : 2 });
-        return change ? digits + "%" : "$" + digits;
+        return change ? digits + "%" : usdt ? digits + " USDT" : "$" + digits;
       };
       const line = el("p");
       const direction = c.cmp === "gte" ? "above " : c.cmp === "lte" ? "below " : "";
       line.append(el("strong", c.token + " " + label + " · " + (c.match ? "Held" : "Miss"), c.match ? "pass" : "fail"));
       const stamp = c.at.slice(0, 10) === post.date ? time(c.at) : c.at.slice(0, 10) + " " + time(c.at);
       line.append(el("span", "Claimed " + direction + amount(c.value) + (c.shorthand ? " (USD assumed)" : "")),
-        el("span", "Observed " + amount(c.actual) + " at " + stamp));
+        el("span", "Observed " + amount(c.actual, binance(c)) + " at " + stamp));
       if (c.match && ((c.cmp === "gte" && c.actual < c.value) || (c.cmp === "lte" && c.actual > c.value))) {
         line.append(el("small", "Passed within tolerance. This reading did not cross the stated threshold."));
       }
       if (historical) line.append(link("Inspect minute candles", c.source));
       else if (c.source?.startsWith("https://api.coingecko.com/api/v3/coins/")) line.append(link("Inspect market chart", c.source));
+      else if (binance(c)) line.append(link("Download minute archive", c.source),
+        el("small", "Counted only if the verdict holds anywhere within 2% of this USDT close."));
       if (c.reviewed) line.append(el("small", "Claim identified during review"));
       details.append(line);
     }

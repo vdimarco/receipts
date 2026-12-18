@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { proveReview, replayPins, type ReviewProof } from "../src/review-proof.ts";
 import { inboxPath } from "../src/contributions.ts";
 import { loadMarkets } from "./review-markets.ts";
+import { isBinanceSource, replayBinanceCheck } from "../src/binance-review.ts";
 import { PUBLIC_BASE } from "../src/coingecko.ts";
 import { reviewSheet } from "../src/release.ts";
 import { coins } from "../src/review.ts";
@@ -30,21 +31,30 @@ export function reviewForm(rows: Rows, reserved: Set<string>, proof?: ReviewProo
       const { token, kind, cmp, window, value, actual, at, match } = c;
       const { url, fetchedAt, responseSha256 } = c.source;
       const prefix = PUBLIC_BASE + "/coins/" + coins.get(token) + "/market_chart/range?vs_currency=usd&from=";
+      const archive = isBinanceSource(url);
+      // An archive pin must name exactly the files for its minute. The public
+      // replay checks that, the pins and the stated rule in one place.
+      if (archive) {
+        try { replayBinanceCheck(c as Parameters<typeof replayBinanceCheck>[0], Date.parse(decisions[index].postedAt), Date.parse(row.checkedAt)); }
+        catch { throw new Error("Invalid market evidence or untrusted chart URL."); }
+      }
       if (!coins.has(token) || !["price", "market_cap", "volume", "change"].includes(kind) ||
           !["eq", "lte", "gte"].includes(cmp) || (window !== undefined && !["24h", "7d", "30d"].includes(window)) ||
           !Number.isFinite(value) || !Number.isFinite(actual) || typeof match !== "boolean" || !iso(at) || !iso(fetchedAt) ||
           typeof responseSha256 !== "string" || !/^[a-f0-9]{64}$/.test(responseSha256) ||
-          typeof url !== "string" || !url.startsWith(prefix) || !/^\d{10}&to=\d{10}$/.test(url.slice(prefix.length))) {
+          typeof url !== "string" || (!archive && (!url.startsWith(prefix) || !/^\d{10}&to=\d{10}$/.test(url.slice(prefix.length))))) {
         throw new Error("Invalid market evidence or untrusted chart URL.");
       }
-      const reading = { actual, at, match, fetchedAt, responseSha256 };
+      const basis = archive && c.basis ? { actual: c.basis.actual, url: c.basis.url, responseSha256: c.basis.responseSha256 } : undefined;
+      const reading = { actual, at, match, fetchedAt, responseSha256, ...(basis ? { basis } : {}) };
       if (!record) return reading;
       const f = record.figures[i];
       if (!f.replaySource || (f.status !== "exact" && f.status !== "corroborated")) return { ...reading, proof: "hold" };
       const source = f.replaySource;
       if (f.token !== token || f.kind !== kind || f.observedAt !== at || f.match !== match || f.actual !== actual ||
           !iso(source.fetchedAt) || !/^[a-f0-9]{64}$/.test(source.responseSha256) ||
-          !source.url.startsWith(prefix) || !/^\d{10}&to=\d{10}$/.test(source.url.slice(prefix.length))) {
+          (archive ? source.url !== url || source.responseSha256 !== responseSha256 :
+            !source.url.startsWith(prefix) || !/^\d{10}&to=\d{10}$/.test(source.url.slice(prefix.length)))) {
         throw new Error("Invalid replay source");
       }
       return { ...reading, proof:f.status, support: f.status === "corroborated" ?

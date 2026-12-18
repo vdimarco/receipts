@@ -31,6 +31,17 @@ The [Kaggle archive by kodamacodes](https://www.kaggle.com/datasets/kodamacodes/
 
 Download [feed posts](../site/feeds-posts.csv) and [feed figures](../site/feeds-figures.csv). Each figure links to its exact market window. Run `bun run build:leaderboard` and `bun test test/pilot.test.ts test/public-csv.test.ts test/feed-archive.test.ts` to recompute scores and verify the saved inputs offline. This reproduces the arithmetic. It does not fetch or reauthenticate historical posts.
 
+## Binance minute archive
+
+Community review can also read a price from [Binance's public spot kline archive](https://data.binance.vision/?prefix=data/spot/daily/klines/). It is free, needs no key, and Binance publishes a SHA-256 `CHECKSUM` beside every daily ZIP. Binance quotes USDT, not USD, so an archive reading counts only under this rule. Anything outside the rule falls back to the CoinGecko chart.
+
+1. The claim is a plain spot price (`eq`, `gte` or `lte`, no window) for BTC, ETH, SOL, XRP, BNB, DOGE, SUI, LINK or AVAX against its USDT pair. Market cap, volume and moves are never read from the archive. HYPE is excluded because Binance listed it late in 2026 and the archive cannot show the ticker names the same asset.
+2. The observation is the close of the last completed minute at or before the post, at most five minutes old. A 15:03:20 post uses the minute closing at 15:03:00 UTC. The day file that holds a minute is the UTC date of its open, so the minute closing at 00:00 belongs to the previous day.
+3. USDC/USDT closed within 0.5% of 1 in that same minute. The USDC/USDT file is pinned as `basis`. Without a near-peg reading the claim falls back.
+4. The verdict must be the same for every USD price within 2% of the USDT close, using the standard verifier tolerances. A close at 50,000 USDT settles a claim of 50,100 (held) or 56,000 (missed). It leaves 52,400 to CoinGecko, because a 2% basis gap could change that verdict. A miss also needs both ends of the band on the same side of the claimed value, and a price five times away from the claim is never settled.
+
+Each archive figure is pinned by the daily ZIP URL, its SHA-256 (equal to the published checksum), the fetch time and the minute used. The public build checks that the URLs name the right pair and day for that minute, that the minute fits the post, that the basis was near the peg and that the stated verdict follows from the rule. Anyone can download both ZIPs, check them against the published checksums and the pins, and repeat the reading. `reverifyBinanceCheck` in `src/binance-review.ts` does that from the bytes. A batch that uses the archive says so in its provenance: "Opt-in public links, reviewed against CoinGecko and the Binance minute archive".
+
 ## How new links reach review
 
 In Radar discovery, a new author counts once. With **Include watchlist posts** enabled, additional status IDs for unranked authors are kept locally even when the handle is known. Published progress comes only from the snapshot. Select **Contribute** on a post and confirm **Send link for review** to submit the public URL. The site accepts post URLs only. Ordinary checks and browsing history stay out of this inbox.

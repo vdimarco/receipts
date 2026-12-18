@@ -1,6 +1,7 @@
 // Offline boundary between untrusted suggestions and a public batch.
 // No X requests, paid providers, private post text or score-store mutations.
 import { createHash } from "node:crypto";
+import { COLLECTION, COLLECTION_WITH_BINANCE, isBinanceSource, replayBinanceCheck, type Basis } from "./binance-review.ts";
 import type { Claim, Window } from "./claims.ts";
 import { PUBLIC_BASE, type History } from "./coingecko.ts";
 import { fig } from "./fig.ts";
@@ -13,6 +14,8 @@ type Check = {
   token: string; kind: "price" | "market_cap" | "change" | "volume";
   cmp: "eq" | "lte" | "gte"; window?: Window; value: number; actual: number;
   at: string; match: boolean; source: { url: string; fetchedAt: string; responseSha256: string };
+  /** Binance readings only: the USDC/USDT minute that shows USDT was near its peg. */
+  basis?: Basis;
 };
 type Result = { url: string; outcome: string; checkedAt: string; checks: Check[] };
 const hash = (data: unknown) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
@@ -35,6 +38,8 @@ function candidate(row: Result) {
 }
 
 function replay(c: Check, posted: number, checked: number) {
+  if (isBinanceSource(c.source?.url)) return replayBinanceCheck(c, posted, checked);
+  if (c.basis !== undefined) throw new Error("Bad market source");
   const { token, kind, cmp, window, value, actual, at } = c;
   const coin = coins.get(token);
   const age = posted - timestamp(at);
@@ -124,8 +129,10 @@ export function stage(results: Result[], decisions: ReturnType<typeof reviewShee
     groups.set(key, group);
   }
   if (!groups.size) throw new Error("No approved posts");
-  return { checkedAt: now.toISOString(), provenance: { collection: "Opt-in public links, reviewed against CoinGecko",
-    reviewed: rows.length, excluded: rows.length - seen.size }, accounts: [...groups.values()] };
+  const accounts = [...groups.values()];
+  const archive = accounts.some(a => a.posts.some(p => p.checks.some(c => "basis" in c)));
+  return { checkedAt: now.toISOString(), provenance: { collection: archive ? COLLECTION_WITH_BINANCE : COLLECTION,
+    reviewed: rows.length, excluded: rows.length - seen.size }, accounts };
 }
 
 export { replay as replayCommunityCheck };

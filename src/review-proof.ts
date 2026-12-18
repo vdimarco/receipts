@@ -2,6 +2,9 @@
 // decisions or the queue. A different chart can corroborate a value but
 // cannot authenticate a missing original response.
 import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import { parseChecksum } from "./binance-archive.ts";
+import { BinanceDays, isBinanceSource, reverifyBinanceCheck } from "./binance-review.ts";
 import { postedFromId } from "./grade.ts";
 import { PUBLIC_BASE } from "./coingecko.ts";
 import type { CallRecord } from "./ledger.ts";
@@ -12,6 +15,7 @@ import { archivedComparison, coins, compare } from "./review.ts";
 type Rows = Parameters<typeof reviewSheet>[0];
 type Reading = Rows[number]["checks"][number];
 type Current = { handle: string; checked: number; evidence: string };
+const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 export function proveReview(path: string, input: Rows, library: MarketLibrary | undefined,
                             reserved: Set<string>, now = Date.now()) {
@@ -43,7 +47,33 @@ export function proveReview(path: string, input: Rows, library: MarketLibrary | 
       entries.push(i+1);
       days.set(key, entries);
     }
+    // Archive readings replay from the day files kept beside the inbox, read
+    // only. A file that is gone or differs from its pin holds the post.
+    const store = BinanceDays.besideInbox(path);
+    function archived(c: Reading, date: Date) {
+      let status: "exact" | "missing" | "invalid" | "mismatch" = "mismatch";
+      let result: ReturnType<typeof reverifyBinanceCheck> | undefined;
+      const pins = c.basis ? [c.source, c.basis] : [];
+      const files = new Map(pins.map(pin => [pin.url, store.files(pin.url)] as const));
+      if (pins.length && [...files.values()].some(f => !f)) status = "missing";
+      else if (pins.some(pin => {
+        const f = files.get(pin.url)!;
+        const name = pin.url.slice(pin.url.lastIndexOf("/") + 1);
+        try { return sha256(f.zip) !== pin.responseSha256 || parseChecksum(f.checksum, name) !== pin.responseSha256; }
+        catch { return true; }
+      })) status = "invalid";
+      else if (pins.length) {
+        try {
+          result = reverifyBinanceCheck(c as Parameters<typeof reverifyBinanceCheck>[0], +date, url => files.get(url)!);
+          status = "exact";
+        } catch { /* a different reading from the same bytes */ }
+      }
+      totals[status]++;
+      return { status, token:c.token, kind:c.kind, originalSha256:c.source.responseSha256,
+        replaySource: result ? c.source : undefined, observedAt:result?.at, actual:result?.actual, match:result?.match };
+    }
     function proof(c: Reading, date: Date) {
+      if (isBinanceSource(c.source.url)) return archived(c, date);
       const key = keyOf(c.source);
       if (!original.has(key)) {
         let rec = library?.records.get(key);
