@@ -4,6 +4,11 @@ import { keyOf, validateChart } from "./market-library.ts";
 
 export const MAX_READS = 60;
 const maxCharts = 12;
+// Binance archive days come from a public CDN and each serves every post about
+// that pair on that date. A separate budget keeps those downloads bounded.
+export const MAX_ARCHIVE_DAYS = 120;
+const limits = { read: MAX_READS, chart: maxCharts, archive: MAX_ARCHIVE_DAYS };
+export type Budget = keyof typeof limits;
 const hour = 3_600_000;
 
 // A full request has 31 prior days plus the seven days of this ISO week.
@@ -31,18 +36,18 @@ export class ReviewCache {
     const count = db.query<{ n: number; oldest: number }, [string]>(
       "SELECT count(*) AS n,min(started) AS oldest FROM review_requests WHERE kind=?");
     const insert = db.query("INSERT INTO review_requests(kind,started) VALUES (?,?)");
-    this.reserve = db.transaction((kind: "read" | "chart", now: number) => {
+    this.reserve = db.transaction((kind: Budget, now: number) => {
       db.query("DELETE FROM review_requests WHERE started<=?").run(now - hour);
       if (this.throttled(now)) return Infinity;
       const { n, oldest } = count.get(kind)!;
-      if (n >= (kind === "read" ? MAX_READS : maxCharts)) return oldest + hour - now;
+      if (n >= limits[kind]) return oldest + hour - now;
       insert.run(kind, now);
       return 0;
     });
   }
 
   // Zero reserves a slot. A positive delay means no slot was taken.
-  reserveOrWait(kind: "read" | "chart", now: number) { return this.reserve.immediate(kind, now); }
+  reserveOrWait(kind: Budget, now: number) { return this.reserve.immediate(kind, now); }
   throttle(now: number) {
     this.db.query("INSERT INTO review_requests(kind,started) VALUES ('throttle',?)").run(now);
   }

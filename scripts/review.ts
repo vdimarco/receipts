@@ -14,7 +14,10 @@ export function openReview(path: string, signal: AbortSignal) {
   const forecasts = JSON.parse(readFileSync("examples/forecast-observations.json", "utf8"));
   for (const row of forecasts.checks) published.add(row.id);
   const progress = new Map(accounts.map(a => [a.handle.toLowerCase(), a.checked]));
-  return new ReviewQueue({ path, signal, published, progress, library: loadMarkets(path) });
+  // Binance's free minute archive settles clear price claims without a chart
+  // request. RECEIPTS_BINANCE_ARCHIVE=off restores the CoinGecko-only path.
+  const binance = process.env.RECEIPTS_BINANCE_ARCHIVE !== "off";
+  return new ReviewQueue({ path, signal, published, progress, library: loadMarkets(path), binance });
 }
 
 export function importLinks(contents: string) {

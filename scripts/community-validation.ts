@@ -1,26 +1,37 @@
 // Only the sanitized stage output belongs in a community manifest. Validate
 // the public records independently of their group label. No inbox or operator
 // decisions should be needed to reproduce public counts and arithmetic.
+import { COLLECTION, COLLECTION_WITH_BINANCE, isBinanceSource } from "../src/binance-review.ts";
 import { postedFromId } from "../src/grade.ts";
 import { keyOf, type MarketPin } from "../src/market-library.ts";
 import { replayCommunityCheck, type stage } from "../src/release.ts";
 import { parseStatusUrl, validHandle } from "../src/scores.ts";
 
 type Batch = ReturnType<typeof stage>;
-type Figure = ReturnType<typeof replayCommunityCheck> & { corroboration?: MarketPin };
+type Figure = ReturnType<typeof replayCommunityCheck> & { corroboration?: MarketPin; basis?: unknown };
+type Input = Parameters<typeof replayCommunityCheck>[0];
 
 function fields(value: unknown, allowed: string[]) {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
       Object.keys(value).some(k => !allowed.includes(k))) throw new Error("Unexpected community batch fields");
 }
 
-function checkFigure(c: Figure, posted: number, checked: number) {
+/** True when the figure was read from the Binance archive. */
+function checkFigure(c: Figure, posted: number, checked: number): boolean {
   fields(c, ["token", "kind", "cmp", "window", "value", "actual", "at", "match", "reviewed",
-    "source", "fetchedAt", "responseSha256", "corroboration"]);
+    "source", "fetchedAt", "responseSha256", "corroboration", "basis"]);
   if (c.reviewed !== true || typeof c.at !== "string") throw new Error("Unreviewed or incomplete community figure");
   const original = { url: c.source, fetchedAt: c.fetchedAt, responseSha256: c.responseSha256 };
+  if (isBinanceSource(c.source)) {
+    // A pinned public archive file replaces both the chart range and any
+    // corroborating chart. Anyone can download it and repeat the reading.
+    fields(c.basis, ["url", "fetchedAt", "responseSha256", "actual"]);
+    if (c.corroboration !== undefined) throw new Error("Unexpected corroboration for an archive reading");
+    replayCommunityCheck({ ...c, source: original } as Input, posted, checked);
+    return true;
+  }
   function validate(source: MarketPin) {
-    replayCommunityCheck({ ...c, source }, posted, checked);
+    replayCommunityCheck({ ...c, source } as Input, posted, checked);
     const params = new URL(source.url).searchParams;
     const span = Number(params.get("to")) - Number(params.get("from"));
     if (span <= 0 || span > 90 * 86400) throw new Error("Invalid community chart range");
@@ -31,6 +42,7 @@ function checkFigure(c: Figure, posted: number, checked: number) {
     validate(c.corroboration);
     if (keyOf(c.corroboration) === keyOf(original)) throw new Error("Duplicate corroborating chart");
   }
+  return false;
 }
 
 export function validateCommunityBatch(input: unknown, reserved: ReadonlySet<string>, now = Date.now()): Batch {
@@ -42,12 +54,13 @@ export function validateCommunityBatch(input: unknown, reserved: ReadonlySet<str
       !Array.isArray(accounts) || !accounts.length) throw new Error("Invalid community batch");
   fields(provenance, ["collection", "reviewed", "excluded"]);
   const { collection, reviewed, excluded } = provenance;
-  if (collection !== "Opt-in public links, reviewed against CoinGecko" ||
+  if ((collection !== COLLECTION && collection !== COLLECTION_WITH_BINANCE) ||
       !Number.isSafeInteger(reviewed) || !Number.isSafeInteger(excluded) || excluded < 0) {
     throw new Error("Invalid community provenance");
   }
   const handles = new Set<string>();
   const ids = new Set<string>();
+  let archive = false;
   for (const account of accounts) {
     fields(account, ["handle", "name", "group", "posts"]);
     const { handle, name, group, posts } = account;
@@ -64,11 +77,13 @@ export function validateCommunityBatch(input: unknown, reserved: ReadonlySet<str
       ids.add(key);
       days.add(postedAt.slice(0, 10));
       if (!Array.isArray(checks) || !checks.length || checks.length > 12) throw new Error("Missing or invalid community evidence");
-      for (const c of checks) checkFigure(c, Date.parse(postedAt), checked);
+      for (const c of checks) if (checkFigure(c, Date.parse(postedAt), checked)) archive = true;
       if (held !== checks.filter(c => c.match).length || off !== checks.length - held ||
           olderData !== 0 || unknown !== 0 || opinion !== 0) throw new Error("Inconsistent community counts");
     }
   }
   if (ids.size !== reviewed - excluded) throw new Error("Inconsistent community review totals");
+  // The label must say which sources the batch actually used.
+  if (collection !== (archive ? COLLECTION_WITH_BINANCE : COLLECTION)) throw new Error("Invalid community provenance");
   return batch;
 }

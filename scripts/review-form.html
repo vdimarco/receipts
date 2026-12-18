@@ -213,7 +213,9 @@
         const verdict = !r.match ? "Outside tolerance" : margin ? "Within tolerance only" : "Within tolerance";
         li.append(node("p", amount(r.actual) + " · " + verdict, r.match ? "match" : "off"));
         li.append(node("p", "Observation " + r.at + " · Retrieved " + r.fetchedAt, "small"));
-        const chart = node("a", "Open CoinGecko chart data ↗");
+        if (r.basis) li.append(node("p", "Binance USDT close of the minute ending " + r.at + ". USDC/USDT was " +
+          String(r.basis.actual) + ". The verdict is the same anywhere within 2% of this close.", "small"));
+        const chart = node("a", r.basis ? "Download the Binance minute archive ↗" : "Open CoinGecko chart data ↗");
         chart.href = c.chart;
         chart.target = "_blank";
         chart.rel = "noopener noreferrer";

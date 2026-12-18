@@ -2,6 +2,7 @@
 // raw post text, or automatic updates to either leaderboard.
 import { Database } from "bun:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
+import { BinanceDays, binanceReading, dayFor, GUARD_PAIR, PAIRS, type StoredDay } from "./binance-review.ts";
 import { FORECAST_OR_HISTORY, TRANSIENT_LEVEL, parseClaims, type Claim } from "./claims.ts";
 import { parseHistory, PUBLIC_BASE } from "./coingecko.ts";
 import { postedFromId } from "./grade.ts";
@@ -92,7 +93,11 @@ type Options = {
   library?: MarketLibrary;
   path: string; signal: AbortSignal; published: Set<string>; progress: Map<string, number>;
   deps?: Deps; read?: typeof publicPost;
+  /** Try Binance's public minute archive for price claims before spending a CoinGecko chart. */
+  binance?: boolean;
 };
+
+export type ReviewCheck = NonNullable<ReturnType<typeof compare>> | NonNullable<ReturnType<typeof binanceReading>>;
 
 type Suggestion = {
   id: string; handle: string; received: number;
@@ -169,9 +174,11 @@ function selectBatch(rows: Suggestion[], progress: Map<string, number>) {
 export class ReviewQueue {
   private readonly db: Database;
   private readonly cache: ReviewCache;
+  private readonly days?: BinanceDays;
   private running = false;
-  private lastPass = { cacheHits: 0, throttled: false };
+  private lastPass: { cacheHits: number; throttled: boolean; archiveReadings?: number } = { cacheHits: 0, throttled: false };
   constructor(private readonly opts: Options) {
+    if (opts.binance) this.days = BinanceDays.besideInbox(opts.path);
     this.db = new Database(opts.path, { strict: true });
     this.db.exec(`
       PRAGMA busy_timeout = 1000;
@@ -283,13 +290,42 @@ export class ReviewQueue {
       ...init, credentials: "omit", redirect: "error",
       signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
     })) as typeof fetch });
-    let considered = 0, ready = 0, requests = 0, cacheHits = 0;
+    let considered = 0, ready = 0, requests = 0, cacheHits = 0, archiveReadings = 0, downloads = 0;
+    // One verified file per pair and UTC day serves every post in this pass.
+    // Missing, unpublished, failed or over-budget days fall back to CoinGecko.
+    const days = new Map<string, StoredDay | undefined>();
+    const archiveFetch = (url: string) => deps.fetch(url, { credentials: "omit", redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) });
+    const loadDay = async (store: BinanceDays, pair: string, date: string) => {
+      const key = pair + "/" + date;
+      if (days.has(key)) return days.get(key);
+      const time = deps.now().getTime();
+      let found = store.load(pair, date, time);
+      // Binance publishes a day only after it ends. Never wait on the budget.
+      if (!found && Date.parse(date) + day <= time && !signal.aborted &&
+          this.cache.reserveOrWait("archive", time) === 0) {
+        if (downloads++) await sleep(250);
+        const got = await store.download(pair, date, archiveFetch, deps.now().getTime());
+        if (typeof got !== "string") found = got;
+      }
+      days.set(key, found);
+      return found;
+    };
+    const binance = async (claim: AssetClaim, posted: number) => {
+      const pair = PAIRS.get(claim.token.ref);
+      if (!this.days || !pair || claim.kind !== "price") return;
+      const date = dayFor(posted);
+      const quote = await loadDay(this.days, pair, date);
+      const guard = quote && await loadDay(this.days, GUARD_PAIR, date);
+      return quote && guard ? binanceReading(claim, [quote, guard], posted) : undefined;
+    };
+    this.days?.expire(now);
     batch: for (const row of incoming) {
       if (considered) await sleep(1250);
       if (!await reserve("read")) break;
       considered++;
       let outcome = "unscored";
-      const checks: NonNullable<ReturnType<typeof compare>>[] = [];
+      const checks: ReviewCheck[] = [];
       let stop = false;
       try {
         const post = await read("https://x.com/" + row.handle + "/status/" + row.id, (url, init) => deps.fetch(url, {
@@ -309,17 +345,28 @@ export class ReviewQueue {
           let rec = charts.get(url);
           if (!rec) {
             rec = this.cache.get(url, now);
-            if (rec) cacheHits++;
-            else {
-              // An exhausted budget is not a provider failure. Leave the
-              // entire post pending, including any figures already checked.
-              if (requests) await sleep(3000);
-              if (!await reserve("chart")) break batch;
-              requests++;
-              rec = await ledger.request({ kind: "coingecko", method: "GET", label: "review",
-                auth: "none", url, maxAttempts: 1 });
-              this.cache.put(rec, deps.now().getTime());
+            if (rec) {
+              cacheHits++;
+              charts.set(url, rec);
             }
+          }
+          if (!rec) {
+            // A chart already in hand costs nothing. Otherwise a decisive
+            // archive reading saves one of the twelve hourly chart requests.
+            const reading = await binance(claim, date.getTime());
+            if (reading) {
+              checks.push(reading);
+              archiveReadings++;
+              continue;
+            }
+            // An exhausted budget is not a provider failure. Leave the
+            // entire post pending, including any figures already checked.
+            if (requests) await sleep(3000);
+            if (!await reserve("chart")) break batch;
+            requests++;
+            rec = await ledger.request({ kind: "coingecko", method: "GET", label: "review",
+              auth: "none", url, maxAttempts: 1 });
+            this.cache.put(rec, deps.now().getTime());
             charts.set(url, rec);
           }
           if (!rec.ok) { outcome = "retry"; stop = rec.status === 429; break; }
@@ -342,7 +389,8 @@ export class ReviewQueue {
       if (saved.changes && outcome === "review") ready++;
       if (stop) { this.cache.throttle(deps.now().getTime()); break; }
     }
-    this.lastPass = { cacheHits, throttled: this.cache.throttled(deps.now().getTime()) };
+    this.lastPass = { cacheHits, throttled: this.cache.throttled(deps.now().getTime()),
+      ...(this.days ? { archiveReadings } : {}) };
     return { considered, ready, charts: requests };
   }
 }
