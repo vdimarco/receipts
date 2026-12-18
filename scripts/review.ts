@@ -1,8 +1,7 @@
-import { ContributionInbox, inboxPath } from "../src/contributions.ts";
+import { ContributionInbox, inboxPath, INTAKE_SOURCES, validIntakeSource } from "../src/contributions.ts";
 import { loadMarkets } from "./review-markets.ts";
 import { ReviewQueue } from "../src/review.ts";
 import { leaderboardSnapshot } from "./build-leaderboard.ts";
-import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 
 export function openReview(path: string, signal: AbortSignal) {
@@ -30,7 +29,8 @@ export function importLinks(contents: string) {
 
 // Operator only. The public submit route deliberately never reveals whether a
 // status ID was already present. Keep that detail local and return counts only.
-export function importReport(inbox: ContributionInbox, path: string, links: string[], now = Date.now()) {
+export function importReport(inbox: ContributionInbox, _path: string, links: string[], now = Date.now(), source?: string) {
+  if (source !== undefined && !validIntakeSource(source)) throw new Error("Invalid intake source");
   const counts = { links: links.length, accepted: 0, duplicates: 0, invalid: 0, profiles: 0, conflicts: 0, full: 0 };
   const groups = new Map<string, { urls: Map<string, string>; count: number }>();
   for (const raw of links) {
@@ -46,38 +46,31 @@ export function importReport(inbox: ContributionInbox, path: string, links: stri
     groups.set(id, group);
   }
   inbox.expire(now);
-  const db = new Database(path, { readonly: true, strict: true });
-  try {
-    const lookup = db.query<{ handle: string | null }, [string]>("SELECT handle FROM suggestions WHERE id=?");
-    for (const [id, { urls, count }] of groups) {
-      const prior = lookup.get(id);
-      const [first, other] = urls.values();
-      const result = inbox.submit(first, now);
-      if (result === "invalid") { counts.invalid += count; continue; }
-      if (result === "full" && !prior) { counts.full += count; continue; }
-      // A second attribution quarantines the ID, including its earlier checks.
-      // The inbox still applies quarantine when it cannot accept another ID.
-      if (other) inbox.submit(other, now);
-      if (!lookup.get(id)?.handle) { counts.conflicts += count; continue; }
-      const added = prior ? 0 : 1;
-      counts.accepted += added;
-      counts.duplicates += count - added;
-    }
-  } finally { db.close(); }
+  for (const { urls, count } of groups.values()) {
+    const [first, other] = urls.values();
+    const result = inbox.importLink(first, other, now, source);
+    if (result === "invalid") { counts.invalid += count; continue; }
+    if (result === "full") { counts.full += count; continue; }
+    if (result === "conflict") { counts.conflicts += count; continue; }
+    const added = result === "accepted" ? 1 : 0;
+    counts.accepted += added;
+    counts.duplicates += count - added;
+  }
   return { ...counts, skipped: counts.links - counts.accepted };
 }
 
 if (import.meta.main) {
-  const [action, input, ...extra] = Bun.argv.slice(2);
+  const [action, input, source, ...extra] = Bun.argv.slice(2);
   const path = inboxPath(process.env);
-  if (!path || extra.length || (action === "import" ? !input : !!input || !["run", "status", "export"].includes(action))) {
-    throw new Error("Usage: bun run review import public-links.txt | run | status | export");
+  if (!path || extra.length || (action === "import" ? !input || (source !== undefined && !validIntakeSource(source)) :
+      input !== undefined || !["run", "status", "export"].includes(action))) {
+    throw new Error("Usage: bun run review import public-links.txt [" + INTAKE_SOURCES.join("|") + "] | run | status | export");
   }
   const inbox = new ContributionInbox(path);
   try {
     if (action === "import") {
       const links = importLinks(readFileSync(input, "utf8"));
-      console.log(JSON.stringify(importReport(inbox, path, links)));
+      console.log(JSON.stringify(importReport(inbox, path, links, Date.now(), source)));
     } else {
       const queue = openReview(path, new AbortController().signal);
       try {

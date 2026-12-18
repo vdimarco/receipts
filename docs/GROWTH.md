@@ -157,7 +157,7 @@ bun run build:leaderboard
 bun run growth
 python3 scripts/package-extension.py
 bun test
-python3 -B -m unittest discover -s test -p test_review_hourly.py
+python3 -B -m unittest discover -s test -p 'test_*.py'
 bun run typecheck
 bun run demo
 bun run test:browser

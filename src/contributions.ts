@@ -9,6 +9,10 @@ import { parseStatusUrl } from "./scores.ts";
 const retention = 30 * 86_400_000;
 const canonical = (handle: string, id: string) => "https://x.com/" + handle + "/status/" + id;
 export const MAX_CONTRIBUTIONS = 25;
+export const INTAKE_SOURCES = ["radar", "extension", "archive", "publisher", "directory", "other", "unknown"] as const;
+export function validIntakeSource(value: unknown): value is typeof INTAKE_SOURCES[number] {
+  return INTAKE_SOURCES.some(source => source === value);
+}
 
 export function inboxPath(env: Record<string, string | undefined>) {
   const mount = env.RAILWAY_VOLUME_MOUNT_PATH;
@@ -20,6 +24,7 @@ export function inboxPath(env: Record<string, string | undefined>) {
 export class ContributionInbox {
   private readonly db: Database;
   private readonly accept;
+  private readonly recordImport;
 
   constructor(path: string, capacity = 50_000) {
     if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 50_000) throw new Error("Invalid inbox size");
@@ -32,6 +37,13 @@ export class ContributionInbox {
         id TEXT PRIMARY KEY, handle TEXT, received INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS received_order ON suggestions(received);
+      CREATE TABLE IF NOT EXISTS intake_sources (
+        id TEXT PRIMARY KEY, received INTEGER NOT NULL, source TEXT NOT NULL
+      );
+      CREATE TRIGGER IF NOT EXISTS expire_intake_sources AFTER DELETE ON suggestions
+        BEGIN DELETE FROM intake_sources WHERE id=old.id; END;
+      CREATE TRIGGER IF NOT EXISTS quarantine_intake_sources AFTER UPDATE OF handle ON suggestions WHEN new.handle IS NULL
+        BEGIN DELETE FROM intake_sources WHERE id=old.id; END;
     `);
     this.expire();
     const count = db.query<{ n: number }, []>("SELECT count(*) AS n FROM suggestions");
@@ -49,6 +61,30 @@ export class ContributionInbox {
       for (const row of rows) save.run(row.id, row.handle, now);
       return "accepted" as const;
     });
+    // Keep the operator's first-touch check, submission and optional source
+    // together under one write lock. Public submissions never pass a source.
+    const lookup = db.query<{ handle: string | null }, [string]>("SELECT handle FROM suggestions WHERE id=?");
+    const credit = db.query("INSERT INTO intake_sources(id,received,source) VALUES (?,?,?)");
+    this.recordImport = db.transaction((url: string, other: string | undefined, now: number, source?: string) => {
+      const status = parseStatusUrl(url);
+      if (!status || (other && parseStatusUrl(other)?.id !== status.id)) return "invalid" as const;
+      const { id } = status;
+      this.expire(now);
+      const prior = lookup.get(id);
+      const result = this.submit(url, now);
+      if (result === "invalid" || (result === "full" && !prior)) return result;
+      if (other) this.submit(other, now);
+      if (!lookup.get(id)?.handle) return "conflict" as const;
+      if (prior) return "duplicate" as const;
+      if (source !== undefined) credit.run(id, now, source);
+      return "accepted" as const;
+    });
+  }
+
+  // Local importer only. Unlabeled originals remain unknown on later imports.
+  importLink(url: string, other: string | undefined, now: number, source?: string) {
+    if (source !== undefined && !validIntakeSource(source)) throw new Error("Invalid intake source");
+    return this.recordImport.immediate(url, other, now, source);
   }
 
   submit(url: unknown, now = Date.now()) {

@@ -14,6 +14,11 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
+if __package__:
+    from . import scorecard
+else:
+    import scorecard
+
 ROOT = Path(__file__).resolve().parent.parent
 SERVICE = "https://receipts-audit-production.up.railway.app/api/review-status"
 
@@ -131,6 +136,14 @@ def _process(base, status_only, queue):
     # Read only explicit exports. Keep the same digest and timestamp cursor
     # as the initial desktop job so upgrades cannot replay old suggestions.
     if not status_only:
+        # Explicit operator labels only. A filename or a duplicate submission
+        # cannot establish where an inbox entry first came from.
+        labels = base / "sources.json"
+        sources = json.loads(labels.read_text()) if labels.exists() else {}
+        if not isinstance(sources, dict) or any(
+                not re.fullmatch(r"[0-9a-f]{64}", key) or label not in scorecard.SOURCES
+                for key, label in sources.items()):
+            raise ValueError("Invalid export digest or source in sources.json")
         for path in sorted(incoming.iterdir()):
             if path.is_symlink() or not path.is_file() or path.suffix not in (".txt", ".json"):
                 continue
@@ -138,7 +151,8 @@ def _process(base, status_only, queue):
                 raise ValueError("Split export larger than 2 MB: " + path.name)
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             if digest not in files:
-                stat = json.loads(call("scripts/review.ts", "import", str(path), queue=queue))
+                source = [sources[digest]] if digest in sources else []
+                stat = json.loads(call("scripts/review.ts", "import", str(path), *source, queue=queue))
                 for k in imports:
                     imports[k] += stat[k]
                 if not stat["full"]:
@@ -149,7 +163,7 @@ def _process(base, status_only, queue):
     snapshot = (ROOT / "site" / "coverage-data.js").read_text()
     data = json.loads(snapshot.split("const coverageData = ", 1)[1].strip().removesuffix(";"))
     progress = {k: data[k] for k in ("checked", "ranked", "direct", "tracked", "postsToGoal")}
-    result = {"imports": imported, "importCounts": imports, "local": local, "published": progress}
+    result = {"imports": imported, "importCounts": imports, "local": local, "workspace": progress}
     if status_only:
         return {**result, "hosted": hosted()}
     rows = [json.loads(s) for s in call("scripts/review.ts", "export", queue=queue).splitlines() if s]
@@ -222,6 +236,13 @@ def _process(base, status_only, queue):
     temp = statefile.with_suffix(".tmp")
     temp.write_text(json.dumps(state))
     temp.replace(statefile)
+    # One successful public observation per UTC day after explicit opt-in.
+    # Failure must never undo a completed import, form or cursor update.
+    if (base / "public-observations.json").is_file():
+        try:
+            result["scorecard"] = scorecard.observe(base, queue, daily=True)
+        except Exception as error:
+            result["scorecardError"] = "Public observation failed (" + type(error).__name__ + ")"
     # Hourly trend log has no URLs, author names, excerpts or visitor data.
     aggregate = {k:v for k,v in result.items() if k not in ("report", "links", "reviewForm", "proof")}
     with (base / "metrics.jsonl").open("a") as f:
@@ -237,5 +258,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     output = process(args.directory, args.status_only, args.queue)
     print(json.dumps(output))
-    if "hostedError" in output:
+    if "hostedError" in output or "scorecardError" in output:
         raise SystemExit(1)

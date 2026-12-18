@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -139,6 +140,74 @@ test("partial imports distinguish full from repeats, preserve conflicts and perm
     expect(reviewLinks(path, now).map(row => row.url)).toEqual([url(1)]);
     expect(importReport(inbox, path, [url(2)], now + 31 * 24 * hour)).toMatchObject({ accepted: 1, full: 0 });
   } finally { inbox.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("only first accepted local imports receive private source credit, scoped to the original receipt", () => {
+  const t = make();
+  const db = new Database(t.opts.path, { readonly:true });
+  const sources = () => db.query("SELECT id,received,source FROM intake_sources ORDER BY id").all();
+  try {
+    const add = (links:string[], source?:string) => importReport(t.inbox, t.opts.path, links, t.now, source);
+    const first = t.now;
+    t.submit(0);
+    add([url(1)]);
+    expect(add([url(0),url(1),url(2),url(2,"REPORTER")],"radar")).toMatchObject({accepted:1, duplicates:3});
+    t.tick(100);
+    expect(add([url(2)],"archive")).toMatchObject({accepted:0, duplicates:1});
+    expect(add([url(4),url(4,"other")],"directory")).toMatchObject({conflicts:2});
+    expect(sources()).toEqual([{id:idFor(2),received:first,source:"radar"}]);
+    t.submit(2,"conflict");
+    expect(sources()).toEqual([]);
+    expect(add([url(2)],"extension").conflicts).toBe(1);
+    add([url(5)],"publisher");
+    expect(sources()).toEqual([{id:idFor(5),received:t.now,source:"publisher"}]);
+    t.advance();
+    expect(sources()).toEqual([]);
+    expect(add([url(5)],"other").accepted).toBe(1);
+    expect(sources()).toEqual([{id:idFor(5),received:t.now,source:"other"}]);
+    expect(reviewLinks(t.opts.path,t.now)[0]).not.toHaveProperty("source");
+    expect(t.calls).toHaveLength(0);
+  } finally { db.close(); t.close(); }
+});
+
+test("a failed source write rolls back the new suggestion and invalid labels never write", () => {
+  const t = make();
+  const db = new Database(t.opts.path);
+  try {
+    for (const source of ["", "RADAR", "automatic", "/private/export.txt"]) {
+      expect(() => importReport(t.inbox,t.opts.path,[url(0)],t.now,source)).toThrow("Invalid intake source");
+    }
+    db.exec("CREATE TRIGGER reject_source BEFORE INSERT ON intake_sources BEGIN SELECT RAISE(ABORT,'fixture'); END");
+    expect(() => importReport(t.inbox,t.opts.path,[url(0)],t.now,"unknown")).toThrow("fixture");
+    expect(reviewLinks(t.opts.path,t.now)).toEqual([]);
+    expect(db.query("SELECT * FROM intake_sources").all()).toEqual([]);
+  } finally { db.close(); t.close(); }
+});
+
+test("only explicit CLI source labels are stored, never raw metadata or an inferred filename", () => {
+  const dir = mkdtempSync(join(tmpdir(), "receipts-source-cli-"));
+  try {
+    const file = join(dir,"radar.json");
+    const path = join(dir,"contributions.sqlite");
+    const run = (...args:string[]) => Bun.spawnSync([process.execPath,"--no-env-file","run","scripts/review.ts","import",file,...args], {
+      env:{RAILWAY_VOLUME_MOUNT_PATH:dir,BUN_CONFIG_NO_LOAD_ENV:"1"},
+    });
+    const id = BigInt(Date.now() - hour - 1288834974657) << 22n;
+    const link = "https://x.com/test/status/";
+    writeFileSync(file,JSON.stringify([{url:link+id,source:"extension"}]));
+    expect(run("typo").exitCode).not.toBe(0);
+    expect(run().exitCode).toBe(0);
+    writeFileSync(file,JSON.stringify([link+id, {url:link+(id+1n),source:"extension",text:"private"}]));
+    const result = run("archive");
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout.toString())).toMatchObject({accepted:1,duplicates:1});
+    expect(result.stdout.toString()).not.toMatch(/archive|private|radar|https/);
+    const db = new Database(path, { readonly:true });
+    try {
+      expect(db.query("SELECT id,source FROM intake_sources").all()).toEqual([{id:String(id+1n),source:"archive"}]);
+      expect(db.query("SELECT * FROM intake_sources").get()).toHaveProperty("received");
+    } finally { db.close(); }
+  } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
 test("hourly import command emits one JSON summary and uses the supplied private inbox", () => {
