@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <meta name="description" content="Find public price reports in your own X post archive. Screen locally, then choose individual links for Receipts to check.">
-  <title>Scan your X archive · Receipts</title>
+  <title>Find your X price posts · Receipts</title>
   <link rel="icon" href="brand.svg">
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="archive.css">
@@ -26,32 +26,36 @@
   <main>
     <div id="start">
       <div class="intro">
-        <div class="eyebrow"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0110 0v3M12 14v3"/></svg> On this device only</div>
-        <h1>Find the claims in <span>your X archive.</span></h1>
+        <div class="eyebrow"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0110 0v3M12 14v3"/></svg> You approve every link</div>
+        <h1>Find the claims in <span>your X posts.</span></h1>
         <p>Pick out the price reports you’ve posted over the last 364 days. Choose which public links to share for review.</p>
         <p class="rule">Ten checked posts qualify an account for a rank. Hits and misses both count.</p>
       </div>
       <div class="panel">
         <section id="agent" aria-labelledby="agent-title">
           <h2 id="agent-title">Let your AI agent do it</h2>
-          <p>Copy this prompt into an agent that can use a browser, such as Claude or ChatGPT. You sign in to X yourself and approve every link.</p>
+          <p>No archive needed. Your agent reads a few pages of your posts and replies, then gives you one link to review and send. It needs to use a browser where you’re signed in to X.</p>
           <button type="button" id="copy-agent" class="primary">Copy prompt for your agent <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M15 5V4a1 1 0 00-1-1H5a1 1 0 00-1 1v11a1 1 0 001 1h1"/></svg></button>
           <small id="copy-status" role="status"></small>
           <details id="agent-read">
             <summary>Read the prompt</summary>
-            <pre id="agent-prompt">Help me add my crypto price posts to Receipts, which checks posts on X against market data and ranks accounts by accuracy.
+            <pre id="agent-prompt">Help me add my crypto price posts to Receipts, which checks posts on X against market data and ranks accounts by accuracy. You do not need my X archive.
 
 1. Ask me for my X handle.
-2. Get my X archive. If I already have the .zip from X, ask me where it is saved. Never ask me to upload it to this chat. If not, open x.com/settings/download_your_data and let me sign in and confirm the request myself. Never type my password or codes. X notifies me when it is ready, often within a day. Then download the .zip.
-3. Open https://receipts-blush.vercel.app/archive.html, enter my handle, choose the .zip and press "Scan on this device". The scan runs on my device, and nothing is uploaded.
-4. Show me the candidate posts. Open each one on X and check that it is my own post, it is public now, and it states a price as a fact rather than a forecast. Keep posts where I was wrong as well as right.
-5. Tick only the posts I approve, tick the box confirming they are my own public posts, and press "Preview selected links". Submit them on the next page, at most 25 at a time.
-6. Tell me how many links you sent.
+2. In my signed-in browser, open this search with my handle in place of HANDLE:
+https://x.com/search?q=from%3AHANDLE%20(bitcoin%20OR%20btc%20OR%20ethereum%20OR%20eth%20OR%20solana%20OR%20sol%20OR%20xrp)&amp;f=live
+If search does not work, open https://x.com/HANDLE/with_replies instead. If X asks me to sign in, stop and let me do it. Never type my password or codes.
+3. Read the first few pages, up to about 100 posts and replies from the last 364 days. Read at a normal pace, and stop if X shows a limit or a warning.
+4. List every post of mine that states a coin's price, market cap, trading volume or percent move as a fact at that time, such as "Bitcoin falls below $60,000". Skip forecasts, targets, questions, ads, giveaways, reposts and quotes of other people. Include a reply only if it names the coin and the number by itself. Keep one post per day, the earliest. Do not check who was right, and never leave out a post because it looks wrong.
+5. For each one, copy its exact link from the post's timestamp. Never guess or build a link yourself.
+6. Show me the list with the date, text and link of each post. Then join the links with + signs, at most 25, into one address like this and give it to me:
+https://receipts-blush.vercel.app/live.html#batch=https://x.com/HANDLE/status/ID1+https://x.com/HANDLE/status/ID2
+7. Tell me to open that address, untick anything I do not want to share, and press Send. Do not press Send for me.
 
-Do not upload my archive anywhere, open my messages or other files, or submit any link I have not approved.</pre>
+Only read my public posts and replies. Do not open my messages, post anything or change any setting.</pre>
           </details>
         </section>
-        <h2 class="or">Or scan it yourself</h2>
+        <h2 class="or">Or scan your full archive</h2>
         <form id="scan" autocomplete="off">
           <label for="handle">Your X handle</label>
           <div class="handle"><span aria-hidden="true">@</span><input type="text" id="handle" required placeholder="yourhandle" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false"></div>

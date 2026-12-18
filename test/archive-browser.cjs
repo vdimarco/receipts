@@ -78,14 +78,14 @@ async function run() {
     await page.goto(origin+"/grow.html");
     await page.locator('a[href="archive.html"]').click();
     await page.waitForURL(origin+"/archive.html");
-    assert.match(await page.title(),/Scan your X archive/);
+    assert.match(await page.title(),/Find your X price posts/);
     assert(await el("start").isVisible());
     assert(await el("results").isHidden());
     await shot("archive-desktop");
     // Copying the agent prompt is the first action in the panel.
     assert.equal(await page.locator(".panel button:visible, .panel input:visible, .panel a:visible").first().getAttribute("id"),"copy-agent");
     await page.locator("summary",{hasText:"Read the prompt"}).click();
-    assert.match(await el("agent-prompt").innerText(),/Never type my password[\s\S]*archive\.html[\s\S]*not approved/);
+    assert.match(await el("agent-prompt").innerText(),/Never type my password[\s\S]*live\.html#batch=[\s\S]*Do not press Send for me/);
     await el("copy-agent").click();
     await el("copy-status").filter({hasText:/Copied|Copy it by hand/}).waitFor();
     assert(requests.every(([method,path])=>method==="GET" && !path.startsWith("api/")));
@@ -138,6 +138,15 @@ async function run() {
     await page.setViewportSize({width:360,height:800});
     await page.goto(origin+"/archive.html");
     await shot("archive-mobile");
+    // The address the agent prompt describes must open a preview and send nothing.
+    const sample = (await el("agent-prompt").textContent()).match(/live\.html#batch=\S+/)[0];
+    const recent = [2,3].map(d=>String(BigInt(Date.now()-d*86400000-1288834974657)<<22n));
+    await page.goto(origin+"/"+sample.replaceAll("HANDLE","Fixture_1").replace("ID1",recent[0]).replace("ID2",recent[1]));
+    await el("batch-review").waitFor();
+    assert.deepEqual(await page.locator("#batch-list a").evaluateAll(links=>links.map(a=>a.href)),
+      recent.map(id=>"https://x.com/Fixture_1/status/"+id));
+    assert.equal(writes.length,1);
+    await page.goto(origin+"/archive.html");
     await el("handle").fill("Fixture_1");
     await zipInput("twitter-archive.zip",[["data/direct-messages.js","PRIVATE_TEST_CONTENT"],["data/like.js","PRIVATE_LIKE"]]);
     await el("submit").click();
