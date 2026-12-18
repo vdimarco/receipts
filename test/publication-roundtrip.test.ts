@@ -49,7 +49,11 @@ test("two fixture releases cross ten posts, retain the miss and rebuild the publ
       expect((await queue.run())?.ready).toBe(10);
       const rows = queue.results(now).sort((a,b)=>a.url.localeCompare(b.url));
       for (const [index, part] of [rows.slice(0,9),rows.slice(9)].entries()) {
-        const stem = "community-20261218-0"+(index+1);
+        // Skip numbers already used by real batches in the manifest.
+        const used = new Set(prior);
+        let n = 1;
+        while (used.has("community-20261218-"+String(n).padStart(2,"0"))) n++;
+        const stem = "community-20261218-"+String(n).padStart(2,"0");
         const file = "examples/"+stem+"-counts.json";
         put("rows.jsonl",part.map(r=>JSON.stringify(r)).join("\n"));
         const decisions = reviewSheet(part,new Set()).map(d=>({...d,decision:"include",marketViewed:true,

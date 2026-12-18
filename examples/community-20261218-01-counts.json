@@ -1,0 +1,1370 @@
+{
+  "checkedAt": "2026-12-18T02:13:38.199Z",
+  "provenance": {
+    "collection": "Opt-in public links, reviewed against CoinGecko",
+    "reviewed": 49,
+    "excluded": 1
+  },
+  "accounts": [
+    {
+      "handle": "altcoindaily",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2132696751677264133",
+          "postedAt": "2026-12-15T04:38:23.846Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 45000,
+              "actual": 45157.33074319462,
+              "at": "2026-12-15T04:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "AshCrypto",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2010751863994585102",
+          "postedAt": "2026-01-12T16:32:56.996Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 92000,
+              "actual": 91660.59119941654,
+              "at": "2026-01-12T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2019508574813360303",
+          "postedAt": "2026-02-05T20:28:59.547Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 64000,
+              "actual": 65345.85278248323,
+              "at": "2026-02-05T20:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            },
+            {
+              "token": "ETH",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 1900,
+              "actual": 1931.5880210931325,
+              "at": "2026-02-05T20:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T17:00:57.958Z",
+              "responseSha256": "127e56e7120df76fdd094ec545046d8627628501732569d8229402774b545657"
+            }
+          ],
+          "held": 0,
+          "off": 2,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "BitcoinArchive",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2015458900359717216",
+          "postedAt": "2026-01-25T16:17:01.918Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 88000,
+              "actual": 88328.29170195299,
+              "at": "2026-01-25T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "BitcoinMagazine",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2026694695372378374",
+          "postedAt": "2026-02-25T16:24:04.200Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "eq",
+              "value": 68000,
+              "actual": 67497.20998714783,
+              "at": "2026-02-25T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "Borg_Cryptos",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2127691933073965389",
+          "postedAt": "2026-12-01T09:11:02.106Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 61000,
+              "actual": 60842.414337332266,
+              "at": "2026-12-01T09:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "BTCtreasuries",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2019827663800783202",
+          "postedAt": "2026-02-06T17:36:56.290Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 71000,
+              "actual": 69627.56527169625,
+              "at": "2026-02-06T17:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "CoinRaftar",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2026036499410788750",
+          "postedAt": "2026-02-23T20:48:38.054Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 64000,
+              "actual": 64329.32467405494,
+              "at": "2026-02-23T20:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "cryptodotnews",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2092118405797093766",
+          "postedAt": "2026-08-25T05:14:32.279Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 80000,
+              "actual": 80332.74384336048,
+              "at": "2026-08-25T05:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1784998571&to=1792515371",
+              "fetchedAt": "2026-12-15T16:58:01.899Z",
+              "responseSha256": "e57a9ecfc4e220377b5a70ad138041e8f4a4df0741e7d302e581a86fa44cfe94"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "cryptojack",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2022008398418469243",
+          "postedAt": "2026-02-12T18:02:23.939Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 66000,
+              "actual": 65504.3865093054,
+              "at": "2026-02-12T18:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "CryptoNewsHntrs",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2016247131741319471",
+          "postedAt": "2026-01-27T20:29:10.924Z",
+          "checks": [
+            {
+              "token": "ETH",
+              "kind": "price",
+              "cmp": "eq",
+              "value": 3000,
+              "actual": 2977.4879882178634,
+              "at": "2026-01-27T20:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T17:00:57.958Z",
+              "responseSha256": "127e56e7120df76fdd094ec545046d8627628501732569d8229402774b545657"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "CryptooIndia",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2036084217508139471",
+          "postedAt": "2026-03-23T14:14:40.726Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 71500,
+              "actual": 71524.60479172997,
+              "at": "2026-03-23T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2039179223336980842",
+          "postedAt": "2026-04-01T03:13:07.618Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 67000,
+              "actual": 67707.28585981167,
+              "at": "2026-04-01T03:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2043900308217290996",
+          "postedAt": "2026-04-14T03:53:01.967Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 74000,
+              "actual": 74336.13659411203,
+              "at": "2026-04-14T03:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1775321771&to=1782838571",
+              "fetchedAt": "2026-12-15T16:58:10.102Z",
+              "responseSha256": "a8ecb5b8e15f876a0bbf4c1825540cd7cdf439c309b3fc79408f54fbb0238c66"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2045144615481922024",
+          "postedAt": "2026-04-17T14:17:27.937Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 77000,
+              "actual": 77328.66129235699,
+              "at": "2026-04-17T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1775321771&to=1782838571",
+              "fetchedAt": "2026-12-15T16:58:10.102Z",
+              "responseSha256": "a8ecb5b8e15f876a0bbf4c1825540cd7cdf439c309b3fc79408f54fbb0238c66"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2046825024901075232",
+          "postedAt": "2026-04-22T05:34:48.763Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 78000,
+              "actual": 77474.44780450892,
+              "at": "2026-04-22T05:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1775321771&to=1782838571",
+              "fetchedAt": "2026-12-15T16:58:10.102Z",
+              "responseSha256": "a8ecb5b8e15f876a0bbf4c1825540cd7cdf439c309b3fc79408f54fbb0238c66"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2062930467285000443",
+          "postedAt": "2026-06-05T16:12:05.452Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 60000,
+              "actual": 60473.2066738379,
+              "at": "2026-06-05T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1780160171&to=1787676971",
+              "fetchedAt": "2026-12-15T16:58:06.032Z",
+              "responseSha256": "4873e5dfa8a90b6f2de491be6420535922cc14c37652352094eb9cf54ee83354"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2090700794861699261",
+          "postedAt": "2026-08-21T07:21:27.494Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "eq",
+              "value": 76000,
+              "actual": 75589.61110387047,
+              "at": "2026-08-21T07:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1784998571&to=1792515371",
+              "fetchedAt": "2026-12-15T16:58:01.899Z",
+              "responseSha256": "e57a9ecfc4e220377b5a70ad138041e8f4a4df0741e7d302e581a86fa44cfe94"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2091011453000327267",
+          "postedAt": "2026-08-22T03:55:54.166Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "eq",
+              "value": 78611,
+              "actual": 78450.87361456598,
+              "at": "2026-08-22T03:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1784998571&to=1792515371",
+              "fetchedAt": "2026-12-15T16:58:01.899Z",
+              "responseSha256": "e57a9ecfc4e220377b5a70ad138041e8f4a4df0741e7d302e581a86fa44cfe94"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2100955675539251380",
+          "postedAt": "2026-09-18T14:30:41.574Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 80000,
+              "actual": 80014.1246612521,
+              "at": "2026-09-18T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1784998571&to=1792515371",
+              "fetchedAt": "2026-12-15T16:58:01.899Z",
+              "responseSha256": "e57a9ecfc4e220377b5a70ad138041e8f4a4df0741e7d302e581a86fa44cfe94"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2105877691232882732",
+          "postedAt": "2026-10-02T04:29:01.562Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 86500,
+              "actual": 85500.39870241449,
+              "at": "2026-10-02T04:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2110386052724851064",
+          "postedAt": "2026-10-14T15:03:38.703Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 82000,
+              "actual": 81868.79639075485,
+              "at": "2026-10-14T15:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2112556127091339409",
+          "postedAt": "2026-10-20T14:46:44.750Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 83160,
+              "actual": 82037.92222652028,
+              "at": "2026-10-20T14:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2129787882772877773",
+          "postedAt": "2026-12-07T03:59:35.455Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 47000,
+              "actual": 47208.59755656702,
+              "at": "2026-12-07T03:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "cryptorover",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2009648373993976290",
+          "postedAt": "2026-01-09T15:28:04.478Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "eq",
+              "value": 91000,
+              "actual": 90030.97384023771,
+              "at": "2026-01-09T15:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2013477344321638564",
+          "postedAt": "2026-01-20T05:03:02.143Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 92000,
+              "actual": 91783.51823179005,
+              "at": "2026-01-20T05:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2015457988438360080",
+          "postedAt": "2026-01-25T16:13:24.499Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 88000,
+              "actual": 88328.29170195299,
+              "at": "2026-01-25T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2017313751888781789",
+          "postedAt": "2026-01-30T19:07:32.984Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "eq",
+              "value": 84000,
+              "actual": 83951.22343111559,
+              "at": "2026-01-30T19:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "CryptoSavingExp",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2124000803736432886",
+          "postedAt": "2026-11-21T04:43:48.294Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 56000,
+              "actual": 56642.54250458825,
+              "at": "2026-11-21T04:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "Gemini",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2121448822677127273",
+          "postedAt": "2026-11-14T03:43:08.596Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 67000,
+              "actual": 67621.86872372568,
+              "at": "2026-11-14T03:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "gokhshtein",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2121775424422187100",
+          "postedAt": "2026-11-15T01:20:56.520Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 63000,
+              "actual": 63431.105585693615,
+              "at": "2026-11-15T01:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "iiam_Akshay",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2125072251133579694",
+          "postedAt": "2026-11-24T03:41:21.260Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 60000,
+              "actual": 60059.080549977756,
+              "at": "2026-11-24T03:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            },
+            {
+              "token": "ETH",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 1700,
+              "actual": 1685.5764425708035,
+              "at": "2026-11-24T03:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/ethereum/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:59:37.560Z",
+              "responseSha256": "5f618560e2f8bbcf9d0b9af757495dbb725062145171da354bf5993386767b86"
+            }
+          ],
+          "held": 2,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "Joxiah_CryptIQ",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2019511547697988003",
+          "postedAt": "2026-02-05T20:40:48.338Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 66000,
+              "actual": 65345.85278248323,
+              "at": "2026-02-05T20:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "Kalshi",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2051508890387325313",
+          "postedAt": "2026-05-05T03:46:49.317Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 81000,
+              "actual": 80511.84770698825,
+              "at": "2026-05-05T03:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1775321771&to=1782838571",
+              "fetchedAt": "2026-12-15T16:58:10.102Z",
+              "responseSha256": "a8ecb5b8e15f876a0bbf4c1825540cd7cdf439c309b3fc79408f54fbb0238c66"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "laurashin",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2032451995664048237",
+          "postedAt": "2026-03-13T13:41:31.555Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 73000,
+              "actual": 72776.10786597269,
+              "at": "2026-03-13T13:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "LiLiStormX",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2020507519307948379",
+          "postedAt": "2026-02-08T14:38:26.474Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 70000,
+              "actual": 71430.3056475442,
+              "at": "2026-02-08T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "SimplyBitcoin",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2026677922967466044",
+          "postedAt": "2026-02-25T15:17:25.347Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 67000,
+              "actual": 67116.7969062392,
+              "at": "2026-02-25T15:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "TheBTCTherapist",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2020569250214154264",
+          "postedAt": "2026-02-08T18:43:44.269Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "gte",
+              "value": 71000,
+              "actual": 70786.28630187022,
+              "at": "2026-02-08T18:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "TheMoonShow",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2127488329658876087",
+          "postedAt": "2026-11-30T19:41:59.269Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 58000,
+              "actual": 58264.51500466768,
+              "at": "2026-11-30T19:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1789836971&to=1797353771",
+              "fetchedAt": "2026-12-15T16:57:57.823Z",
+              "responseSha256": "d057d93626332219386690ce55c5f3f410557a6a802cb4c57ab26d1247f227f9"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    },
+    {
+      "handle": "WatcherGuru",
+      "name": "",
+      "group": "Community review",
+      "posts": [
+        {
+          "key": "2013035806349275398",
+          "postedAt": "2026-01-18T23:48:31.287Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 94000,
+              "actual": 95397.69687030505,
+              "at": "2026-01-18T23:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2013039926644793361",
+          "postedAt": "2026-01-19T00:04:53.642Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 93000,
+              "actual": 93344.2194849136,
+              "at": "2026-01-19T00:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2013742074466570692",
+          "postedAt": "2026-01-20T22:34:58.728Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 88000,
+              "actual": 89424.17405507597,
+              "at": "2026-01-20T22:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1765990571&to=1773161771",
+              "fetchedAt": "2026-12-15T16:59:29.582Z",
+              "responseSha256": "c4d8689abd519a6f08b8402a645d360c05bc3e07641f7e3bf7d37b0b9217ab67"
+            }
+          ],
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2034284599434441212",
+          "postedAt": "2026-03-18T15:03:38.342Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 71000,
+              "actual": 70985.74742198811,
+              "at": "2026-03-18T15:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            },
+            {
+              "token": "BTC",
+              "kind": "change",
+              "cmp": "eq",
+              "window": "24h",
+              "value": -5,
+              "actual": -4.9160249053069816,
+              "at": "2026-03-18T15:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 2,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2034529717814992906",
+          "postedAt": "2026-03-19T07:17:39.118Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 70000,
+              "actual": 70431.22648743649,
+              "at": "2026-03-19T07:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1770483371&to=1778000171",
+              "fetchedAt": "2026-12-15T16:58:14.267Z",
+              "responseSha256": "3efe0640da0df09e5b66716e6ebf146c170107b0794f85674d0674983c68e829"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2049130984033947902",
+          "postedAt": "2026-04-28T14:17:52.263Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 76000,
+              "actual": 76179.83756212507,
+              "at": "2026-04-28T14:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1775321771&to=1782838571",
+              "fetchedAt": "2026-12-15T16:58:10.102Z",
+              "responseSha256": "a8ecb5b8e15f876a0bbf4c1825540cd7cdf439c309b3fc79408f54fbb0238c66"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2054242324335546815",
+          "postedAt": "2026-05-12T16:48:30.755Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 80000,
+              "actual": 80335.6180430435,
+              "at": "2026-05-12T16:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1775321771&to=1782838571",
+              "fetchedAt": "2026-12-15T16:58:10.102Z",
+              "responseSha256": "a8ecb5b8e15f876a0bbf4c1825540cd7cdf439c309b3fc79408f54fbb0238c66"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2056159451007029476",
+          "postedAt": "2026-05-17T23:46:29.372Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 77000,
+              "actual": 77940.06473549048,
+              "at": "2026-05-17T23:00:00.000Z",
+              "match": false,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1775321771&to=1782838571",
+              "fetchedAt": "2026-12-15T16:58:10.102Z",
+              "responseSha256": "a8ecb5b8e15f876a0bbf4c1825540cd7cdf439c309b3fc79408f54fbb0238c66"
+            }
+          ],
+          "held": 0,
+          "off": 1,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        },
+        {
+          "key": "2058092564968824857",
+          "postedAt": "2026-05-23T07:47:59.656Z",
+          "checks": [
+            {
+              "token": "BTC",
+              "kind": "price",
+              "cmp": "lte",
+              "value": 75000,
+              "actual": 75326.13923950582,
+              "at": "2026-05-23T07:00:00.000Z",
+              "match": true,
+              "reviewed": true,
+              "source": "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart/range?vs_currency=usd&from=1775321771&to=1782838571",
+              "fetchedAt": "2026-12-15T16:58:10.102Z",
+              "responseSha256": "a8ecb5b8e15f876a0bbf4c1825540cd7cdf439c309b3fc79408f54fbb0238c66"
+            }
+          ],
+          "held": 1,
+          "off": 0,
+          "olderData": 0,
+          "unknown": 0,
+          "opinion": 0
+        }
+      ]
+    }
+  ]
+}

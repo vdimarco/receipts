@@ -1,9 +1,9 @@
 # Receipts
 
 <!-- current-sample -->
-**538 accounts tracked · 1,944 posts scanned · 1,167 checked · 44 ranked**
+**546 accounts tracked · 1,992 posts scanned · 1,215 checked · 45 ranked**
 
-Current sample as of 16 Dec 2026. The January 2022 feeds are separate.
+Current sample as of 18 Dec 2026. The January 2022 feeds are separate.
 <!-- /current-sample -->
 
 [Current rankings](https://receipts-blush.vercel.app/leaderboard.html?record=ranked) · [64 Bitcoin price feeds from January 2022](https://receipts-blush.vercel.app/leaderboard.html?sample=feeds) · [Sources and inclusion rules](docs/COVERAGE.md)
