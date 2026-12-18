@@ -493,7 +493,7 @@ test("a 1,500-link synthetic inbox drains in 25 capped passes, sharing one chart
     expect(results.filter(r => !r.checks[0].match)).toHaveLength(750);
     expect(t.queue.counts(t.now).awaitingReview).toBe(1500);
   } finally { t.close(); }
-});
+}, 30_000); // 1,500 SQLite round trips take about 5 s on a shared CI runner
 
 test("symbolic thresholds retain direction and mixed liquidation headlines stay out of review", () => {
   for (const [sign, direction] of [[">", "gte"], [">=", "gte"], ["≥", "gte"], ["<", "lte"], ["<=", "lte"], ["≤", "lte"]] as const) {
