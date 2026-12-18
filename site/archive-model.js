@@ -111,7 +111,8 @@
     if (!(excludedIds instanceof Set || Array.isArray(excludedIds))) throw new Error("Invalid excluded status IDs.");
     const excluded = new Set(excludedIds);
     for (const id of excluded) if (!validId(id)) throw new Error("Invalid excluded status IDs.");
-    const rows = entries(source);
+    // One post file, or every post file from one archive screened together.
+    const rows = Array.isArray(source) && source.length ? source.flatMap(entries) : entries(source);
     const stats = { total: rows.length, excluded: 0, repeated: 0, unsuitable: 0, chosen: 0 };
     const leads = new Map(), blocked = new Set(), days = new Set(sampledDays), levels = new Set();
     for (const {tweet: t} of rows) {

@@ -9,7 +9,7 @@ const {pathToFileURL} = require("node:url");
 async function run() {
   const requests = [], writes = [], errors = [];
   const assets = new Set(["grow.html","grow.css","grow.js","coverage-data.js","archive.html","archive.css",
-    "archive-index.js","archive-worker.js","archive-model.js","archive.js","live.html","live.js","live-config.js",
+    "archive-index.js","archive-worker.js","archive-model.js","archive-zip.js","archive.js","live.html","live.js","live-config.js",
     "site.css","live.css","brand.svg","inter.woff2","space-grotesk.woff2","media/paper.webp"]);
   const server = createServer(async (request,res) => {
     const path = request.url.slice(1);
@@ -51,6 +51,30 @@ async function run() {
       if(process.env.RECEIPTS_SHOTS) await page.screenshot({path:join(process.env.RECEIPTS_SHOTS,name+".png"),fullPage:true});
     };
     const input = (name,text)=>el("posts-file").setInputFiles({name,mimeType:"text/javascript",buffer:Buffer.from(text)});
+    // A minimal deflated archive with the posts split in two and a message file the page must not open.
+    const archive = files => {
+      const {deflateRawSync} = require("node:zlib");
+      const crc32 = b => {
+        let c = 0xffffffff;
+        for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; }
+        return (c ^ 0xffffffff) >>> 0;
+      };
+      const parts = [], dir = [];
+      let at = 0;
+      for (const [name,text] of files) {
+        const raw = Buffer.from(text), data = deflateRawSync(raw), n = Buffer.from(name), crc = crc32(raw);
+        const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50,0); local.writeUInt16LE(20,4); local.writeUInt16LE(8,8);
+        local.writeUInt32LE(crc,14); local.writeUInt32LE(data.length,18); local.writeUInt32LE(raw.length,22); local.writeUInt16LE(n.length,26);
+        const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50,0); c.writeUInt16LE(20,6); c.writeUInt16LE(8,10);
+        c.writeUInt32LE(crc,16); c.writeUInt32LE(data.length,20); c.writeUInt32LE(raw.length,24); c.writeUInt16LE(n.length,28); c.writeUInt32LE(at,42);
+        parts.push(local,n,data); dir.push(c,n); at += 30+n.length+data.length;
+      }
+      const size = dir.reduce((s,b)=>s+b.length,0), end = Buffer.alloc(22);
+      end.writeUInt32LE(0x06054b50,0); end.writeUInt16LE(files.length,8); end.writeUInt16LE(files.length,10);
+      end.writeUInt32LE(size,12); end.writeUInt32LE(at,16);
+      return Buffer.concat([...parts,...dir,end]);
+    };
+    const zipInput = (name,files)=>el("posts-file").setInputFiles({name,mimeType:"application/zip",buffer:archive(files)});
     await page.goto(origin+"/grow.html");
     await page.locator('a[href="archive.html"]').click();
     await page.waitForURL(origin+"/archive.html");
@@ -70,7 +94,7 @@ async function run() {
     assert.match(await el("gap").innerText(),/8 checked · 2 more/);
     await el("handle").fill("Fixture_1");
     await input("direct-messages.js","PRIVATE_TEST_CONTENT");
-    assert.match(await el("notice").innerText(),/Choose tweets/);
+    assert.match(await el("notice").innerText(),/tweets\.js from its data folder/);
     await input("tweets.js",raw+";globalThis.badArchive=true");
     await el("submit").click();
     await el("notice").filter({hasText:"Couldn’t read"}).waitFor();
@@ -108,9 +132,18 @@ async function run() {
     await page.goto(origin+"/archive.html");
     await shot("archive-mobile");
     await el("handle").fill("Fixture_1");
-    await input("tweets.js",raw);
+    await zipInput("twitter-archive.zip",[["data/direct-messages.js","PRIVATE_TEST_CONTENT"],["data/like.js","PRIVATE_LIKE"]]);
+    await el("submit").click();
+    await el("notice").filter({hasText:"No post file"}).waitFor();
+    const half = Math.ceil(rows.length/2);
+    await zipInput("twitter-archive.zip",[["data/direct-messages.js","PRIVATE_TEST_CONTENT"],
+      ["data/tweets-part1.js","window.YTD.tweets.part1 = "+JSON.stringify(rows.slice(half))],
+      ["data/tweets.js","window.YTD.tweets.part0 = "+JSON.stringify(rows.slice(0,half))]]);
+    assert.match(await el("chosen").innerText(),/twitter-archive\.zip/);
     await el("submit").click();
     await el("results").waitFor();
+    assert.equal(await el("total").innerText(),"12 candidate posts");
+    assert.doesNotMatch(await page.locator("body").innerText(),/PRIVATE_/);
     await el("next").click();
     await checks.first().check();
     await shot("archive-mobile-results");
