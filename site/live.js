@@ -495,5 +495,7 @@
       node("p", "Check this public post against available market readings from the time it was published."), source);
     history.replaceState(null, "", location.pathname + location.search);
   } else run(null, true);
+  // Opening another batch address in this tab changes only the hash, so load it afresh.
+  addEventListener("hashchange", () => { if (location.hash.startsWith("#batch=")) location.reload(); });
   refresh();
 })();
