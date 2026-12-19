@@ -34,7 +34,7 @@
       <div class="panel">
         <section id="agent" aria-labelledby="agent-title">
           <h2 id="agent-title">Let your AI agent do it</h2>
-          <p>No archive needed. Your agent scrolls through the last 364 days of your posts and replies, then gives you one link to review and send. It needs to use a browser where you’re signed in to X.</p>
+          <p>No archive needed. Your agent scrolls through the last 364 days of your posts and replies, then gives you links to review and send, up to 25 posts in each. It needs to use a browser where you’re signed in to X.</p>
           <button type="button" id="copy-agent" class="primary">Copy prompt for your agent <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M15 5V4a1 1 0 00-1-1H5a1 1 0 00-1 1v11a1 1 0 001 1h1"/></svg></button>
           <small id="copy-status" role="status"></small>
           <details id="agent-read">
@@ -46,9 +46,9 @@
 3. Work out the cutoff date, 364 days before today. Open the Posts tab and scroll down until the posts are older than the cutoff. Then open the Replies tab and do the same. A pinned post or a repost can show an old date near the top, so do not stop at one of those. X removes posts from the page as you scroll, so save each relevant public post as you reach it, with its exact text and the link from its timestamp. Open "Show more" when a post is cut off. Count a post that appears in both tabs once. Read at a normal pace, and stop if X shows a limit or a warning. If you stop or the timeline ends before the cutoff, tell me the oldest date you reached in each tab.
 4. List every post of mine that states a coin's price, market cap, trading volume or percent move as a fact at that time, such as "Bitcoin falls below $60,000". Skip forecasts, targets, questions, ads, giveaways, reposts and quotes of other people. Include a reply only if it names the coin and the number by itself. Keep one post per day, the earliest. Do not check who was right, and never leave out a post because it looks wrong.
 5. For each one, copy its exact link from the post's timestamp. Never guess or build a link yourself.
-6. Show me the list with the date, text and link of each post. Then join the links with + signs, at most 25, into one address like this and give it to me:
+6. Show me the list with the date, text and link of each post. Then split all the links into batches of up to 25, oldest first, and leave none out. Join the links in each batch with + signs into an address like this. Give me every address, numbered, such as "Batch 1 of 3", with its number of posts:
 https://receipts-blush.vercel.app/live.html#batch=https://x.com/HANDLE/status/ID1+https://x.com/HANDLE/status/ID2
-7. Tell me to open that address, untick anything I do not want to share, and press Send. Do not press Send for me.
+7. Tell me to open each address in turn, untick anything I do not want to share, and press Send. If there is more than one, tell me to wait a minute between batches, because Receipts limits how many links it takes per minute. Do not press Send for me.
 
 Only read my public posts and replies. Do not open my messages, post anything or change any setting.</pre>
           </details>

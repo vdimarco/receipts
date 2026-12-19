@@ -89,6 +89,7 @@ async function run() {
     const prompt = await el("agent-prompt").innerText();
     assert.match(prompt,/Posts tab[\s\S]*older than the cutoff[\s\S]*Replies tab[\s\S]*exact text and the link from its timestamp/);
     assert.doesNotMatch(prompt,/x\.com\/search|first few pages|100 posts/);
+    assert.match(prompt,/batches of up to 25[\s\S]*leave none out[\s\S]*Give me every address[\s\S]*wait a minute between batches/);
     await el("copy-agent").click();
     await el("copy-status").filter({hasText:/Copied|Copy it by hand/}).waitFor();
     assert(requests.every(([method,path])=>method==="GET" && !path.startsWith("api/")));
@@ -148,6 +149,11 @@ async function run() {
     await el("batch-review").waitFor();
     assert.deepEqual(await page.locator("#batch-list a").evaluateAll(links=>links.map(a=>a.href)),
       recent.map(id=>"https://x.com/Fixture_1/status/"+id));
+    // A second batch address opened in the same tab replaces the preview and still sends nothing.
+    const later = String(BigInt(Date.now()-4*86400000-1288834974657)<<22n);
+    await page.goto(origin+"/live.html#batch=https://x.com/Fixture_1/status/"+later);
+    await page.locator('#batch-list a[href$="'+later+'"]').waitFor();
+    assert.equal(await page.locator("#batch-list a").count(),1);
     assert.equal(writes.length,1);
     await page.goto(origin+"/archive.html");
     await el("handle").fill("Fixture_1");
