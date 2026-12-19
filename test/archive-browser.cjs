@@ -86,6 +86,9 @@ async function run() {
     assert.equal(await page.locator(".panel button:visible, .panel input:visible, .panel a:visible").first().getAttribute("id"),"copy-agent");
     await page.locator("summary",{hasText:"Read the prompt"}).click();
     assert.match(await el("agent-prompt").innerText(),/Never type my password[\s\S]*live\.html#batch=[\s\S]*Do not press Send for me/);
+    const prompt = await el("agent-prompt").innerText();
+    assert.match(prompt,/Posts tab[\s\S]*older than the cutoff[\s\S]*Replies tab[\s\S]*exact text and the link from its timestamp/);
+    assert.doesNotMatch(prompt,/x\.com\/search|first few pages|100 posts/);
     await el("copy-agent").click();
     await el("copy-status").filter({hasText:/Copied|Copy it by hand/}).waitFor();
     assert(requests.every(([method,path])=>method==="GET" && !path.startsWith("api/")));
