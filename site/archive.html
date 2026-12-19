@@ -34,7 +34,7 @@
       <div class="panel">
         <section id="agent" aria-labelledby="agent-title">
           <h2 id="agent-title">Let your AI agent do it</h2>
-          <p>No archive needed. Your agent reads a few pages of your posts and replies, then gives you one link to review and send. It needs to use a browser where you’re signed in to X.</p>
+          <p>No archive needed. Your agent scrolls through the last 364 days of your posts and replies, then gives you one link to review and send. It needs to use a browser where you’re signed in to X.</p>
           <button type="button" id="copy-agent" class="primary">Copy prompt for your agent <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M15 5V4a1 1 0 00-1-1H5a1 1 0 00-1 1v11a1 1 0 001 1h1"/></svg></button>
           <small id="copy-status" role="status"></small>
           <details id="agent-read">
@@ -42,10 +42,8 @@
             <pre id="agent-prompt">Help me add my crypto price posts to Receipts, which checks posts on X against market data and ranks accounts by accuracy. You do not need my X archive.
 
 1. Ask me for my X handle.
-2. In my signed-in browser, open this search with my handle in place of HANDLE:
-https://x.com/search?q=from%3AHANDLE%20(bitcoin%20OR%20btc%20OR%20ethereum%20OR%20eth%20OR%20solana%20OR%20sol%20OR%20xrp)&amp;f=live
-If search does not work, open https://x.com/HANDLE/with_replies instead. If X asks me to sign in, stop and let me do it. Never type my password or codes.
-3. Read the first few pages, up to about 100 posts and replies from the last 364 days. Read at a normal pace, and stop if X shows a limit or a warning.
+2. In my signed-in browser, open my profile, https://x.com/HANDLE, with my handle in place of HANDLE. Read the timeline on the page itself. Do not use X search. If X asks me to sign in, stop and let me do it. Never type my password or codes.
+3. Work out the cutoff date, 364 days before today. Open the Posts tab and scroll down until the posts are older than the cutoff. Then open the Replies tab and do the same. A pinned post or a repost can show an old date near the top, so do not stop at one of those. X removes posts from the page as you scroll, so save each relevant public post as you reach it, with its exact text and the link from its timestamp. Open "Show more" when a post is cut off. Count a post that appears in both tabs once. Read at a normal pace, and stop if X shows a limit or a warning. If you stop or the timeline ends before the cutoff, tell me the oldest date you reached in each tab.
 4. List every post of mine that states a coin's price, market cap, trading volume or percent move as a fact at that time, such as "Bitcoin falls below $60,000". Skip forecasts, targets, questions, ads, giveaways, reposts and quotes of other people. Include a reply only if it names the coin and the number by itself. Keep one post per day, the earliest. Do not check who was right, and never leave out a post because it looks wrong.
 5. For each one, copy its exact link from the post's timestamp. Never guess or build a link yourself.
 6. Show me the list with the date, text and link of each post. Then join the links with + signs, at most 25, into one address like this and give it to me:
