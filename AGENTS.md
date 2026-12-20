@@ -24,6 +24,7 @@ npm install --no-save --package-lock=false --ignore-scripts typescript@7.0.2 @ty
 ## Conventions
 
 - Check the opt-in contribution path with `bun test test/contributions.test.ts test/review.test.ts`. The hosted process runs keyless checks of queued contributions on startup and hourly. Keep user exports and review databases under ignored `data/`.
+- Test missing-chart recovery offline with `bun test test/review-recover.test.ts test/review-proof.test.ts`. The operator command `review:recover` uses one real chart reservation unless supplied a saved record. See [the recovery procedure](docs/GROWTH.md#recover-a-missing-public-chart).
 - After changing publication logic, run `bun test test/publication-roundtrip.test.ts` for a two-batch rehearsal in a temporary directory. Use `python3 -B -m unittest discover -s test -p test_review_hourly.py` for held reports and refreshes. The leaderboard build also refreshes the marked homepage, leaderboard and README metrics.
 - After changing published records, forecast IDs or feed IDs, run `bun run growth` to refresh the archive reader’s local exclusions. Run `bun test test/archive-model.test.ts` and `node test/archive-browser.cjs` with inert fixtures. Never include an actual user export in tests.
 - Radar discovery is opt-in and keeps links local. After a snapshot roster change, run `bun run scripts/build-radar-roster.ts` and `bun test test/radar-model.test.ts` to verify the bundled exclusions.

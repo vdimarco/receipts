@@ -9,13 +9,35 @@ import { postedFromId } from "./grade.ts";
 import { PUBLIC_BASE } from "./coingecko.ts";
 import type { CallRecord } from "./ledger.ts";
 import { keyOf, MarketLibrary, validateChart } from "./market-library.ts";
-import { reviewSheet, stage } from "./release.ts";
+import { replayCommunityCheck, reviewSheet, stage } from "./release.ts";
+import { MAX_PROOFS } from "./review-cache.ts";
 import { archivedComparison, coins, compare } from "./review.ts";
 
 type Rows = Parameters<typeof reviewSheet>[0];
 type Reading = Rows[number]["checks"][number];
 type Current = { handle: string; checked: number; evidence: string };
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+// Scan the bounded proof store once, only if an original and a library
+// reading are both absent. Prefer the earliest qualifying recovery so
+// another fetch cannot silently change a reviewer's supporting pin.
+function recoveredCharts(db: Database, now: number) {
+  const byDigest = new Map<string, CallRecord[]>();
+  const records = db.query<{source:string; fetched:number; record:string}, [number,number,number]>(`
+    SELECT source,fetched,record FROM review_proofs WHERE fetched>? AND fetched<=?
+    ORDER BY fetched,source LIMIT ?`);
+  for (const row of records.iterate(now - 30 * 86400000, now, MAX_PROOFS)) {
+    try {
+      const chart = validateChart(JSON.parse(row.record), new Set([row.source]), now);
+      if (!chart || Date.parse(chart.record.fetchedAt) !== row.fetched) continue;
+      const digest = chart.record.responseSha256;
+      const list = byDigest.get(digest) ?? [];
+      list.push(chart.record);
+      byDigest.set(digest, list);
+    } catch { /* A malformed proof cannot corroborate another record. */ }
+  }
+  return byDigest;
+}
 
 export function proveReview(path: string, input: Rows, library: MarketLibrary | undefined,
                             reserved: Set<string>, now = Date.now()) {
@@ -33,7 +55,8 @@ export function proveReview(path: string, input: Rows, library: MarketLibrary | 
     const cache = db.query<{record: string},[string]>("SELECT record FROM review_charts WHERE url=?");
     // Exports from before this feature may lack a proof table.
     const evidence = db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_proofs'").get()
-      ? db.query<{record:string},[string]>("SELECT record FROM review_proofs WHERE source=?") : null;
+      ? db.query<{record:string; fetched:number},[string]>("SELECT record,fetched FROM review_proofs WHERE source=?") : null;
+    let recovered: ReturnType<typeof recoveredCharts> | undefined;
     const invalid = new Set<string>();
     const original = new Map<string, CallRecord | undefined>();
     const totals = { exact: 0, corroborated: 0, missing: 0, mismatch: 0, invalid: 0, changedPosts: 0, reproducedPosts: 0 };
@@ -72,20 +95,26 @@ export function proveReview(path: string, input: Rows, library: MarketLibrary | 
       return { status, token:c.token, kind:c.kind, originalSha256:c.source.responseSha256,
         replaySource: result ? c.source : undefined, observedAt:result?.at, actual:result?.actual, match:result?.match };
     }
-    function proof(c: Reading, date: Date) {
+    function proof(c: Reading, date: Date, checked: number) {
       if (isBinanceSource(c.source.url)) return archived(c, date);
       const key = keyOf(c.source);
       if (!original.has(key)) {
         let rec = library?.records.get(key);
         if (!rec) {
-          const local = evidence?.get(key) ?? cache.get(c.source.url);
+          const pinned = evidence?.get(key);
+          const local = pinned ?? cache.get(c.source.url);
           if (local) {
             try {
               const stored = JSON.parse(local.record);
-              // A later fetch of the same URL is a different source.
-              if (keyOf(stored) === key) {
+              // The cache is keyed by URL and can hold a different fetch.
+              // A proof indexed by this exact source must match its pin.
+              if (stored.url !== c.source.url || (pinned && Date.parse(stored.fetchedAt) !== pinned.fetched)) {
+                invalid.add(key);
+              } else if (keyOf(stored) === key) {
                 rec = validateChart(stored, new Set([key]), now)?.record;
                 if (!rec) invalid.add(key);
+              } else if (pinned || stored.fetchedAt === c.source.fetchedAt) {
+                invalid.add(key);
               }
             } catch { invalid.add(key); }
           }
@@ -98,9 +127,21 @@ export function proveReview(path: string, input: Rows, library: MarketLibrary | 
       const coin = coins.get(c.token);
       const usable = rec && coin && rec.url.startsWith(PUBLIC_BASE + "/coins/" + coin + "/") &&
         Date.parse(rec.fetchedAt) >= +date && +date <= Number(new URL(rec.url).searchParams.get("to"))*1000+999;
-      const result = rec ? (usable ? compare(claim,rec,date) : undefined) :
+      let result = rec ? (usable ? compare(claim,rec,date) : undefined) :
         library && archivedComparison(library,claim,date,now);
-      const status = invalid.has(key) ? "invalid" : !result ? (rec ? "mismatch" : "missing") :
+      let badSource = invalid.has(key);
+      if (!rec && !result && !badSource && evidence) {
+        recovered ??= recoveredCharts(db, now);
+        const { url, responseSha256, fetchedAt } = c.source;
+        const later = recovered.get(responseSha256)?.find(r => r.url === url && Date.parse(r.fetchedAt) > Date.parse(fetchedAt));
+        if (later) {
+          // A later fetch cannot repair an invalid original time or window.
+          try { replayCommunityCheck(c, +date, checked); }
+          catch { badSource = true; }
+          if (!badSource) result = compare(claim, later, date);
+        }
+      }
+      const status = badSource ? "invalid" : !result ? (rec ? "mismatch" : "missing") :
         result.at !== c.at || result.actual !== c.actual || result.match !== c.match ? "mismatch" :
         rec ? "exact" : "corroborated";
       totals[status]++;
@@ -135,7 +176,7 @@ export function proveReview(path: string, input: Rows, library: MarketLibrary | 
       const current = !!entry && entry.handle === handle && entry.checked === Date.parse(row.checkedAt) &&
         entry.checked <= now && entry.checked >= Date.parse(postedAt) &&
         entry.evidence === JSON.stringify(row.checks);
-      const figures = current ? row.checks.map(c => proof(c,new Date(postedAt))) : [];
+      const figures = current ? row.checks.map(c => proof(c,new Date(postedAt),entry.checked)) : [];
       if (!current) totals.changedPosts++;
       if (current && figures.every(f => f.status === "exact" || f.status === "corroborated")) totals.reproducedPosts++;
       const other = earliest.get(handle.toLowerCase() + "/" + postedAt.slice(0,10));

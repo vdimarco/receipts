@@ -4,6 +4,8 @@ import { keyOf, validateChart } from "./market-library.ts";
 
 export const MAX_READS = 60;
 const maxCharts = 12;
+export const MAX_PROOFS = 32;
+const maxRecordBytes = 256 * 1024;
 // Binance archive days come from a public CDN and each serves every post about
 // that pair on that date. A separate budget keeps those downloads bounded.
 export const MAX_ARCHIVE_DAYS = 120;
@@ -71,19 +73,34 @@ export class ReviewCache {
     this.db.query("DELETE FROM review_charts WHERE url=?").run(url);
   }
 
+  assertRecoverySpace() {
+    const { n } = this.db.query<{ n:number },[]>("SELECT count(*) AS n FROM review_proofs").get()!;
+    if (n >= MAX_PROOFS) throw new Error("No room for a recovered chart");
+  }
+
+  // Recovery may use a spare proof slot, never displace an active proof.
+  // The caller holds an immediate transaction after verifying the live row.
+  saveRecovery(rec: CallRecord) {
+    this.assertRecoverySpace();
+    const record = JSON.stringify(rec);
+    if (Buffer.byteLength(record) > maxRecordBytes) throw new Error("Recovered chart too large");
+    this.db.query("INSERT INTO review_proofs(source,fetched,record) VALUES (?,?,?)")
+      .run(keyOf(rec), Date.parse(rec.fetchedAt), record);
+  }
+
   put(rec: CallRecord, now: number) {
     const checked = validateChart(rec, new Set([keyOf(rec)]), now);
     if (!checked) return;
     const record = JSON.stringify(checked.record);
-    if (Buffer.byteLength(record) > 256 * 1024) return;
+    if (Buffer.byteLength(record) > maxRecordBytes) return;
     if (!closedWeek(checked)) {
       // An open chart is evidence for the original reading only. Never read
       // this table for a new check. Keep at most 32 responses (8 MiB).
       this.db.query("INSERT OR IGNORE INTO review_proofs(source,fetched,record) VALUES (?,?,?)")
         .run(keyOf(rec), Date.parse(rec.fetchedAt), record);
       this.db.query(`DELETE FROM review_proofs WHERE rowid IN (
-        SELECT rowid FROM review_proofs ORDER BY fetched DESC,rowid DESC LIMIT -1 OFFSET 32
-      )`).run();
+        SELECT rowid FROM review_proofs ORDER BY fetched DESC,rowid DESC LIMIT -1 OFFSET ?
+      )`).run(MAX_PROOFS);
       return;
     }
     this.db.query("INSERT OR REPLACE INTO review_charts(url,fetched,record) VALUES (?,?,?)")
