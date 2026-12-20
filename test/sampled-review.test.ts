@@ -39,6 +39,14 @@ test("the holds made in manual review are held by rule", () => {
   expect(held("Bitcoin falls below $45K. Is this the start of a correction?")).toBe("ambiguous");
 });
 
+test("matching dollar amounts in stale exports cannot turn targets, gaps or deltas into prices", () => {
+  for (const text of ["Bitcoin pumped $45,000+", "Bitcoin CME gap at $45k", "BTC eyes $45K"]) {
+    expect(judge(url, [btc(45000,"eq")], post(text), proof()).decision).toBe("ambiguous");
+    expect(judge(url, [btc(45000,"eq")], post(text), proof(1,"missing")).decision).toBe("pending");
+  }
+  expect(judge(url, [btc(45000,"gte")], post("BTC up above $45,000"), proof()).decision).toBe("include");
+});
+
 test("missing evidence or a different author is never decided by rule", () => {
   expect(judge(url, [btc(45000)], post("Bitcoin falls below $45,000", "someoneelse"), proof()).decision).toBe("pending");
   expect(judge(url, [btc(45000)], { url, error: "gone" }, proof()).decision).toBe("pending");

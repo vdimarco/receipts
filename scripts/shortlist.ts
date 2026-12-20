@@ -7,7 +7,7 @@ import { parseStatusUrl, MIN_POSTS } from "../src/scores.ts";
 import { postedFromId } from "../src/grade.ts";
 import { eligible } from "../src/review.ts";
 import { leaderboardSnapshot } from "./build-leaderboard.ts";
-import { reservedIds } from "./release.ts";
+import { coveredDates, eligibleProgress, reservedIds } from "./release.ts";
 
 const day = 86400000;
 const exclude = /^(?:RT\b|@)|https?:\/\/|\b(?:says?|said|imagines?|should|could|nearly|approaches?|projected|chances?|odds|prediction|aims?|may|reaching|potential|probability|rumor|affiliate|trade now|join now|airdrop|liquidations?|shorting|longing|entry|contest|bonus|link in bio|sponsored|sold|bought|giveaway|signals?|quote tweet|perp|futures?|index fund|worth of|profit target)\b/iu;
@@ -31,9 +31,33 @@ function spot(text: string) {
 }
 type Lead = {id: string; key: string; url: string; postedAt: string; fingerprint: string; level: string};
 
+// Rank distance excludes unapproved batches and counts edits once. Already
+// published dates and spot levels still occupy their place in the sample.
+export function shortlistContext(previous: Iterable<string>) {
+  const {accounts} = leaderboardSnapshot();
+  const progress = eligibleProgress(accounts);
+  const reserved = reservedIds();
+  const days = new Set(coveredDates(accounts).flatMap(([key, dates]) => dates.map(date => key+"/"+date)));
+  const levels = new Set<string>();
+  for (const account of accounts) {
+    const key = account.handle.toLowerCase();
+    for (const row of account.evidence) for (const c of row.checks ?? []) {
+      if (c.kind === "price") levels.add(key+"/"+c.token+"/"+c.value);
+    }
+  }
+  for (const url of previous) {
+    const post = parseStatusUrl(url);
+    if (!post) continue;
+    reserved.add(post.id);
+    const at = postedFromId(post.id);
+    if (at) days.add(post.handle.toLowerCase()+"/"+at.slice(0,10));
+  }
+  return { progress, reserved, days, levels };
+}
+
 export async function shortlist(lines: AsyncIterable<string> | Iterable<string>, progress: Map<string,number>,
-  reserved: Set<string>, now: number) {
-  const counts = { rows:0, invalid:0, reserved:0, repeated:0, conflicted:0, stale:0, screenedOut:0, sameDayOrText:0 };
+  reserved: Set<string>, now: number, prior?: {days:ReadonlySet<string>; levels:ReadonlySet<string>}) {
+  const counts = { rows:0, invalid:0, reserved:0, repeated:0, conflicted:0, stale:0, screenedOut:0, coveredDay:0, knownLevel:0, sameDayOrText:0 };
   const byId = new Map<string, string>();
   const leads = new Map<string, Lead>();
   const levels = new Set<string>();
@@ -56,7 +80,14 @@ export async function shortlist(lines: AsyncIterable<string> | Iterable<string>,
       continue;
     }
     const fingerprint = createHash("sha256").update(text.toLowerCase()).digest("hex");
-    const identity = key + "/" + fingerprint;
+    const postedAt = postedFromId(id)!;
+    const t = Date.parse(postedAt);
+    const archive = Date.parse(r.archivedAt ?? r.postedAt);
+    const timed = Number.isFinite(archive) && Math.abs(t - archive) <= 1200;
+    const secondary = !!(r.isReply || r.isRepost || r.isQuote || r.truncated);
+    // A second copy flagged as a reply or carrying an invalid timestamp
+    // must veto an earlier clean-looking record, regardless of export order.
+    const identity = [key,fingerprint,timed,secondary].join("/");
     if (byId.has(id)) {
       counts.repeated++;
       if (byId.get(id) !== identity && byId.get(id) !== "") {
@@ -67,12 +98,9 @@ export async function shortlist(lines: AsyncIterable<string> | Iterable<string>,
       continue;
     }
     byId.set(id, identity);
-    const postedAt = postedFromId(id)!;
-    const t = Date.parse(postedAt);
-    const archive = Date.parse(r.archivedAt ?? r.postedAt);
-    if (!Number.isFinite(archive) || Math.abs(t - archive) > 1200) { counts.invalid++; continue; }
+    if (!timed) { counts.invalid++; continue; }
     if (t > now || t < now - 364*day) { counts.stale++; continue; }
-    if (r.isReply || r.isRepost || r.isQuote || r.truncated || exclude.test(text) || !level) {
+    if (secondary || exclude.test(text) || !level) {
       counts.screenedOut++; continue;
     }
     leads.set(id, {id,key,url:r.url,postedAt,fingerprint,level});
@@ -82,6 +110,8 @@ export async function shortlist(lines: AsyncIterable<string> | Iterable<string>,
   for (const lead of ordered) {
     const dayKey = lead.key + "/" + lead.postedAt.slice(0,10);
     const copyKey = lead.key + "/" + lead.fingerprint;
+    if (prior?.days.has(dayKey)) { counts.coveredDay++; continue; }
+    if (prior?.levels.has(lead.key+"/"+lead.level)) { counts.knownLevel++; continue; }
     if (days.has(dayKey) || texts.has(copyKey) || levels.has(lead.key+"/"+lead.level)) { counts.sameDayOrText++; continue; }
     levels.add(lead.key+"/"+lead.level);
     days.add(dayKey);
@@ -105,16 +135,9 @@ export async function shortlist(lines: AsyncIterable<string> | Iterable<string>,
 if (import.meta.main) {
   const [source, output, ...excludeFiles] = Bun.argv.slice(2);
   if (!source || !output) throw new Error("Usage: bun run shortlist source.jsonl new-links.txt [previous-links.txt ...]");
-  const reserved = reservedIds();
-  for (const path of excludeFiles) {
-    for (const url of readFileSync(path, "utf8").trim().split(/\s+/)) {
-      const post=parseStatusUrl(url);
-      if (post) reserved.add(post.id);
-    }
-  }
-  const progress = new Map(leaderboardSnapshot().accounts.map(a=>[a.handle.toLowerCase(),a.checked]));
+  const context = shortlistContext(excludeFiles.flatMap(path => readFileSync(path,"utf8").split(/\s+/)));
   const lines = createInterface({input:createReadStream(source), crlfDelay:Infinity});
-  const {stats,urls} = await shortlist(lines,progress,reserved,Date.now());
+  const {stats,urls} = await shortlist(lines,context.progress,context.reserved,Date.now(),context);
   writeFileSync(output,urls.length ? urls.join("\n")+"\n" : "",{flag:"wx",mode:0o600});
   console.log(JSON.stringify(stats));
 }

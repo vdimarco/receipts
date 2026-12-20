@@ -35,6 +35,14 @@ The subsequent December 20 review found one further provisional report from a re
 
 A read-only export of the local inbox found 39 provisional rows at this observation. One already occupied a published author-day. Of the 38 exported, 36 replayed and two lacked a market response. These totals include the 19 proposals and earlier holds. The hosted queue had no submissions awaiting review. No new paid API spend.
 
+### Broader archive check
+
+A follow-up screen of a retained [Pegos archive](https://huggingface.co/datasets/Caner7/pegos-twitter-stream) covered 91,665 rows and 85,701 unique status IDs. After filtering conflicts, dates, repeated text and previously considered links, 38,068 numeric posts remained for the claim parser. A text-only replay reduced tentative matches from 290 to 270. The 20 removed cases referred to futures gaps, dollar changes and potential prices. This is a check of one selected archive. No new posts enter the public count through this replay.
+
+The separate manual screen selected 12 public links before market comparison. Two did not score. Ten readings reproduced, including three outside tolerance. A local model approved a negative control on both attempts, so the entire group stayed pending. An overlapping author also has three earlier reports on hold. Across these four December 20 review sets, **16 posts from 11 accounts** remain available for independent human review. They contain 17 comparisons, three outside tolerance. None has human approval.
+
+With prior intake files supplied, the offline shortlist returned two leads instead of five. Both had already been set aside in earlier research. Including those earlier referral lists left zero. Further growth needs new original sources, especially separate dates from authors near ten, and independent review. Rerunning the same archive will not close the gap.
+
 ## Published community batches
 
 | Batch | Reviewed | Published | Held or excluded | Accounts |

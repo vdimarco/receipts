@@ -160,6 +160,9 @@ const PAYOUT = /\b(?:bount(?:y|ies)|prizes?|rewards? pool|grants?|giveaways?|pay
 const PAID_BEFORE = /\b(?:earn(?:s|ed|ing)?|win|wins|won|award(?:s|ed|ing)?|rais(?:es|ed|ing)|donat(?:es?|ed|ing)|pa(?:ys|id)(?: out)?)\s+(?:up to\s+|over\s+|more than\s+|a\s+)?$/i;
 const PAID_AFTER = /^\s*(?:in (?:usdc|usdt|prizes?|rewards?|grants?)\b|for\s+(?:\S+\s+)?(?:developers|devs|builders|creators|finding|building)\b)/i;
 const NONSPOT_PRICE =/\b(?:chances?|odds|probabilit(?:y|ies)|predictions?|bets?|betting|unless|tomorrow|yesterday|by (?:the )?(?:end|month[- ]end|year[- ]end)|(?:at|as of) \d{1,2}:\d{2})\b|\?/i;
+// The amount following these phrases is a futures gap, a price objective
+// or the size of a move. Keep "up above $X" and "drops to $X" distinct.
+export const NONSPOT_AMOUNT = /\b(?:CME\s+(?:futures\s+)?gap(?:\s+is)?(?:\s+at)?|eyes|eyeing|approach(?:es|ed|ing)?|target(?:s|ing|ed)?|should\s+be|(?:up|down|pumps?|pumped|gains?|gained|loses?|lost|drops?|dropped|falls?|fell|rises?|rose|rallies|rallied|plunges?|plunged)(?:\s+by)?)\s*:?\s*\$\d/i;
 
 // "Bitcoin falls below $53,000, its lowest level since August 2024" reports a
 // current price threshold. The historical comparison itself is not checked.
@@ -404,6 +407,7 @@ export function parseClaims(text: string): Claim[] {
       const symbolic = /^(?:[<>]=?|[≥≤])$/.test(between.trim());
       if (
         tok.index >= at + dollarAt ||
+        NONSPOT_AMOUNT.test(pre.slice(pre.lastIndexOf("$") + 1) + anchor) ||
         between.length > 60 || (/[<>≥≤]/.test(between) && !symbolic) ||
         // A timed arrow such as "BTC → $100K by November" is a future target.
         (between.includes("→") && /^\s*(?:by|before|within)\b/i.test(s.slice(m.index + m[0].length))) ||

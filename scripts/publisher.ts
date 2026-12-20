@@ -125,6 +125,9 @@ function prior(path:string, handle:string) {
   const ids = reservedIds(), levels = new Set<string>();
   const account = leaderboardSnapshot().accounts.find(a=>a.handle.toLowerCase()===handle.toLowerCase());
   const days = new Set(account?.evidence.flatMap(e=>e.date ? [e.date] : []));
+  for (const row of account?.evidence ?? []) for (const c of row.checks ?? []) {
+    if (c.kind === "price") levels.add(c.token+"/"+c.value);
+  }
   const db = new Database(path,{readonly:true,strict:true});
   try {
     for (const row of db.query<{id:string;handle:string|null;evidence:string|null},[]>(

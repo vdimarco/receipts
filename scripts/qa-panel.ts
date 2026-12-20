@@ -52,15 +52,19 @@ export async function runPanel(items: QaItem[], models: string[], salt: string, 
     const cast = new Map<string, Vote>();
     panel.set(model, cast);
     for (const [n, set] of sets.entries()) {
-      let error = "";
-      // One retry covers a dropped connection. Every failure is reported, even when the retry succeeds.
+      // A failed call can be retried once. A completed vote that failed
+      // validation must never be replaced by a more favorable second answer.
       for (let tries = 0; tries < 2; tries++) {
         let r: ReturnType<typeof readVotes>;
-        try { r = readVotes(set, await call(model, set.prompt)); } catch (e) { r = { error: e instanceof Error ? e.message : "failed" }; }
+        const label = model + " request " + (n + 1) + " try " + (tries + 1);
+        try { r = readVotes(set, await call(model, set.prompt)); } catch (e) {
+          errors.push(label + ": " + (e instanceof Error ? e.message : "failed"));
+          continue;
+        }
         if (r.warning) warnings.push(`${model} request ${n + 1}: ${r.warning}`);
         if (r.votes) { for (const [url, v] of r.votes) cast.set(url, v); break; }
-        error = r.error!;
-        errors.push(`${model} request ${n + 1} try ${tries + 1}: ${error}`);
+        errors.push(label + ": " + r.error);
+        break;
       }
     }
   };
