@@ -85,11 +85,20 @@ async function testDirectory(browser, page, ranked, tracked) {
   assert.deepEqual(await storage(), before);
   assert.deepEqual(external, []);
   await planner.close();
-  const fullBatch = Array.from({ length: 2000 }, (_, i) => "https://x.com/pastefix" + i).join("\n");
+  // Seed a near-full shortlist in the disposable profile. Chromium's
+  // simulated typing of 2,000 lines can time out before the submit handler.
+  await page.evaluate(async () => {
+    const urls = Array.from({ length: 1998 }, (_, i) => "https://x.com/pastefix" + i);
+    const result = await chrome.runtime.sendMessage({ type: "radar-import", urls });
+    if (result.added !== urls.length) throw Error("Could not seed the capacity test");
+  });
+  await page.locator("#capacity").filter({ hasText: "1,999" }).waitFor();
+  const nearFull = await storage();
+  const fullBatch = "https://x.com/pastefix1998\nhttps://x.com/pastefix1999";
   await page.locator("#urls").fill(fullBatch);
   await page.locator("#import").click();
   await page.locator("#feedback").filter({ hasText: /would exceed 2,000/ }).waitFor();
-  assert.deepEqual(await storage(), before);
+  assert.deepEqual(await storage(), nearFull);
   assert.equal(await page.locator("#urls").inputValue(), fullBatch);
   // A duplicate profile in the paste means the full batch now fits.
   await page.locator("#urls").fill(fullBatch.replace("pastefix1999", "SavedFixture"));
