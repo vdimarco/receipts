@@ -108,7 +108,12 @@
     if (e.size > PART_LIMIT) fail("A post file in this archive is larger than 256 MiB.");
     const head = view(await bytes(file, e.local, e.local + 30));
     if (head.getUint32(0, true) !== 0x04034b50) notArchive();
-    const start = e.local + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+    const endName = e.local + 30 + head.getUint16(26, true);
+    const localName = new TextDecoder("utf-8", {fatal:true}).decode(await bytes(file, e.local + 30, endName));
+    if (localName !== e.name || head.getUint16(8, true) !== e.method || (head.getUint16(6, true) & 1)) notArchive();
+    const start = endName + head.getUint16(28, true);
+    // Bound compressed reads too. Deflate may add a little overhead.
+    if (e.packed > PART_LIMIT + 1024 * 1024 || (e.method === 0 && e.size !== e.packed)) notArchive();
     const packed = await bytes(file, start, start + e.packed);
     let data;
     if (e.method === 0) data = packed;
@@ -120,13 +125,17 @@
 
   const order = name => { const m = /tweets(?:-part([0-9]+))?\.js$/i.exec(name); return m && m[1] ? Number(m[1]) : 0; };
 
-  // Returns the text of each post file, tweets.js first, then the parts in order.
-  async function postFiles(file) {
+  // The on-device reader consumes each part before decoding the next.
+  async function postFiles(file, consume) {
     const found = entries(await directory(file)).sort((a, b) => order(a.name) - order(b.name));
     if (!found.length) fail("No post file in this ZIP. Choose the archive X sent you, or data/tweets.js from it.");
     if (found.reduce((n, e) => n + e.size, 0) > TOTAL_LIMIT) fail("The post files in this archive are larger than 1 GiB in total.");
     const texts = [];
-    for (const e of found) texts.push(await read(file, e));
+    for (const e of found) {
+      const text = await read(file, e);
+      if (consume) consume(text);
+      else texts.push(text);
+    }
     return texts;
   }
 

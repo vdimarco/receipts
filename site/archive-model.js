@@ -57,10 +57,33 @@
       /^(?:(?:spot )?price )?(?:is )?(?:(?:now|currently|back) )?(?:(?:trades|trading) )?(?:at|above|below|over|under)$/.test(phrase) ||
       /^(?:(?:falls|drops|dips|just dropped|slips) (?:below|under)|(?:rises|climbs|surges) (?:above|over)|(?:breaks|just broke) (?:above|below))$/.test(phrase);
     if (!cap && (!price || (unit && unit !== "k"))) return;
-    if (/^[1-9]\d{0,2}\.\d{3}$/.test(m[5])) return;
+    // A period can group thousands on BTC and ETH, or an unscaled
+    // capitalization. Preserve fractional quotes and scaled cap reports.
+    if (/^[1-9]\d{0,2}\.\d{3}$/.test(m[5]) &&
+        (cap ? !unit : asset === "BTC" || asset === "ETH")) return;
     const value = Number(m[5].replaceAll(",", "")) * units.get(unit);
     if (!(value > 0 && value <= Number.MAX_SAFE_INTEGER)) return;
     return asset + (cap ? "/cap/" : "/price/") + value;
+  }
+
+  // level() has already checked the entire text, including any ticker in
+  // parentheses. X can also describe those same tags in its entity metadata.
+  function assetTags(text, tags) {
+    if (!Array.isArray(tags)) return false;
+    const matches = [...text.matchAll(/#[A-Za-z]+/g)];
+    if (matches.length !== tags.length) return false;
+    return matches.every((m, i) => {
+      const tag = tags[i];
+      if (!object(tag) || tag.text !== m[0].slice(1) || !Array.isArray(tag.indices) ||
+          tag.indices.length !== 2 || Object.keys(tag).some(k => k !== "text" && k !== "indices")) return false;
+      // X exports use both integer and decimal-string indices. A leading
+      // emoji changes the offset between Unicode code points and UTF-16.
+      const at = n => tag.indices.every((x, j) => {
+        const index = n + j * m[0].length;
+        return x === index || x === String(index);
+      });
+      return at(m.index) || at(Array.from(text.slice(0, m.index)).length);
+    });
   }
 
   function standalone(t, handle) {
@@ -98,12 +121,12 @@
       "reply_settings", "visibility", "urls", "links"].some(key => !blank(t[key]))) return false;
     for (const values of [t.entities, t.extended_entities]) {
       if (values !== undefined && (!object(values) || Object.entries(values).some(([key, v]) =>
-        key !== "symbols" && !blank(v)))) return false;
+        key !== "symbols" && !blank(v) && !(key === "hashtags" && assetTags(t.full_text, v))))) return false;
     }
     return true;
   }
 
-  function screen(source, handle, now = Date.now(), excludedIds = [], sampledDays = []) {
+  function scan(handle, now, excludedIds = [], sampledDays = []) {
     if (typeof handle !== "string" || !/^@?[A-Za-z0-9_]{1,15}$/.test(handle) ||
         /^@?(?:i|home|search|explore)$/i.test(handle)) throw new Error("Enter a valid X handle.");
     handle = handle.replace(/^@/, "");
@@ -111,20 +134,21 @@
     if (!(excludedIds instanceof Set || Array.isArray(excludedIds))) throw new Error("Invalid excluded status IDs.");
     const excluded = new Set(excludedIds);
     for (const id of excluded) if (!validId(id)) throw new Error("Invalid excluded status IDs.");
-    // One post file, or every post file from one archive screened together.
-    const rows = Array.isArray(source) && source.length ? source.flatMap(entries) : entries(source);
-    const stats = { total: rows.length, excluded: 0, repeated: 0, unsuitable: 0, chosen: 0 };
+    const stats = { total: 0, excluded: 0, repeated: 0, unsuitable: 0, chosen: 0 };
     const leads = new Map(), blocked = new Set(), days = new Set(sampledDays), levels = new Set();
-    for (const {tweet: t} of rows) {
+    function consider({tweet: t}) {
+      stats.total++;
       const id = t.id_str ?? t.id;
       if (!validId(id) || (t.id !== undefined && t.id !== id) || (t.id_str !== undefined && t.id_str !== id)) {
         for (const key of [t.id_str, t.id]) if (validId(key)) blocked.add(key);
-        continue;
+        return;
       }
       const ms = timeOf(id);
+      // Other copies of this ID will have the same timestamp. Old posts
+      // need no text parsing or retained conflict keys.
+      if (ms > now || ms < now - 364 * 86400000) return;
       const key = level(t.full_text);
-      const valid = key && ms <= now && ms >= now - 364 * 86400000 &&
-        Math.abs(createdAt(t.created_at) - ms) <= 1200 && standalone(t, handle.toLowerCase());
+      const valid = key && Math.abs(createdAt(t.created_at) - ms) <= 1200 && standalone(t, handle.toLowerCase());
       if (excluded.has(id)) {
         stats.excluded++;
         if (valid) {
@@ -137,6 +161,12 @@
         else leads.get(id).copies++;
       } else leads.set(id, { id, ms, key, text: t.full_text, copies: 0 });
     }
+    // Keep just candidate records and conflict keys across files. A later
+    // part can still invalidate a candidate or supply an earlier report.
+    return { add: text => entries(text).forEach(consider), finish: () => select(handle, stats, leads, blocked, days, levels) };
+  }
+
+  function select(handle, stats, leads, blocked, days, levels) {
     const posts = [];
     const ordered = [...leads.values()].sort((a, b) => a.ms - b.ms || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     for (const { id, ms, key, text, copies } of ordered) {
@@ -153,5 +183,18 @@
     stats.unsuitable = stats.total - stats.chosen - stats.excluded - stats.repeated;
     return { stats, posts };
   }
-  globalThis.ReceiptsArchive = Object.freeze({ screen });
+  function screen(source, handle, now = Date.now(), excludedIds, sampledDays) {
+    const run = scan(handle, now, excludedIds, sampledDays);
+    if (Array.isArray(source) && source.length) source.forEach(run.add);
+    else run.add(source);
+    return run.finish();
+  }
+
+  async function screenFile(file, handle, now = Date.now(), excludedIds, sampledDays) {
+    const run = scan(handle, now, excludedIds, sampledDays);
+    if (/\.zip$/i.test(file.name)) await ReceiptsZip.postFiles(file, run.add);
+    else run.add(new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer()));
+    return run.finish();
+  }
+  globalThis.ReceiptsArchive = Object.freeze({ screen, screenFile });
 })();

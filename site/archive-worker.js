@@ -5,9 +5,7 @@ importScripts("archive-model.js", "archive-zip.js");
 const own = e => e instanceof Error && /^(?:This |No post |A post |The post )/.test(e.message) ? e.message : undefined;
 self.onmessage = async ({data:{file, handle, ids, days}}) => {
   try {
-    const source = /\.zip$/i.test(file.name) ? await ReceiptsZip.postFiles(file)
-      : new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer());
-    self.postMessage(ReceiptsArchive.screen(source, handle, Date.now(), ids, days));
+    self.postMessage(await ReceiptsArchive.screenFile(file, handle, Date.now(), ids, days));
   } catch (e) {
     self.postMessage({error:true, message:own(e)});
   }

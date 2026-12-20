@@ -389,6 +389,38 @@ test("gap levels, move sizes and objectives consume no charts, even alongside a 
   }
 });
 
+test("network labels, historical levels and unparsed second prices abstain before chart reads", async () => {
+  const t = make();
+  try {
+    const examples = [
+      "New listing\nChain: SOLANA 💸 Price: $0.23 🛒 Market Cap: $9M",
+      "Network: Ethereum\nPrice: $0.35",
+      "Bitcoin climbed back above $55,000 midweek",
+      "Ethereum rose above $1,999 mid-week. Bitcoin at $54,000.",
+      "BTC at $54,000. Ethereum hits 1,800.",
+      "SOL trades at 127.25 USD. BTC at $54,000.",
+      "BTC at $54,000\n$ETH just reached 1.8k",
+    ];
+    examples.forEach((text, i) => {
+      expect(eligible(text), text).toEqual([]);
+      t.texts.set(idFor(-i), text);
+      t.submit(-i);
+    });
+    expect(await t.queue.run()).toEqual({ considered: examples.length, ready: 0, charts: 0 });
+    expect(t.calls).toEqual([]);
+    expect(t.queue.counts(t.now).unscored).toBe(examples.length);
+  } finally { t.close(); }
+});
+
+test("explicit spot quotes survive an unrelated label, heading or count", () => {
+  for (const text of ["Network: Solana. Bitcoin at $53,000", "On-chain: SOL at $127.",
+    "Midweek update: Ethereum at $1,800.", "BTC at $54,000. ETH hits 400 transactions."]) {
+    expect(eligible(text), text).toHaveLength(1);
+  }
+  expect(eligible("BTC at $54,000. Ethereum hits $1,800.").map(c => c.value)).toEqual([54000, 1800]);
+  expect(eligible("ETH up 5.5% in 24 hours")[0]).toMatchObject({kind: "change", value: 5.5});
+});
+
 test("overlapping workers for the same inbox never dispatch the same batch twice", async () => {
   const t = make();
   const second = new ReviewQueue(t.opts);

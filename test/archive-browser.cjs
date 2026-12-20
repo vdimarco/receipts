@@ -100,6 +100,9 @@ async function run() {
       return {tweet:{id_str:id,created_at:new Date(t).toISOString(),full_text:"Bitcoin above $"+(54000+i),
         entities:{urls:[],user_mentions:[],hashtags:[]},source:"PRIVATE_METADATA"}};
     });
+    rows[0].tweet.full_text = "#Bitcoin above $54000";
+    rows[0].tweet.entities.hashtags.push({text:"Bitcoin",indices:["0","8"]});
+    rows[11].tweet.full_text = "XRP is $1.432";
     const raw = "window.YTD.tweets.part1 = " + JSON.stringify([...rows].reverse().concat(rows[0],
       {tweet:{...rows[0].tweet,id_str:String(BigInt(rows[0].tweet.id_str)+1n),protected:true,full_text:"Bitcoin above $98765"}}));
     const {counts,minimum} = await page.evaluate(() => ({counts:receiptsArchiveIndex.counts,minimum:receiptsArchiveIndex.minimum}));
@@ -177,8 +180,10 @@ async function run() {
     await el("submit").click();
     await el("results").waitFor();
     assert.equal(await el("total").innerText(),"12 candidate posts");
+    assert.match(await el("candidates").innerText(),/#Bitcoin above \$54000/);
     assert.doesNotMatch(await page.locator("body").innerText(),/PRIVATE_/);
     await el("next").click();
+    assert.match(await el("candidates").innerText(),/XRP is \$1\.432/);
     await checks.first().check();
     await shot("archive-mobile-results");
     await el("reset").click();

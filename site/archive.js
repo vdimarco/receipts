@@ -159,9 +159,8 @@
         worker.postMessage({file,handle:name,ids:index.ids,days});
       } else {
         // A downloaded copy also works without a server or web worker.
-        const source = /\.zip$/i.test(file.name) ? await ReceiptsZip.postFiles(file)
-          : new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-        if (id === pass) finish(id,name,ReceiptsArchive.screen(source,name,Date.now(),index.ids,days));
+        const result = await ReceiptsArchive.screenFile(file,name,Date.now(),index.ids,days);
+        if (id === pass) finish(id,name,result);
       }
     } catch (e) {
       const own = e instanceof Error && /^(?:This |No post |A post |The post )/.test(e.message) ? e.message : undefined;
