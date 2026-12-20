@@ -110,16 +110,59 @@ async function testForm() {
     await shot("review-figures");
     await el("include").click();
     const output = join(dir, "decisions.json"), staged = join(dir, "batch.json");
+    const packet = join(dir,"batch-audit.html"), approval = join(dir,"human-approval.json");
     const sheet = JSON.stringify(await download()), qa = join(dir, "qa.json");
     writeFileSync(output, sheet);
     // Staging refuses a sheet without a matching panel report.
     writeFileSync(qa, JSON.stringify({ models: ["a", "b"], decisionsSha256: "0".repeat(64), results: [] }));
-    assert.throws(() => execFileSync("bun", ["--no-env-file", "scripts/release.ts", "stage", source, output, qa, staged],
+    assert.throws(() => execFileSync("bun", ["--no-env-file", "scripts/release.ts", "audit", source, output, qa, packet],
       {env, stdio: "pipe"}), /does not match these decisions/);
     writeFileSync(qa, JSON.stringify({ models: ["a", "b"],
       decisionsSha256: require("node:crypto").createHash("sha256").update(sheet).digest("hex"),
       results: rows.map(r => ({ url: r.url, outcome: "pass", votes: { a: "include", b: "include" } })) }));
-    execFileSync("bun", ["--no-env-file", "scripts/release.ts", "stage", source, output, qa, staged], {env});
+    const run = (...args) => execFileSync("bun", ["--no-env-file", "scripts/release.ts", ...args], {env, stdio:"pipe"});
+    assert.throws(() => run("stage", source, output, qa, staged), /human-approval/);
+    assert.throws(() => run("stage", source, output, qa, output, staged), /human approval/);
+    run("audit", source, output, qa, packet);
+    await page.goto(pathToFileURL(packet).href);
+    assert.match(await page.title(), /Private batch approval/);
+    assert(await el("sign").isHidden());
+    assert.match(await el("batchTitle").innerText(), /2 proposed.*1 excluded/);
+    assert.match(await el("count").innerText(), /0 of [23] reviewed/);
+    await shot("batch-audit-mobile");
+    await resume(JSON.parse(sheet));
+    await el("notice").filter({hasText:"Couldn’t resume"}).waitFor();
+    await reveal();
+    await el("include").click();
+    await el("reason").selectOption("duplicate");
+    await el("exclude").click();
+    const saved = await download();
+    assert.equal(saved.progress[0].decision, "include");
+    await page.reload();
+    await resume(saved);
+    await el("notice").filter({hasText:"Resumed"}).waitFor();
+    if (saved.progress.length === 3) {
+      await reveal();
+      await el("include").click();
+    }
+    assert(await el("approve").isDisabled());
+    await el("reviewer").fill("FixtureQA");
+    assert(await el("approve").isDisabled());
+    await el("attest").check();
+    await page.setViewportSize({width:1280,height:900});
+    await shot("batch-approval");
+    const signed = page.waitForEvent("download");
+    await el("approve").click();
+    const receipt = JSON.parse(readFileSync(await (await signed).path(), "utf8"));
+    writeFileSync(approval, JSON.stringify({...receipt, batch:"0".repeat(64)}));
+    assert.throws(() => run("stage", source, output, qa, approval, staged), /stale human approval/);
+    const disagreement = structuredClone(receipt);
+    disagreement.decisions[0].decision = "ambiguous";
+    writeFileSync(approval, JSON.stringify(disagreement));
+    assert.throws(() => run("stage", source, output, qa, approval, staged), /Human review disagrees/);
+    writeFileSync(approval, JSON.stringify(receipt));
+    run("stage", source, output, qa, approval, staged);
+    assert(!readFileSync(staged, "utf8").includes("FixtureQA"));
     const data = JSON.parse(readFileSync(staged, "utf8"));
     assert.deepEqual(data.accounts[0].posts.map(p => [p.held, p.off]), [[1, 0], [0, 1]]);
     assert.equal(data.provenance.excluded, 1);
@@ -128,7 +171,7 @@ async function testForm() {
     writeFileSync(conflict, rows[0].url.replace("FixtureAuthor", "OtherByline"));
     execFileSync("bun", ["--no-env-file", "scripts/review.ts", "import", conflict], {env});
     assert.throws(() => execFileSync("bun", ["--no-env-file", "scripts/release.ts", "stage",
-      source, output, qa, join(dir, "stale.json")], {env, stdio: "pipe"}), /Changed or expired submission/);
+      source, output, qa, approval, join(dir, "stale.json")], {env, stdio: "pipe"}), /Changed or expired submission/);
     assert.deepEqual(errors, []);
     console.log("Private offline review, source gating, duplicate guard, resume, download and staging passed.");
   } finally {

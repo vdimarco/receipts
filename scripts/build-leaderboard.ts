@@ -2,7 +2,7 @@
 // score exports use an explicit path and a separate, ignored output directory.
 import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import community from "../examples/community-batches.json";
-import { validateCommunityBatch } from "./community-validation.ts";
+import { validatePublishedBatch } from "./community-validation.ts";
 import { feedArchive } from "./feed-archive.ts";
 import { publicSummary, renderReadme, renderSummary } from "./publish-summary.ts";
 import { publicCsv } from "./publish-csv.ts";
@@ -69,7 +69,7 @@ function publication(input?: Pilot | Publication | false): Publication {
   return {
     batches: BOARD_BATCHES.map(name => {
       const data = JSON.parse(readFileSync(`examples/${name}-counts.json`, "utf8"));
-      return name.startsWith("community-") ? validateCommunityBatch(data, reserved) : data;
+      return name.startsWith("community-") ? validatePublishedBatch(name, data, reserved) : data;
     }),
     reach: JSON.parse(readFileSync("examples/board-reach.json", "utf8")),
   };

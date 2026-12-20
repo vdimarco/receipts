@@ -63,7 +63,18 @@ test("two fixture releases cross ten posts, retain the miss and rebuild the publ
         put("decisions.json",sheet);
         put("qa.json",JSON.stringify({models:["a","b"],decisionsSha256:decisionsHash(sheet),
           results:decisions.map(d=>({url:d.url,outcome:"pass",votes:{a:"include",b:"include"}}))}));
-        run("scripts/release.ts","stage","rows.jsonl","decisions.json","qa.json",file);
+        run("scripts/release.ts","audit","rows.jsonl","decisions.json","qa.json",file+".html");
+        const packet = JSON.parse(read(file+".html").match(/type="application\/json">(.+?)<\/script>/)![1]);
+        expect(packet.decisions).toHaveLength(1);
+        expect(packet.decisions[0].decision).toBe("pending");
+        put("approval.json", JSON.stringify({type:"receipts-human-review-v1", batch:packet.audit.batch,
+          approved:true, reviewer:"Synthetic", approvedAt:new Date().toISOString(),
+          decisions:packet.decisions.map((d: typeof decisions[number]) => ({ ...d, decision:"include", marketViewed:true,
+            authorConfirmed:true, contextConfirmed:true, marketConfirmed:true }))}));
+        run("scripts/release.ts","stage","rows.jsonl","decisions.json","qa.json","approval.json",file);
+        const staged = JSON.parse(read(file));
+        expect(staged.approval.reviewedInclusions).toBe(1);
+        expect(read(file)).not.toContain("Synthetic");
         if (!index) {
           run("scripts/build-leaderboard.ts");
           expect(read("site/posts.csv")).not.toContain(author);

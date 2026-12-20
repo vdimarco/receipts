@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { reviewSheet } from "../src/release.ts";
-import { validateCommunityBatch } from "./community-validation.ts";
+import { recordSample, validateCommunityBatch } from "./community-validation.ts";
 import { assertPanel } from "../src/qa-panel.ts";
-import { verifiedStage } from "../src/review-proof.ts";
+import { verifiedReview } from "../src/review-proof.ts";
+import { approvalPlan, assertApproval } from "../src/batch-approval.ts";
 import { inboxPath } from "../src/contributions.ts";
 import { loadMarkets } from "./review-markets.ts";
 import { assertCommunityDays, BOARD_BATCHES, leaderboardSnapshot } from "./build-leaderboard.ts";
@@ -17,26 +18,39 @@ export function reservedIds() {
 }
 
 if (import.meta.main) {
-  const [action, exportPath, decisions, qaReport, output, ...rest] = Bun.argv.slice(2);
-  if (!exportPath || !decisions || rest.length || !(action === "prepare" && !qaReport || action === "stage" && output)) {
-    throw new Error("Usage: bun run release prepare export.jsonl review.json | stage export.jsonl review.json qa-report.json batch.json");
-  }
+  const [action, exportPath, decisions, qaReport, next, final, ...rest] = Bun.argv.slice(2);
+  if (!exportPath || !decisions || rest.length || !(action === "prepare" && !qaReport ||
+    action === "audit" && qaReport && next?.endsWith(".html") && !final || action === "stage" && qaReport && next && final))
+    throw new Error("Usage: release prepare export.jsonl review.json | audit export.jsonl decisions.json qa.json audit.html | stage export.jsonl decisions.json qa.json human-approval.json batch.json");
   const rows = readFileSync(exportPath, "utf8").split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line));
   const ids = reservedIds();
-  const data = action === "prepare" ? reviewSheet(rows, ids) : (() => {
+  const save = (file: string, text: string) => writeFileSync(file, text, {flag:"wx", mode:0o600});
+  if (action === "prepare") {
+    const sheet = reviewSheet(rows, ids);
+    save(decisions, JSON.stringify(sheet, null, 2) + "\n");
+    console.log({ awaitingDecisions: sheet.length });
+  } else {
     const path = inboxPath(process.env);
     if (!path) throw new Error("Use the original review inbox for staging.");
-    const text = readFileSync(decisions, "utf8");
-    assertPanel(JSON.parse(readFileSync(qaReport, "utf8")), text);
-    return verifiedStage(path, rows, JSON.parse(text), loadMarkets(path), ids);
-  })();
-  if (!Array.isArray(data)) {
+    const text = readFileSync(decisions, "utf8"), report = readFileSync(qaReport, "utf8");
+    assertPanel(JSON.parse(report), text);
+    const {batch, proof} = verifiedReview(path, rows, JSON.parse(text), loadMarkets(path), ids);
     const prior = BOARD_BATCHES.filter(n => n.startsWith("community-"))
       .map(n => JSON.parse(readFileSync("examples/" + n + "-counts.json", "utf8")));
-    validateCommunityBatch(data, ids);
-    assertCommunityDays([...prior, data]);
+    validateCommunityBatch(batch, ids);
+    assertCommunityDays([...prior, batch]);
+    const progress = new Map(leaderboardSnapshot().accounts.map(a => [a.handle.toLowerCase(), a.checked]));
+    const plan = approvalPlan(rows, text, report, proof, progress);
+    if (action === "audit") {
+      const { reviewForm } = await import("./review-form.ts");
+      save(next, reviewForm(plan.selected, ids, plan.proof, plan.audit));
+      console.log({ awaitingHumanReview: plan.selected.length, proposed: plan.audit.proposed, published: false });
+    } else {
+      assertApproval(plan, JSON.parse(readFileSync(next, "utf8")));
+      const approved = recordSample(batch, plan.expected.filter(d => d.decision === "include").length);
+      validateCommunityBatch(approved, ids);
+      save(final, JSON.stringify(approved, null, 2) + "\n");
+      console.log({ approved: plan.audit.proposed, authors: batch.accounts.length, published: false });
+    }
   }
-  writeFileSync(output ?? decisions, JSON.stringify(data, null, 2) + "\n", {flag: "wx", mode: 0o600});
-  console.log(Array.isArray(data) ? { awaitingDecisions: data.length } :
-    { approved: data.provenance.reviewed - data.provenance.excluded, authors: data.accounts.length, published: false });
 }

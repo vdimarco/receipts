@@ -70,6 +70,45 @@ def snapshot(posts, coverage, now):
                 checked=sorted(ids), ranked=sorted(ranked), direct=sorted(independent))
 
 
+def review_scope(posts, directory=ROOT / "examples"):
+    """Recompute ranks without community posts that lack a human batch approval."""
+    legacy = json.loads((directory / "community-ai-only.json").read_text())
+    unapproved, human = set(), set()
+    sampled = 0
+    for name in json.loads((directory / "community-batches.json").read_text()):
+        if not re.fullmatch("community-[0-9]{8}-[0-9]{2}", name):
+            raise ValueError("Invalid community batch name")
+        batch = json.loads((directory / (name+"-counts.json")).read_text())
+        keys = {p["key"] for a in batch["accounts"] for p in a["posts"]}
+        if keys & (unapproved | human):
+            raise ValueError("Duplicate community status")
+        record = batch.get("approval") or {}
+        count = record.get("reviewedInclusions")
+        if (name in legacy or record.get("method") != "human-batch-v1" or type(count) is not int
+                or not (len(keys)+19)//20 <= count <= len(keys)):
+            unapproved.update(keys)
+        else:
+            human.update(keys)
+            sampled += count
+    checked, direct = Counter(), Counter()
+    observed = set()
+    for row in csv.DictReader(io.StringIO(posts.decode("utf-8"))):
+        if not int(row["checked_figures"]):
+            continue
+        key, owner = row["post_url"].split("/")[-1], row["handle"].lower()
+        observed.add(key)
+        if key in unapproved:
+            continue
+        checked[owner] += 1
+        if not row["archive_type"]:
+            direct[owner] += 1
+    if not (unapproved | human) <= observed:
+        raise ValueError("Community manifest disagrees with published IDs")
+    return dict(withoutHumanBatchApproval=len(unapproved), humanBatchPosts=len(human),
+                personallySampled=sampled, checked=sum(checked.values()),
+                ranked=sum(n >= 10 for n in checked.values()), direct=sum(n >= 10 for n in direct.values()))
+
+
 def weekly(current, prior):
     """Keep only the last observation and the reference for the current UTC week."""
     now = datetime.fromisoformat(current["observed"])
@@ -145,13 +184,15 @@ def observe(base, queue, now=None, *, daily=False):
     state = base / "public-observations.json"
     prior = json.loads(state.read_text()) if state.exists() else None
     if daily and prior and prior["last"]["observed"][:10] == now.date().isoformat():
-        return dict(published=prior["last"]["totals"], observed=prior["last"]["observed"])
+        return dict(published=prior["last"]["totals"], observed=prior["last"]["observed"],
+                    reviewScope=prior["last"].get("reviewScope"))
     posts = confirmed("posts.csv")
     coverage = confirmed("coverage-data.js").decode().split("const coverageData = ", 1)[1]
     current = snapshot(posts, json.loads(coverage.strip().removesuffix(";")), now)
+    current["reviewScope"] = review_scope(posts)
     change, history = weekly(current, prior)
     result = dict(ledgerSha256=current["digest"], observed=current["observed"],
-                  published=current["totals"], change=change,
+                  published=current["totals"], reviewScope=current["reviewScope"], change=change,
                   local=pipeline(queue / "contributions.sqlite", current, posts, now))
     with tempfile.NamedTemporaryFile("w", dir=base, delete=False) as temp:
         json.dump(history, temp)

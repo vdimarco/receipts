@@ -11,7 +11,15 @@ This page records what the growth pipeline has produced, measured against the De
 | Tracked accounts | | 582 | |
 | Added paid API spend | | none | none |
 
-The 142 new checked posts are 0.12% of the 115,533 needed to get from the baseline to the goal. The total is 1.1% of the goal. Misses count the same as hits, and the ten-distinct-post floor is unchanged.
+The 142 additional public posts represent 0.12% of the 115,533 needed to get from the baseline to the goal. The total is 1.1% of the goal. Misses count the same as hits, and the ten-distinct-post floor is unchanged.
+
+## December 20 verification
+
+The production ledger contains 2,086 distinct scanned posts. Of those, 1,309 were checked and 214 had at least one miss. The 1,616 comparisons include 232 outside tolerance. Forty of the 45 ranks survive exclusion of saved-handle-only evidence.
+
+All 142 December 18 additions came from AI-only review. They cover 67 authors and 147 figures, including 26 outside tolerance. They added one rank. Excluding these five batches leaves **1,167 checked posts and 44 ranked accounts**, including 39 ranks independent of saved handles. No human-reviewed gains have been credited toward the 100× goal. The private recheck covers all 142 additions plus one same-day alternative. It verified market data, with 136 original responses and 11 separate-chart comparisons for the published additions. It did not establish original context or human approval.
+
+Two more operator runs processed eight additional public links. Five across three authors returned provisional comparisons against the original chart digests. Two fell outside tolerance and two met only the directional margin. Three links were unscored. No new rank or publication resulted. The hourly logs also show gaps of about 32.5 and 9 hours between local runs. The hosted status at the next observation cannot prove continuous local coverage.
 
 ## Published community batches
 
@@ -39,7 +47,7 @@ Two sources were tested and dropped. Public Telegram channels of the ranked publ
 
 ## Review capacity
 
-A person does not review every post. At an assumed 45 seconds each, that would take about 1,444 hours at the goal. Each batch instead goes through a written rule, the model panel, and staging, which replays the market evidence.
+A person does not review every post. At an assumed 45 seconds each, that would take about 1,444 hours at the goal. New batches now require the rule, a complete model panel and [human batch approval](GROWTH.md#human-batch-approval) before staging. Staging replays the market evidence. For planning, a 5% sample of 115,533 checks would require about 72 hours at 45 seconds per post. Rounding, new ranks, secondary sources, exceptions and corrections increase the actual time.
 
 We tested the panel on the 19 posts with a checkable claim that earlier review had held. Sixteen had a problem in the text, such as a liquidation total or "near $82k", and the panel held all 16. It passed the other three, which were held for a same-day duplicate or missing market evidence. Staging covers those. The test is small, and one AI assistant wrote both the original decisions and the panel's instructions.
 
@@ -72,4 +80,4 @@ Ten accounts have 5 to 9 checked posts. carlmoon, MasterCryptoHq and CryptoSavin
 1. Add a second model vendor to the QA panel. Staging already requires the panel report.
 2. Find authors willing to scan their own archives.
 3. Check the first Binance readings by hand before publishing them.
-4. Keep the hourly intake running and record each run in the weekly scorecard.
+4. Monitor hourly intake gaps and review the daily observations in the weekly scorecard.

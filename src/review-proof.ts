@@ -159,7 +159,7 @@ export function replayPins(post: ReviewProof["posts"][number]) {
 
 // Never read a proof file supplied by an operator as authority. Reconcile with
 // the live private inbox and market records again at the moment of staging.
-export function verifiedStage(path: string, rows: Rows, decisions: ReturnType<typeof reviewSheet>,
+export function verifiedReview(path: string, rows: Rows, decisions: ReturnType<typeof reviewSheet>,
                               library: MarketLibrary | undefined, reserved: Set<string>, now = Date.now()) {
   const batch = stage(rows, decisions, reserved, new Date(now));
   const selected = new Map(decisions.filter(d => d.decision === "include").map(d => [d.url, d]));
@@ -193,5 +193,9 @@ export function verifiedStage(path: string, rows: Rows, decisions: ReturnType<ty
       }
     }
   }
-  return batch;
+  return { batch, proof };
+}
+
+export function verifiedStage(...args: Parameters<typeof verifiedReview>) {
+  return verifiedReview(...args).batch;
 }

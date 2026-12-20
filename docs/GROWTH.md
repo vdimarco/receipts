@@ -4,7 +4,7 @@
 
 ## What counts
 
-Our target is **116,700 distinct checked posts** in the current series. The December 16, 2026 baseline was 1,167, leaving 115,533. The companion target is 4,400 accounts with at least ten distinct checked posts each. The series is a cumulative sample. A separate weekly measure tracks newly published checks, starting with the next releases. There is no reliable baseline for daily output yet.
+Our target is **116,700 distinct checked posts** in the current series. The December 16, 2026 baseline was 1,167, leaving 115,533. The companion target is 4,400 accounts with at least ten distinct checked posts each. The series is a cumulative sample. The weekly scorecard tracks newly published checks and reports a second count excluding community batches without human approval. There is no reliable baseline for daily output yet.
 
 A checked post is a unique status ID with a verified author attribution and one or more eligible comparisons. A miss counts as a check. Repeated figures in the same post cannot add extra votes. Existing saved-handle attributions remain explicitly marked. Report the number of ranks excluding those attributions as a sensitivity check. The initial 44 ranks include five that depend on them. New community batches require author and context confirmation. A handle can change ownership. Hold ambiguous identities until resolved.
 
@@ -112,6 +112,8 @@ python3 scripts/hourly.py data/operator --status-only
 
 The final argument listing previous links is optional. The default isolated queue lives in the private directory under `queue/`. Use `--queue /absolute/path/to/existing-directory` to reuse an existing contributions.sqlite. The hourly job writes dated CSV, URL list, private JSONL, market replay report and HTML review form as appropriate. The CSV and URL list report newly processed links. When a new report shares an author and UTC date with a report from a previous pass, the JSONL and form contain both in publication order. The metrics field `priorSameDay` counts resurfaced entries. Do not count them twice. Use one decision file for the combined sample and check for any earlier decisions on the same links before staging. Its metrics log contains counts only. Keep access restricted, remove obsolete private exports according to retention, and never add them to the site or Git. Do not run a second scheduler on the same queue.
 
+The desktop worker measures elapsed time between local passes independently of new submissions. It flags `localGap` after 90 minutes. A read-only status probe cannot reset this timer. Check the prior UTC time and the hourly log on resumption, including skipped collection days and the oldest outstanding links. A local job cannot report during a desktop outage. Railway has its own inbox and its own last-completed time. Leave expired records and failed reads out of the totals.
+
 For the hosted worker run the following from the authorized operator environment with its mounted volume. For a local queue outside the default data folder, supply its absolute directory as `RAILWAY_VOLUME_MOUNT_PATH` for the review CLI. The offline reviewer works without the volume once an export has been saved.
 
 ```sh
@@ -144,15 +146,11 @@ Neither a proof nor the hourly job approves any post. If a saved excerpt contain
 
 ## Publish a reviewed batch
 
-Before staging, reconcile the same rows against a fresh queue export. Remove expired, withdrawn or quarantined links from consideration. Start a new review for any changed evidence. Keep the original input and decisions together. Run the [model panel](#multi-model-qa), then the offline stage command with a new output filename.
-
-```sh
-bun run release stage data/review.jsonl data/review-decisions-qa.json data/qa-report.json data/approved.json
-```
+Reconcile the same rows against a fresh queue export. Remove expired, withdrawn or quarantined links. Start a new review for any changed evidence. Keep raw data, decisions, votes, reviewer aliases and downloads in a private directory. Publication requires separate model QA and a human batch decision.
 
 ### Sampled review
 
-A person does not have to decide every post. `review:sampled` fills the sheet by rule and draws an audit sample:
+Generate a proposed sheet from an authorized export and its market proof.
 
 ```sh
 bun run review:form --verify data/review.jsonl data/review.html data/review.proof.json
@@ -161,15 +159,15 @@ bun run review:sampled data/review.jsonl data/review.proof.json data/review-deci
 
 The rule reads each post through the public embed and includes it only when the fetched author matches the link, every money, percent or magnitude figure in the text is one of the checked claims, the wording reports a level rather than hedging or predicting ("around", "near", "if", "will", a question), the text has no liquidation, candle or "wiped" context, and every claim replayed exact or corroborated against its pinned chart. Posts with extra figures or hedged wording are held as ambiguous. Posts the rule cannot settle (missing text, a different author, missing or changed market evidence) stay pending, so staging refuses the set until a person decides them.
 
-The audit file lists one in twenty included posts, drawn from the post digest and a random salt recorded in the file. Checking that sample by hand is optional. It is the only measure here that does not depend on a model, so do it when a person has time, and record any error in the weekly scorecard.
+The preliminary audit file draws one in twenty by random salt and may be empty. It is useful for early checks. Flags on the generated sheet describe what the rule accepted. Human approval is a separate step on the final batch.
 
 ### Multi-model QA
 
-Run the panel on every batch after `review:sampled` and before staging. Stage the file it writes:
+Run the panel on the exact proposed sheet. Keep the source text private. Use only authorized, non-metered model access. If it is unavailable, leave the batch pending.
 
 ```sh
 bun run review:qa data/review-decisions.json.posts.jsonl data/review-decisions.json data/review-decisions-qa.json data/qa-report.json
-bun run release stage data/review.jsonl data/review-decisions-qa.json data/qa-report.json data/approved.json
+bun run release audit data/review.jsonl data/review-decisions-qa.json data/qa-report.json data/batch-audit.html
 ```
 
 - **Blind.** Each model sees the author, time, text and claims. It never sees the rule's answer, the market reading or another vote.
@@ -181,11 +179,23 @@ The default panel is Claude Opus, Sonnet and Haiku. They come from one vendor an
 
 The stage command refuses a batch without a panel report that matches its exact decisions file and clears every included post. Changing a decision means running the panel again. This catches a skipped or stale panel, not a forged report. The panel reads text only: it cannot see images, judge market data or spot same-day duplicates, which the other steps handle.
 
+### Human batch approval
+
+Open `data/batch-audit.html` locally. It starts with blank decisions and hides market outcomes until the reviewer checks authorship and context. The audit always selects at least one proposed inclusion. It sorts status IDs by their SHA-256 digest and takes the first 5%, rounded up. Repeating the panel with the same inclusions keeps the same draw. This is a reproducible spot check, not a random population estimate.
+
+The audit also includes every proposed addition for an account crossing ten checks in this batch, every separate-chart and Binance comparison, and all same-day alternatives for the included reports. Earlier batches still need their own approvals. Check the originals including images and links. Apply the same rules to hits and misses. Check the comparison times, asset, reference and any tolerance margin. Record an exclusion if warranted. If a decision differs, return the batch for correction and repeat QA. Do not change an answer to clear staging.
+
+A person who agrees with the proposed batch enters a private alias, confirms the declaration and downloads `human-approval.json`. A progress file cannot be used instead. The approval is bound to the exact decisions, panel report, sample and evidence. It records a person's declaration without independently authenticating their identity. Automation must never supply it.
+
+```sh
+bun run release stage data/review.jsonl data/review-decisions-qa.json data/qa-report.json data/human-approval.json data/approved.json
+```
+
 Run staging against the same mounted inbox. The command rechecks every review record against the current queue and replays each included comparison from stored market data. It refuses changed, quarantined or expired submissions, unresolved earlier reports and missing or inconsistent readings. A corroborating chart must match the specific source the reviewer saw. It is stored under `corroboration` alongside the original reference. An archive reading replays from the stored Binance files: a missing file holds the post, and a file whose SHA-256 differs from the pin is invalid. Archive figures carry a `basis` pin and never a corroborating chart. Review promptly because a busy queue can evict charts before the 30-day link expiry. Hold missing evidence until it can be reproduced.
 
 The stage command requires a disposition for every candidate, explicit confirmation for every included post, consistent source windows, tenable timestamps and matching arithmetic. It refuses duplicate IDs, forecasts and multiple community reports per author per UTC day, including across registered batches. An approved batch can include fewer than ten posts for an author. Only the combined current sample confers a rank.
 
-The public build validates the schema, exact post time derived from each ID, sources, verdict arithmetic, review flags and counts independently. It rejects raw text, unknown fields, forecast or historical-feed IDs and repeated author dates. It cannot independently establish bylines, reproduce private market payloads or substitute for a reviewer. Binance archive files are public, so anyone can download a pinned day and repeat that reading.
+New public batches carry a review method, a count of sampled inclusions and a digest of the sanitized content. The build rejects a missing record or subsequent edits. Five AI-only batches from December 18 are pinned by their historical digests in [the legacy list](../examples/community-ai-only.json). They remain visible in published totals and are excluded from the stricter growth measure. The public build validates the schema, exact post time derived from each ID, sources, verdict arithmetic, review flags and counts independently. It rejects raw text, unknown fields, forecast or historical-feed IDs and repeated author dates. It cannot independently establish bylines, reproduce private market payloads or substitute for a reviewer. Binance archive files are public, so anyone can download a pinned day and repeat that reading.
 
 Copy only the reviewed, sanitized output to `examples/community-YYYYMMDD-NN-counts.json`. Add its stem without `-counts.json` to [the manifest](../examples/community-batches.json) in a reviewed commit. Regenerate the board, roster and extension. Keep the dated hackathon recording and historical sample fixed. The public build refreshes the homepage, social description, chart proportions, leaderboard evidence counts and README from the same current records. The latest batch check time supplies the snapshot date. Compare the new totals with both CSVs. Regression tests keep the original December baseline separate from new publications. Inspect any changes to ranks, selected candidates and public files. Use the existing release branch after review.
 
@@ -204,5 +214,17 @@ bun run bench:growth 116700
 The last command is an offline simulation with three shared assets, a synthetic clock and mock providers. It verifies duplicate handling, cache reuse, expiry, throughput and provisional export consistency. It never changes public scores. Run it separately from short CI checks. Verify both production aliases against the release files, the queue status, the extension ZIP and the paid stream's standby state. Revert a bad batch via the manifest and regenerate all outputs.
 
 ## Weekly scorecard
+
+After the first import, seed the private measurement log from production. Use the same operator directory and optional `--queue` path as the hourly job.
+
+```sh
+python3 -B scripts/scorecard.py data/operator
+```
+
+The first observation counts zero growth. The hourly job then refreshes the observation once per UTC day. It checks the production CSV and coverage file byte for byte against the checkout before recording counts. A mismatch leaves the last confirmed observation intact. `workspace` is local. `scorecards.jsonl` records the two actual observation timestamps and distinct ID additions and removals against the last observation before Monday UTC. If `priorSunday` is false, report only the measured interval. Keep `public-observations.json` private.
+
+Read `published` as the public ledger total, including earlier AI decisions. `reviewScope` removes unapproved community additions and recomputes ranks from the remaining posts. It carries forward the original baseline without claiming human verification of those historical posts. `personallySampled` counts only inclusions checked in the final human sample. The same author can occur across sources, so never sum per-source author-day counts to calculate growth.
+
+Before a first local import, an operator can map the exact file's SHA-256 hex digest to `radar`, `extension`, `archive`, `publisher`, `directory`, `other` or `unknown` in `sources.json` beside the incoming directory. A retry cannot overwrite the original source. Expiration and quarantine remove the attribution. Older and unlabeled rows stay unknown. Public overlap describes the active inbox and provides no proof that a specific source caused publication. The provisional inventory also includes previously held rows until expiry.
 
 Measure new published distinct status IDs, new ranks, ranks independent of handle-only records, usable links by source, rejection reasons, queue age and retries, chart calls per checked post, reviewer minutes per accepted post and any added API spend. Separate the share of clean posts from the share of matching figures. Report abstentions and missed coverage. Compute new publications from successive public snapshots, never by summing cumulative queue gauges. A flat intake period means no new evidence arrived.

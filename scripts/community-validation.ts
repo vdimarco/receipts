@@ -1,6 +1,8 @@
 // Only the sanitized stage output belongs in a community manifest. Validate
 // the public records independently of their group label. No inbox or operator
 // decisions should be needed to reproduce public counts and arithmetic.
+import { createHash } from "node:crypto";
+import aiOnly from "../examples/community-ai-only.json";
 import { COLLECTION, COLLECTION_WITH_BINANCE, isBinanceSource } from "../src/binance-review.ts";
 import { postedFromId } from "../src/grade.ts";
 import { keyOf, type MarketPin } from "../src/market-library.ts";
@@ -45,8 +47,28 @@ function checkFigure(c: Figure, posted: number, checked: number): boolean {
   return false;
 }
 
+const digest = (data: unknown) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
+
+// Public provenance describes the sample. Keep the person, answers and private
+// panel report out of the release. This catches editing after approval. It
+// cannot authenticate the person who made the private declaration.
+export function recordSample(batch: Batch, reviewedInclusions: number) {
+  const method = "human-batch-v1";
+  return { ...batch, approval: { method, reviewedInclusions,
+    contentSha256: digest([method, reviewedInclusions, batch]) } };
+}
+
+export function validatePublishedBatch(name: string, input: unknown, reserved: ReadonlySet<string>): Batch {
+  const batch = validateCommunityBatch(input, reserved);
+  const legacy: Record<string,string> = aiOnly;
+  if (Object.hasOwn(legacy, name)) {
+    if (legacy[name] !== digest(batch)) throw new Error("The historical AI-only batch has changed");
+  } else if (!("approval" in batch)) throw new Error("Missing human review record for " + name);
+  return batch;
+}
+
 export function validateCommunityBatch(input: unknown, reserved: ReadonlySet<string>, now = Date.now()): Batch {
-  fields(input, ["checkedAt", "provenance", "accounts"]);
+  fields(input, ["checkedAt", "provenance", "accounts", "approval"]);
   const batch = input as Batch;
   const { checkedAt, accounts, provenance } = batch;
   const checked = Date.parse(checkedAt);
@@ -81,6 +103,14 @@ export function validateCommunityBatch(input: unknown, reserved: ReadonlySet<str
       if (held !== checks.filter(c => c.match).length || off !== checks.length - held ||
           olderData !== 0 || unknown !== 0 || opinion !== 0) throw new Error("Inconsistent community counts");
     }
+  }
+  if ("approval" in batch) {
+    const { approval, ...content } = batch as ReturnType<typeof recordSample>;
+    fields(approval, ["method", "reviewedInclusions", "contentSha256"]);
+    const n = approval.reviewedInclusions;
+    if (approval.method !== "human-batch-v1" || !Number.isSafeInteger(n) || n < Math.ceil(ids.size/20) ||
+        n > ids.size || recordSample(content, n).approval.contentSha256 !== approval.contentSha256)
+      throw new Error("Invalid or changed human review record");
   }
   if (ids.size !== reviewed - excluded) throw new Error("Inconsistent community review totals");
   // The label must say which sources the batch actually used.

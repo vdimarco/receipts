@@ -78,6 +78,31 @@ class ScorecardTest(unittest.TestCase):
             scorecard.observe(self.base, self.base, NOW)
         self.assertFalse((self.base / "public-observations.json").exists())
 
+    def seed(self):
+        for f, value in (("community-batches", []), ("community-ai-only", {})):
+            (self.base / (f+".json")).write_text(json.dumps(value))
+
+    def test_review_scope_excludes_ai_only_rank_and_duplicate_credit(self):
+        posts, _ = fixture("FixtureAuthor")
+        names = ["community-20261218-01", "community-20261220-01"]
+        (self.base / "community-batches.json").write_text(json.dumps(names))
+        (self.base / "community-ai-only.json").write_text(json.dumps({names[0]:"historical"}))
+        def batch(n, key):
+            entry = {"accounts":[{"posts":[{"key":str(key)}]}],
+                     "approval":{"method":"human-batch-v1", "reviewedInclusions":1}}
+            (self.base / (names[n]+"-counts.json")).write_text(json.dumps(entry))
+        batch(0, BASE_ID)
+        batch(1, BASE_ID+1)
+        self.assertEqual(scorecard.review_scope(posts, self.base),
+                         dict(withoutHumanBatchApproval=1, humanBatchPosts=1, personallySampled=1,
+                              checked=9, ranked=0, direct=0))
+        batch(1, BASE_ID)
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            scorecard.review_scope(posts, self.base)
+        batch(1, BASE_ID+10)  # an unchecked row cannot supply approval credit
+        with self.assertRaisesRegex(ValueError, "manifest"):
+            scorecard.review_scope(posts, self.base)
+
     def test_private_groups_and_expiry(self):
         posts, totals = fixture("FixtureAuthor")
         current = scorecard.snapshot(posts, totals, NOW)
@@ -112,7 +137,10 @@ class ScorecardTest(unittest.TestCase):
     def test_opt_in_once_per_day_and_no_private_data_in_log(self):
         posts, totals = fixture("FixtureAuthor")
         coverage = ("const coverageData = "+json.dumps(totals)+";").encode()
-        with patch.object(scorecard, "confirmed", side_effect=[posts, coverage]) as read:
+        self.seed()
+        source = scorecard.review_scope
+        with patch.object(scorecard, "confirmed", side_effect=[posts, coverage]) as read, \
+                patch.object(scorecard, "review_scope", side_effect=lambda data: source(data, self.base)):
             scorecard.observe(self.base, self.base, NOW)
             cached = scorecard.observe(self.base, self.base, NOW, daily=True)
             self.assertEqual(read.call_count, 2)
