@@ -77,8 +77,8 @@ if (import.meta.main) {
     const {batch, proof} = verifiedReview(path, rows, JSON.parse(text), loadMarkets(path), ids);
     const prior = priorCommunity();
     validateCommunityBatch(batch, ids);
-    assertCommunityDays([...prior, batch]);
     const { accounts } = leaderboardSnapshot();
+    assertCommunityDays([batch], accounts);
     const progress = new Map(accounts.map(a => [a.handle.toLowerCase(), a.checked]));
     const { reviewProgress, inspectAll } = auditPolicy(originalProgress(accounts), panel.models, prior);
     const plan = approvalPlan(rows, text, report, proof, progress, reviewProgress, inspectAll);

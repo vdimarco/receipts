@@ -31,6 +31,10 @@ Four intake runs processed 18 more public links, including ten from publisher ar
 
 A second check recovered two previously unscored reports after a narrow parser correction for reaction emojis. Both readings reused archived charts. Replaying all 777 unchecked public IDs produced identical classifications to the previous screen. Seven additional publisher referrals produced four provisional checks, two unscored entries and one awaiting retry at the time of the pass. All six new comparisons reproduced from the original responses. Four were threshold claims within the margin with no confirmed crossing. All 18 proposals from these two December 20 rounds need a person to check them. This is a pipeline count, with zero additional approvals.
 
+The subsequent December 20 review found one further provisional report from a retained archive and confirmed its wording against the original public excerpt. It was within tolerance without confirming the reported crossing. The 19 proposals now cover 12 authors and 20 comparisons, including four outside tolerance. They are available for independent review by author. None are published or counted. Two other leads were held for possible duplicate reporting and unsupported ranking figures.
+
+A read-only export of the local inbox found 39 provisional rows at this observation. One already occupied a published author-day. Of the 38 exported, 36 replayed and two lacked a market response. These totals include the 19 proposals and earlier holds. The hosted queue had no submissions awaiting review. No new paid API spend.
+
 ## Published community batches
 
 | Batch | Reviewed | Published | Held or excluded | Accounts |

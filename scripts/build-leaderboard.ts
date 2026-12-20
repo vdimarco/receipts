@@ -41,17 +41,32 @@ if (!Array.isArray(additions) || new Set(additions).size !== additions.length ||
 }
 export const BOARD_BATCHES = ["pilot", "expansion", "radar", "supplement", "financial", ...additions];
 
-export function assertCommunityDays(batches: Pilot[]) {
-  const days = new Set<string>();
+// At staging the snapshot is the existing board. During the build it also
+// contains the proposed rows, so distinguish a row from another post that day.
+export function assertCommunityDays(batches: Pilot[], accounts: { handle: string; evidence: Evidence[] }[] = []) {
+  const days = new Map<string, string>();
   for (const batch of batches) {
     for (const account of batch.accounts) {
       if (account.group !== "Community review") continue;
       for (const row of account.posts) {
+        if (!row.held && !row.off) continue;
         const date = timestamp(row.postedAt).slice(0, 10);
         const key = account.handle.toLowerCase() + "/" + date;
         if (days.has(key)) throw new Error("Community report already selected on " + key);
-        days.add(key);
+        days.set(key, row.key);
       }
+    }
+  }
+  if (!days.size) return;
+  for (const account of accounts) {
+    const author = account.handle.toLowerCase();
+    for (const row of account.evidence) {
+      if (row.exclusion || (!row.held && !row.off)) continue;
+      if (!row.date) throw new Error("Missing date on checked evidence " + row.key);
+      const key = author + "/" + row.date;
+      const candidate = days.get(key);
+      if (candidate !== undefined && candidate !== row.key)
+        throw new Error("Community report already selected on " + key);
     }
   }
 }
@@ -132,7 +147,6 @@ function timestamp(iso: string) {
 export function leaderboardSnapshot(local?: Store, input?: Pilot | Publication | false) {
   const profiles = new Map<string, Profile & { evidence: Evidence[] }>();
   const { batches, reach } = publication(local ? false : input);
-  assertCommunityDays(batches);
   const audience = reachByHandle(reach);
   const byId = new Map<string, Evidence>();
   const add = (profile: Profile) => {
@@ -236,6 +250,10 @@ export function leaderboardSnapshot(local?: Store, input?: Pilot | Publication |
       held: score?.held ?? 0, off: score?.off ?? 0, olderData: score?.olderData ?? 0,
       unknown: score?.unknown ?? 0, opinion: score?.opinion ?? 0, rank: score?.rank, score: score?.rankScore };
   });
+  // validatePublishedBatch requires approval for every community batch except
+  // the digest-pinned historical ones. Their dates still block new additions.
+  // Explicit fixture batches have no manifest and get no historical exemption.
+  assertCommunityDays(input ? batches : batches.filter(b => "approval" in b), accounts);
   const asOf = batches.map(b => timestamp(b.checkedAt)).sort().at(-1);
   return { archive: !local, minimum: MIN_POSTS, accounts, ...(asOf ? { asOf } : {}) };
 }

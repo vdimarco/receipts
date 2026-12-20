@@ -63,3 +63,10 @@ test("a checked fall such as 'down 5%' is not mistaken for an unchecked figure",
   expect(judge(url, claims, post, proof).decision).toBe("include");
   expect(judge(url, claims.slice(0, 1), post, { ...proof, figures: proof.figures.slice(1) }).decision).toBe("ambiguous");
 });
+
+test("case-insensitive magnitudes keep their scale, but asset rankings require separate evidence", () => {
+  expect(figures("$190.34 BILLION, $55 Million and $64 THOUSAND")).toEqual([190340000000,55000000,64000]);
+  const cap = {token:"ETH",kind:"market_cap",value:190340000000,cmp:"eq"};
+  expect(judge(url,[cap],post("ETH market cap: $190.34 BILLION"),proof()).decision).toBe("include");
+  expect(judge(url,[cap],post("ETH ranks #105 in global asset rankings. Market cap: $190.34 BILLION"),proof()).decision).toBe("ambiguous");
+});

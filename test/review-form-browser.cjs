@@ -166,6 +166,39 @@ async function testForm() {
     const data = JSON.parse(readFileSync(staged, "utf8"));
     assert.deepEqual(data.accounts[0].posts.map(p => [p.held, p.off]), [[1, 0], [0, 1]]);
     assert.equal(data.provenance.excluded, 1);
+    // An author packet includes all decisions and has its own bound download.
+    const groups = join(dir,"inputs.json"), desk=join(dir,"authors");
+    writeFileSync(groups,JSON.stringify([{export:source,decisions:output,panel:qa}]));
+    const byAuthor = (...args) => execFileSync("bun",["--no-env-file","scripts/review-authors.ts",...args],
+      {env,stdio:"pipe"});
+    byAuthor("audit",groups,desk);
+    await page.setViewportSize({width:320,height:885});
+    await page.goto(pathToFileURL(join(desk,"index.html")).href);
+    assert.equal(await page.locator("li a").count(),1);
+    await shot("author-desk");
+    await page.goto(pathToFileURL(join(desk,"review-fixtureauthor.html")).href);
+    assert.match(await el("batchTitle").innerText(), /@fixtureauthor only.*3 to check/);
+    assert.match(await el("count").innerText(), /0 of 3 reviewed/);
+    await resume(saved);
+    await el("notice").filter({hasText:"Couldn’t resume"}).waitFor();
+    await reveal();
+    await el("include").click();
+    await el("reason").selectOption("duplicate");
+    await el("exclude").click();
+    await reveal();
+    await el("include").click();
+    await el("reviewer").fill("FixtureAuthorQA");
+    await el("attest").check();
+    const agreed = page.waitForEvent("download");
+    await el("approve").click();
+    const single = await agreed;
+    assert.match(single.suggestedFilename(), /^human-approval-fixtureauthor-[0-9a-f]{10}\.json$/);
+    const list=join(dir,"approvals.json"), result=join(dir,"one.json");
+    writeFileSync(list,JSON.stringify([approval]));
+    assert.throws(()=>byAuthor("stage",groups,list,result), /stale human approval/);
+    writeFileSync(list,JSON.stringify([await single.path()]));
+    byAuthor("stage",groups,list,result);
+    assert.deepEqual(JSON.parse(readFileSync(result,"utf8")).accounts,data.accounts);
     // A late conflicting byline must invalidate the already downloaded decision.
     const conflict = join(dir, "conflict.txt");
     writeFileSync(conflict, rows[0].url.replace("FixtureAuthor", "OtherByline"));
