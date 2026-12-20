@@ -70,6 +70,95 @@ def snapshot(posts, coverage, now):
                 checked=sorted(ids), ranked=sorted(ranked), direct=sorted(independent))
 
 
+def edit_versions(directory):
+    """Map every known version to its last ID in the captured edit history."""
+    histories = json.loads((directory / "edit-histories.json").read_text())
+    if not isinstance(histories, list):
+        raise ValueError("Invalid edit histories")
+    versions = {}
+    for chain in histories:
+        if not isinstance(chain, list) or len(chain) < 2:
+            raise ValueError("Invalid edit history")
+        previous = 0
+        for key in chain:
+            if (not isinstance(key, str) or not re.fullmatch(r"[1-9][0-9]{14,19}", key)
+                    or int(key) <= previous or key in versions):
+                raise ValueError("Invalid, overlapping or unordered edit history")
+            versions[key] = chain[-1]
+            previous = int(key)
+    return versions
+
+
+def review_scope(posts, directory=ROOT / "examples"):
+    """Recompute ranks without community posts that lack a human batch approval."""
+    legacy = json.loads((directory / "community-ai-only.json").read_text())
+    unapproved, human = set(), set()
+    sampled = 0
+    for name in json.loads((directory / "community-batches.json").read_text()):
+        if not re.fullmatch("community-[0-9]{8}-[0-9]{2}", name):
+            raise ValueError("Invalid community batch name")
+        batch = json.loads((directory / (name+"-counts.json")).read_text())
+        keys = {p["key"] for a in batch["accounts"] for p in a["posts"]}
+        if keys & (unapproved | human):
+            raise ValueError("Duplicate community status")
+        record = batch.get("approval") or {}
+        count = record.get("reviewedInclusions")
+        if (name in legacy or record.get("method") != "human-batch-v1" or type(count) is not int
+                or not (len(keys)+19)//20 <= count <= len(keys)):
+            unapproved.update(keys)
+        else:
+            human.update(keys)
+            sampled += count
+    versions = edit_versions(directory)
+    owners = {}
+    checked, direct = Counter(), Counter()
+    unique, independent = Counter(), Counter()
+    observed, public = set(), set()
+    originals, attributed, misses = set(), set(), set()
+    figures_outside = 0
+    for row in csv.DictReader(io.StringIO(posts.decode("utf-8"))):
+        key, owner = row["post_url"].split("/")[-1], row["handle"].lower()
+        # An unchecked later edit can still contradict an earlier byline.
+        latest = versions.get(key, key)
+        if key in versions and owners.setdefault(latest, owner) != owner:
+            raise ValueError("Inconsistent author across an edit history")
+        if not int(row["checked_figures"]):
+            continue
+        if key in observed:
+            raise ValueError("Duplicate checked status")
+        observed.add(key)
+        public.add(latest)
+        if key in unapproved:
+            continue
+        checked[owner] += 1
+        if latest not in originals:
+            originals.add(latest)
+            unique[owner] += 1
+        if not row["archive_type"]:
+            direct[owner] += 1
+            if latest not in attributed:
+                attributed.add(latest)
+                independent[owner] += 1
+        # Retain every miss across versions. A later match cannot erase one.
+        outside = int(row["outside_tolerance"])
+        if outside:
+            misses.add(latest)
+            figures_outside += outside
+    if not (unapproved | human) <= observed:
+        raise ValueError("Community manifest disagrees with published IDs")
+    # Superseded-only reports have no eligible reading for the last known ID.
+    # CSV order is immaterial. Some latest IDs were never returned by search.
+    superseded = sum(key not in observed or key in unapproved for key in originals)
+    return dict(withoutHumanBatchApproval=len(unapproved), humanBatchPosts=len(human),
+                personallySampled=sampled, checked=sum(checked.values()),
+                ranked=sum(n >= 10 for n in checked.values()), direct=sum(n >= 10 for n in direct.values()),
+                originals=dict(publicChecked=len(public), checked=len(originals),
+                               ranked=sum(n >= 10 for n in unique.values()),
+                               direct=sum(n >= 10 for n in independent.values()),
+                               postsWithMiss=len(misses), figuresOutside=figures_outside,
+                               supersededOnly=superseded))
+
+
 def weekly(current, prior):
     """Keep only the last observation and the reference for the current UTC week."""
     now = datetime.fromisoformat(current["observed"])
@@ -92,6 +181,7 @@ def pipeline(path, current, posts, now):
     reserved = {i for rows in json.loads((ROOT / "examples/feeds-2022.json").read_text())["accounts"].values()
                 for i, *_ in rows}
     reserved.update(r["id"] for r in json.loads((ROOT / "examples/forecast-observations.json").read_text())["checks"])
+    reserved.update(edit_versions(ROOT / "examples"))
     public = set(current["checked"])
     scanned = {r["post_url"].split("/")[-1] for r in csv.DictReader(io.StringIO(posts.decode("utf-8")))}
     groups = defaultdict(Counter)
@@ -144,14 +234,27 @@ def observe(base, queue, now=None, *, daily=False):
     now = now or datetime.now(timezone.utc)
     state = base / "public-observations.json"
     prior = json.loads(state.read_text()) if state.exists() else None
-    if daily and prior and prior["last"]["observed"][:10] == now.date().isoformat():
-        return dict(published=prior["last"]["totals"], observed=prior["last"]["observed"])
+    if (daily and prior and prior["last"]["observed"][:10] == now.date().isoformat()
+            and (prior["last"].get("reviewScope") or {}).get("originals")):
+        return dict(published=prior["last"]["totals"], observed=prior["last"]["observed"],
+                    reviewScope=prior["last"].get("reviewScope"))
     posts = confirmed("posts.csv")
     coverage = confirmed("coverage-data.js").decode().split("const coverageData = ", 1)[1]
-    current = snapshot(posts, json.loads(coverage.strip().removesuffix(";")), now)
+    metrics = json.loads(coverage.strip().removesuffix(";"))
+    current = snapshot(posts, metrics, now)
+    current["reviewScope"] = review_scope(posts)
+    # Independently check the goal counters against CSV IDs, approval records
+    # and retained history before replacing the last confirmed observation.
+    originals = current["reviewScope"]["originals"]
+    growth = metrics.get("growth") or {}
+    if (any(growth.get(k) != originals[k] for k in ("checked", "ranked", "direct")) or
+            growth.get("publicOriginals") != originals["publicChecked"] or
+            growth.get("aiOnly") != current["reviewScope"]["withoutHumanBatchApproval"] or
+            growth.get("postsToGoal") != max(0, 116700 - originals["checked"])):
+        raise ValueError("Growth counts disagree with production evidence")
     change, history = weekly(current, prior)
     result = dict(ledgerSha256=current["digest"], observed=current["observed"],
-                  published=current["totals"], change=change,
+                  published=current["totals"], reviewScope=current["reviewScope"], change=change,
                   local=pipeline(queue / "contributions.sqlite", current, posts, now))
     with tempfile.NamedTemporaryFile("w", dir=base, delete=False) as temp:
         json.dump(history, temp)

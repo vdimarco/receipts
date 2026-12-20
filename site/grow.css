@@ -15,6 +15,7 @@ progress { appearance: none; flex: 1; min-width: 0; height: .73em; background: #
 progress::-webkit-progress-bar { background: #424749; }
 progress::-webkit-progress-value { background: var(--mint); border-radius: 20px; }
 .metadata { margin-top: .54em; color: #d4dbdc; flex-wrap: wrap; gap: .2em; }
+#scope { font-size: .79em; line-height: 1.45; color: var(--muted); margin-top: .42rem; }
 #how { text-decoration: underline; text-underline-offset: .2em; padding-block: .09em; }
 #how[aria-expanded=true] svg { transform: rotate(180deg); }
 #guide { margin-top: 1em; font-size: .87em; max-width: 76ch; }

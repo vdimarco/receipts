@@ -127,7 +127,8 @@ def _process(base, status_only, queue):
     incoming, reports = base / "incoming", base / "reports"
     incoming.mkdir(exist_ok=True)
     reports.mkdir(exist_ok=True)
-    label = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    started = datetime.now(timezone.utc)
+    label = started.strftime("%Y%m%dT%H%M%S%fZ")
     statefile = base / "state.json"
     prior = json.loads(statefile.read_text()) if statefile.exists() else {}
     files = set(prior.get("files", []))
@@ -163,7 +164,15 @@ def _process(base, status_only, queue):
     snapshot = (ROOT / "site" / "coverage-data.js").read_text()
     data = json.loads(snapshot.split("const coverageData = ", 1)[1].strip().removesuffix(";"))
     progress = {k: data[k] for k in ("checked", "ranked", "direct", "tracked", "postsToGoal")}
+    if "growth" in data:
+        progress["growth"] = {k:data["growth"][k] for k in ("checked", "ranked", "direct", "postsToGoal")}
     result = {"imports": imported, "importCounts": imports, "local": local, "workspace": progress}
+    # An idle queue can be healthy for days, so measure cadence separately
+    # from lastChecked. A status probe must never clear a gap.
+    if prior.get("localPassAt"):
+        age = (started - datetime.fromisoformat(prior["localPassAt"])).total_seconds()
+        result.update(previousLocalPass=prior["localPassAt"], localIntervalMinutes=round(age / 60, 1),
+                      localGap=age > 90 * 60)
     if status_only:
         return {**result, "hosted": hosted()}
     rows = [json.loads(s) for s in call("scripts/review.ts", "export", queue=queue).splitlines() if s]
@@ -231,7 +240,8 @@ def _process(base, status_only, queue):
         # Reports are independent of the hosted status. Preserve them and
         # advance the local cursor even during a hosted outage.
         result["hostedError"] = str(error)
-    state = {"files": sorted(files), "blockedReviews": sorted(blocked), "lastChecked": max([prior.get("lastChecked", "")] +
+    state = {"files": sorted(files), "blockedReviews": sorted(blocked), "localPassAt": started.isoformat(),
+             "lastChecked": max([prior.get("lastChecked", "")] +
              [r["checkedAt"] for r in rows]), "service": service}
     temp = statefile.with_suffix(".tmp")
     temp.write_text(json.dumps(state))

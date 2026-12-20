@@ -22,6 +22,15 @@ async function check() {
       await page.setViewportSize({width,height:1024});
       await page.goto(base);
       await checkLayout("grow-"+width);
+      const data = await page.evaluate(() => coverageData);
+      assert.equal(await page.locator("#progress").evaluate(p=>p.value),data.growth.ranked);
+      assert.ok((await page.innerText("#scope")).includes(data.checked.toLocaleString("en-US")));
+      assert.ok((await page.innerText("#summary")).includes(data.growth.checked.toLocaleString("en-US")));
+      assert.equal(await page.locator("#scope").isVisible(),true);
+      await page.fill("#query","@CryptoSavingExp");
+      const selected = data.candidates.find(a=>a.handle.toLowerCase()==="cryptosavingexp");
+      if (selected) assert.equal(await page.locator("tbody td:nth-child(3)").innerText(),selected.checked+"/10");
+      await page.fill("#query","");
       assert.equal(await page.locator("tbody tr").count(),5);
       assert.equal(await page.locator("tbody tr:first-child .ticks i").count(),10);
       await page.click("#next");

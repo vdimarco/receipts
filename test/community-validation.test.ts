@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { validateCommunityBatch } from "../scripts/community-validation.ts";
+import { recordSample, validateCommunityBatch, validatePublishedBatch } from "../scripts/community-validation.ts";
 import { chartUrl } from "../src/review.ts";
 
 // Public-shaped synthetic evidence only. No queue, release, or decision files.
@@ -101,4 +101,17 @@ test("reject reserved forecasts, duplicate IDs, and repeated author-days even wh
   expect(() => validate(batch)).toThrow("duplicate");
   account.posts[1] = { ...post, key: id(posted + 1), postedAt: iso(posted + 1) };
   expect(() => validate(batch)).toThrow("duplicate");
+});
+
+test("public builds require a human sample and reject unapproved edits and legacy substitutions", () => {
+  const data = validate(fixture().batch);
+  const name = "community-20261221-01";
+  const publish = (input: unknown) => validatePublishedBatch(name, input, new Set());
+  expect(() => publish(data)).toThrow("Missing human");
+  expect(() => validatePublishedBatch("community-20261218-01", data, new Set())).toThrow("historical");
+  const staged = recordSample(data, 1);
+  expect(publish(staged)).toEqual(staged);
+  expect(() => publish(recordSample(data, 0))).toThrow("human review");
+  expect(() => publish({ ...staged, checkedAt: new Date(now + 1).toISOString() })).toThrow("changed human");
+  expect(() => publish({ ...staged, approval: { ...staged.approval, reviewer: "private" } })).toThrow("Unexpected");
 });

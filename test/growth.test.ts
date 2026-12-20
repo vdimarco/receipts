@@ -66,7 +66,18 @@ test("published coverage and extension labels reproduce from one snapshot, histo
   const data=coverage(accounts.map(a=>({ handle:a.handle,checked:a.checked,
     archive:a.evidence.filter(e=>e.archiveKind && (e.held || e.off)).length, followers:a.reach?.followers })));
   const packed = readFileSync("site/coverage-data.js","utf8");
-  expect(packed).toContain("const coverageData = " + JSON.stringify(data) + ";");
+  const { growth, candidates, ...published } = JSON.parse(packed.split("const coverageData = ")[1].trim().slice(0,-1));
+  const { candidates: publicCandidates, ...summary } = data;
+  expect(published).toEqual(summary);
+  expect(publicCandidates.length + data.ranked).toBe(data.tracked);
+  expect(growth.publicOriginals).toBe(data.checked - 1);
+  expect(growth.aiOnly).toBe(142);
+  expect(growth.checked).toBe(data.checked - 143);
+  expect(growth.ranked + candidates.length).toBe(data.tracked);
+  expect(growth.postsToGoal).toBe(116700 - growth.checked);
+  const owner = accounts.find(a=>a.handle.toLowerCase()==="cryptosavingexp")!;
+  const adjusted = owner.checked-2;
+  if (adjusted < 10) expect(candidates.find((p:any)=>p.handle===owner.handle).checked).toBe(adjusted);
   expect(data.tracked).toEqual(accounts.length);
   expect(data.ranked).toEqual(accounts.filter(a=>a.rank).length);
   expect(data.ranked + data.candidates.length).toBe(data.tracked);

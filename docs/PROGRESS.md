@@ -6,12 +6,28 @@ This page records what the growth pipeline has produced, measured against the De
 
 | | Dec 16 baseline | Dec 18 | Goal |
 |---|---:|---:|---:|
-| Distinct checked posts | 1,167 | 1,309 | 116,700 |
+| Checked status IDs in the public ledger | 1,167 | 1,309 | 116,700 |
 | Ranked accounts (ten or more checked posts) | 44 | 45 | 100, then 1,000, then 4,400 |
 | Tracked accounts | | 582 | |
 | Added paid API spend | | none | none |
 
-The 142 new checked posts are 0.12% of the 115,533 needed to get from the baseline to the goal. The total is 1.1% of the goal. Misses count the same as hits, and the ten-distinct-post floor is unchanged.
+The December 16 baseline and the target are fixed. The table preserves each dated release. For progress, we group known edits of the same original and exclude community batches without human approval. **1,166 originals and 44 ranked accounts count toward the goal.** That leaves 115,534 originals. No new human-approved checks have been published yet.
+
+## December 20 verification
+
+| Counting rule | Checked | Ranks | Ranks without saved handles |
+|---|---:|---:|---:|
+| Public IDs | 1,309 | 45 | 40 |
+| Public originals after grouping known edits | 1,308 | 45 | 40 |
+| Originals excluding AI-only additions | 1,166 | 44 | 39 |
+
+The ledger records 2,086 scanned IDs, 214 checked IDs with at least one miss and 232 misses across 1,616 comparisons. Of the 777 unchecked IDs, 769 still had no eligible claim. The remaining eight were six repeated headlines, a notification and a superseded edit. The offline replay yielded no new checks.
+
+The saved X search results for the pilot and expansion covered 783 IDs and contained [18 edit histories](../examples/edit-histories.json). In one case, two checked IDs belonged to the same original. One version met only the tolerance margin and the other missed. We count that original once with a miss. The published rows and comparisons remain inspectable. Five originals were checked only in earlier versions, including that pair. The readings apply to the checked versions. We cannot infer the content of later edits or rule out unknown edits elsewhere.
+
+All 142 December 18 additions came from AI-only review. They cover 67 authors and 147 figures, including 26 outside tolerance. They added one public rank. A private replay reproduced 136 figures from the original responses and 11 from separate charts. It did not establish original context or human approval. After removal and edit grouping, the 1,166 originals include 189 with a miss and 206 missed figures. A rank still requires ten distinct checks.
+
+Four intake runs processed 18 more public links, including ten from publisher articles linking back to the source. Twelve posts across nine authors produced 13 provisional comparisons against matching original market digests, including four misses. Six links were unscored. No new rank or publication resulted. The hourly logs also show gaps of about 32.5 and 9 hours between local runs. A later hosted check cannot prove continuous local coverage.
 
 ## Published community batches
 
@@ -39,7 +55,7 @@ Two sources were tested and dropped. Public Telegram channels of the ranked publ
 
 ## Review capacity
 
-A person does not review every post. At an assumed 45 seconds each, that would take about 1,444 hours at the goal. Each batch instead goes through a written rule, the model panel, and staging, which replays the market evidence.
+A person does not review every post. At an assumed 45 seconds each, that would take about 1,444 hours at the goal. New batches now require the rule, a complete model panel and [human batch approval](GROWTH.md#human-batch-approval) before staging. Staging replays the market evidence. For planning, a 5% sample of 115,533 checks would require about 72 hours at 45 seconds per post. Rounding, new ranks, secondary sources, exceptions and corrections increase the actual time.
 
 We tested the panel on the 19 posts with a checkable claim that earlier review had held. Sixteen had a problem in the text, such as a liquidation total or "near $82k", and the panel held all 16. It passed the other three, which were held for a same-day duplicate or missing market evidence. Staging covers those. The test is small, and one AI assistant wrote both the original decisions and the panel's instructions.
 
@@ -72,4 +88,4 @@ Ten accounts have 5 to 9 checked posts. carlmoon, MasterCryptoHq and CryptoSavin
 1. Add a second model vendor to the QA panel. Staging already requires the panel report.
 2. Find authors willing to scan their own archives.
 3. Check the first Binance readings by hand before publishing them.
-4. Keep the hourly intake running and record each run in the weekly scorecard.
+4. Monitor hourly intake gaps and review the daily observations in the weekly scorecard.

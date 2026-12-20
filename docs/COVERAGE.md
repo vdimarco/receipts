@@ -2,6 +2,8 @@
 
 A rank requires ten distinct posts with market comparisons in the same sample. The [current totals](https://receipts-blush.vercel.app/grow.html) exclude the 2022 price feeds. The score is the [90% Wilson lower bound](../README.md#account-scores) on clean posts. Ties share a rank. The site computes no combined rank, and the historical feed accounts do not join the active watchlist.
 
+The [growth page](https://receipts-blush.vercel.app/grow.html) counts ten distinct originals per account after removing AI-only community batches. The public leaderboard keeps its historical checked IDs for reproducibility. The [retained edit histories](../examples/edit-histories.json) cover 783 pilot and expansion IDs. The list contains only the 18 known multi-version chains. We group each chain once, count a miss in any checked version and keep every missed figure in the ledger. All known versions are reserved against new submissions, including versions missing from the public rows. [See the audit and limits](PROGRESS.md#december-20-verification).
+
 ## Baseline on December 16, 2026
 
 | Sample | Accounts listed | Posts collected | Checked posts | Ranked | Reference |
@@ -46,4 +48,4 @@ Each archive figure is pinned by the daily ZIP URL, its SHA-256 (equal to the pu
 
 In Radar discovery, a new author counts once. With **Include watchlist posts** enabled, additional status IDs for unranked authors are kept locally even when the handle is known. Published progress comes only from the snapshot. Select **Contribute** on a post and confirm **Send link for review** to submit the public URL. The site accepts post URLs only. Ordinary checks and browsing history stay out of this inbox.
 
-The [hourly review process](LIVE_STREAM.md#review-contributed-links) checks each contribution separately from the public scores. Before a batch is included, code checks the author, timing, figures and market evidence, and a panel of AI models reads each post blind. One objection holds the post. A person does not check every post. See [Multi-model QA](GROWTH.md#multi-model-qa). Missing context, promotional hypotheticals, conflicting authors, duplicate reports and forecasts cannot earn a rank.
+The [hourly review process](LIVE_STREAM.md#review-contributed-links) checks each contribution separately from the public scores. Before a batch is included, code checks the author, timing, figures and market evidence, and a panel of AI models reads each post blind. One objection holds the post. A person must check the final sample and approve each new batch. The five December 18 batches predate this requirement and received AI review only. See [human batch approval](GROWTH.md#human-batch-approval) and [measured progress](PROGRESS.md). Missing context, promotional hypotheticals, conflicting authors, duplicate reports and forecasts cannot earn a rank.

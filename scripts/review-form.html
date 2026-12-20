@@ -35,6 +35,11 @@
     :focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
     .small, #notice, #progress { color: var(--sub); font-size: .91rem; }
     #notice { margin-top: 10px; }
+    #batch { background: #10211e; padding: 14px 18px; border: 1px solid #36574d; border-radius: 12px; margin: 16px 0; }
+    #batch strong { color: var(--mint); }
+    #batch p { margin-top: 4px; }
+    #sign { padding-top: 10px; }
+    #reviewer { min-width: 0; width: min(100%, 18rem); }
     #progress { margin: 20px 0; }
     #count { font-weight: 700; font-size: 1rem; }
     progress { accent-color: var(--mint); flex: 1; min-width: 6em; }
@@ -62,6 +67,7 @@
       body { font-size: 15px; width: 92%; }
       main { grid-template-columns: minmax(0, 1fr); gap: 18px; }
       #queue { height: 7rem; }
+      #reason { flex-basis: 100%; }
       #progress { margin-block: 12px; }
       .flex { gap: 8px; }
       button, select { padding-inline: .6em; }
@@ -77,6 +83,18 @@
       <button id="save" class="main">Download progress</button>
     </div>
   </header>
+  <section id="batch" hidden>
+    <strong id="batchTitle"></strong>
+    <p class="small">Check each original and the market evidence independently. If any decision differs, save your work and return the batch for correction.</p>
+    <div id="sign" hidden>
+      <label><input type="checkbox" id="attest">I personally reviewed this sample, including misses, and approve the proposed batch.</label>
+      <div class="flex">
+        <input id="reviewer" type="text" placeholder="Reviewer initials or alias" aria-label="Reviewer initials or alias" maxlength="48" autocomplete="off" spellcheck="false">
+        <button class="main" id="approve" disabled>Download approval</button>
+      </div>
+      <p class="small">Use 2–48 letters, digits, dots, underscores or hyphens. The approval stays private.</p>
+    </div>
+  </section>
   <p id="notice" role="status">Work stays in this tab. Download your decisions before closing and keep the file private.</p>
   <div class="flex" id="progress" role="status">
     <span id="count"></span><progress aria-label="Decisions made" id="bar"></progress><span id="totals"></span>
@@ -130,7 +148,7 @@
   // Offline by design. The only destinations are validated, manually
   // opened source links and a local download of the original decision schema.
   const $ = id => document.getElementById(id);
-  const { decisions, readings } = JSON.parse($("payload").textContent);
+  const { decisions, readings, audit } = JSON.parse($("payload").textContent);
   $("payload").remove();
   const reasons = new Map([...$("reason").options].slice(1).map(o => [o.value, o.textContent]));
   const flags = ["authorConfirmed", "contextConfirmed", "marketConfirmed"];
@@ -142,6 +160,12 @@
   const held = d => Array.isArray(d.replayPins) && !d.replayPins.length;
   const ready = d => !held(d) && flags.every(f => d[f] === true);
   const count = decisions.length, pageSize = 50;
+  if (audit) {
+    document.title = "Private batch approval · Receipts";
+    $("batch").hidden = false;
+    $("batchTitle").textContent = "Human review · " + count + " to check · " +
+      audit.proposed + " proposed for publication · " + audit.excluded + " excluded";
+  }
   const byDay = new Map();
   for (const [i, d] of decisions.entries()) {
     const key = day(d);
@@ -180,7 +204,12 @@
     $("totals").textContent = included + " included · " + (count - remaining - included) + " excluded · " + remaining + " pending";
     $("bar").max = count;
     $("bar").value = count - remaining;
-    $("save").textContent = remaining ? "Download progress" : "Download decisions";
+    $("save").textContent = remaining || audit ? "Download progress" : "Download decisions";
+    if (audit) {
+      $("sign").hidden = remaining > 0 || !included;
+      $("attest").checked = false;
+      $("approve").disabled = true;
+    }
     const q = $("search").value.trim().toLowerCase().replace(/^@/, "");
     const indices = [];
     for (const [i, d] of decisions.entries()) {
@@ -295,7 +324,8 @@
     }
     openRow(active, true);
     $("message").textContent = pending(decisions[active]) ? "This is the last pending post." :
-      decisions.some(d => d.decision === "include") ? "All decisions recorded. Download the JSON for staging." :
+      decisions.some(d => d.decision === "include") ?
+        (audit ? "Review complete. Sign above only if you approve this batch." : "All decisions recorded. Download your decisions for QA.") :
       "All posts were excluded. There is nothing to stage.";
   }
   for (const f of flags) $(f).onchange = () => {
@@ -347,15 +377,27 @@
   $("search").oninput = () => { offset = 0; list(false); };
   $("prev").onclick = () => { offset -= pageSize; list(false); };
   $("next").onclick = () => { offset += pageSize; list(false); };
-  $("save").onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(decisions, null, 2)], {type:"application/json"}));
+  function download(data, filename) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:"application/json"}));
     const a = document.createElement("a");
     a.href = url;
-    a.download = decisions.some(pending) ? "review-progress.json" : "review.json";
+    a.download = filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     dirty = false;
     notice("Download requested. Verify your private copy before closing this tab.");
+  };
+  $("save").onclick = () => download(audit ? { batch:audit.batch, progress:decisions } : decisions,
+    audit ? "audit-progress.json" : decisions.some(pending) ? "review-progress.json" : "review.json");
+  function canApprove() {
+    return audit && !decisions.some(pending) && decisions.some(d => d.decision === "include") &&
+      $("attest").checked && /^[a-zA-Z0-9_.-]{2,48}$/.test($("reviewer").value.trim());
+  }
+  $("reviewer").oninput = $("attest").onchange = () => { $("approve").disabled = !canApprove(); };
+  $("approve").onclick = () => {
+    if (!canApprove()) return;
+    download({ type:"receipts-human-review-v1", batch:audit.batch, reviewer:$("reviewer").value.trim(),
+      approved:true, approvedAt:new Date().toISOString(), decisions }, "human-approval.json");
   };
   $("resume").onclick = () => $("resumeFile").click();
   $("resumeFile").onchange = async event => {
@@ -363,7 +405,9 @@
     event.target.value = "";
     if (!file) return;
     try {
-      const saved = JSON.parse(await file.text());
+      const input = JSON.parse(await file.text());
+      if (audit && input.batch !== audit.batch) throw Error();
+      const saved = audit ? input.progress : input;
       if (!Array.isArray(saved) || saved.length !== count) throw Error();
       const included = new Set();
       for (const [i, d] of saved.entries()) {

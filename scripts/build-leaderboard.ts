@@ -1,8 +1,9 @@
+import { knownVersions } from "../src/edit-histories.ts";
 // The published snapshot reads only the checked-in examples and roster. Local
 // score exports use an explicit path and a separate, ignored output directory.
 import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import community from "../examples/community-batches.json";
-import { validateCommunityBatch } from "./community-validation.ts";
+import { validatePublishedBatch } from "./community-validation.ts";
 import { feedArchive } from "./feed-archive.ts";
 import { publicSummary, renderReadme, renderSummary } from "./publish-summary.ts";
 import { publicCsv } from "./publish-csv.ts";
@@ -58,7 +59,7 @@ export function assertCommunityDays(batches: Pilot[]) {
 function publication(input?: Pilot | Publication | false): Publication {
   if (input === false) return { batches: [], reach: {} };
   if (input) return "batches" in input ? input : { batches: [input], reach: {} };
-  const reserved = new Set<string>();
+  const reserved = new Set(knownVersions.keys());
   if (additions.length) {
     for (const row of JSON.parse(readFileSync("examples/forecast-observations.json", "utf8")).checks) reserved.add(row.id);
     const feeds = JSON.parse(readFileSync("examples/feeds-2022.json", "utf8"));
@@ -69,7 +70,7 @@ function publication(input?: Pilot | Publication | false): Publication {
   return {
     batches: BOARD_BATCHES.map(name => {
       const data = JSON.parse(readFileSync(`examples/${name}-counts.json`, "utf8"));
-      return name.startsWith("community-") ? validateCommunityBatch(data, reserved) : data;
+      return name.startsWith("community-") ? validatePublishedBatch(name, data, reserved) : data;
     }),
     reach: JSON.parse(readFileSync("examples/board-reach.json", "utf8")),
   };

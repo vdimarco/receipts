@@ -34,6 +34,6 @@ npm install --no-save --package-lock=false --ignore-scripts typescript@7.0.2 @ty
 
 ## Coverage and publication
 
-- Read docs/GROWTH.md before processing public contributions. Never commit raw queue exports, operator forms or decisions. Only explicitly reviewed community batches belong in examples/community-batches.json.
+- Read docs/GROWTH.md before processing public contributions. Never commit raw queue exports, operator forms or decisions. New batches require the model report and an independent human approval from `bun run release audit` before staging. Never fill or sign a human declaration for an operator. The optional `review:qa --local` mode requires pinned, preinstalled models and full human review. For growth, use `reviewScope.originals` to count known edits once. Keep the published ID ledger separate. Only sanitized approved batches belong in examples/community-batches.json.
 - Run `bun run build:leaderboard && bun run growth && python3 scripts/package-extension.py` after changing evidence. Repackage the extension after any extension change. Keep site/Receipts-Chrome.zip byte-reproducible.
 - Use `bun test test/growth.test.ts test/review.test.ts test/contributions.test.ts` for focused checks, then `bun test`, `bun run typecheck` and `bun run test:browser`. `bun run bench:growth 116700` uses offline fixtures only. Keep simulated counts separate from published metrics.

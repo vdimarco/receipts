@@ -56,6 +56,21 @@ class HeldReviewTest(unittest.TestCase):
     def tick(self):
         return hourly.process(self.base, queue=self.base)
 
+    def test_idle_pass_measures_schedule_gap_and_status_does_not_reset_it(self):
+        self.tick()
+        state = json.loads(self.state.read_text())
+        previous = "2020-01-01T10:30:00+00:00"
+        state["localPassAt"] = previous
+        self.state.write_text(json.dumps(state))
+        probe = hourly.process(self.base, status_only=True, queue=self.base)
+        self.assertTrue(probe["localGap"])
+        self.assertEqual(json.loads(self.state.read_text())["localPassAt"], previous)
+        resumed = self.tick()
+        self.assertEqual(resumed["localChanges"], 0)
+        self.assertTrue(resumed["localGap"])
+        self.assertEqual(resumed["previousLocalPass"], previous)
+        self.assertFalse(self.tick()["localGap"])
+
     def test_quarantine_refreshes_once_without_delta_or_private_metrics(self):
         first = self.tick()
         self.assertEqual((first["localAwaitingReview"], first["reviewBlocked"]), (3, 2))

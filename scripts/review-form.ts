@@ -14,7 +14,8 @@ import { reservedIds } from "./release.ts";
 type Rows = Parameters<typeof reviewSheet>[0];
 const iso = (s: string) => typeof s === "string" && Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s;
 
-export function reviewForm(rows: Rows, reserved: Set<string>, proof?: ReviewProof) {
+export function reviewForm(rows: Rows, reserved: Set<string>, proof?: ReviewProof,
+                           audit?: { batch:string; proposed:number; excluded:number }) {
   const results = rows.filter(r => r.outcome === "review");
   const decisions = reviewSheet(results, reserved);
   if (!decisions.length) throw new Error("No review candidates in this export.");
@@ -69,7 +70,7 @@ export function reviewForm(rows: Rows, reserved: Set<string>, proof?: ReviewProo
   const script = template.match(/<script>([\s\S]+?)<\/script>/)?.[1];
   if (!script) throw new Error("Missing review script.");
   const pin = createHash("sha256").update(script).digest("base64");
-  const payload = JSON.stringify({ decisions, readings }).replaceAll("<", "\\u003c");
+  const payload = JSON.stringify({ decisions, readings, audit }).replaceAll("<", "\\u003c");
   return template.replace("SCRIPT_DIGEST", pin).replace("REVIEW_DATA", () => payload);
 }
 

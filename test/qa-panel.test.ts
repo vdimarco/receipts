@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { runPanel } from "../scripts/qa-panel.ts";
+import { panelItems, runPanel } from "../scripts/qa-panel.ts";
 import { assertPanel, consensus, decisionsHash, HOLD_TRAPS, PASS_TRAPS, readVotes, requests, type QaItem, type Vote } from "../src/qa-panel.ts";
 
 const item = (n: number): QaItem => ({ url: "https://x.com/fixture/status/" + n, handle: "fixture", postedAt: "2026-12-01T00:00:00.000Z",
@@ -13,6 +13,24 @@ const careful = (held: number[] = []) => async (_m: string, prompt: string) => (
 }) });
 
 describe("multi-model QA panel", () => {
+  test("normal inputs use the sheet claims and a unique, matching public post", () => {
+    const id = (BigInt(Date.parse(items[0].postedAt) - 1288834974657) << 22n).toString();
+    const url = "https://x.com/Fixture/status/" + id;
+    const post = { ...items[0], url };
+    const d = { url, postedAt: post.postedAt, decision: "include", claims: items[1].claims };
+    expect(panelItems([post], [d])[0].claims[0].value).toBe(50002);
+    expect(panelItems([post])[0].claims[0].value).toBe(50001);
+    expect(() => panelItems([post, post], [d])).toThrow("Duplicate");
+    expect(() => panelItems([post], [d, { ...d, decision: "ambiguous" }])).toThrow("Duplicate");
+    expect(() => panelItems([post, { ...post, url: url.replace("Fixture", "other"), handle: "other" }])).toThrow("Duplicate");
+    expect(() => panelItems([{ ...post, handle: "other" }], [d])).toThrow("mismatched");
+    expect(() => panelItems([{ ...post, url: url + "?t=123" }])).toThrow("URL");
+    expect(() => panelItems([{ ...post, postedAt: "2026-01-01T00:00:00.000Z" }], [d])).toThrow("timestamp");
+    expect(() => panelItems([post], [{ ...d, postedAt: "2026-01-01T00:00:00.000Z" }])).toThrow("timestamp");
+    expect(() => panelItems([{ ...post, text: "  " }], [d])).toThrow("mismatched");
+    expect(() => panelItems([post], [{ ...d, claims: [{ ...d.claims[0], value: "bad" }] }])).toThrow("Invalid claim");
+  });
+
   test("requests hide traps and never reveal links, outcomes or expected answers", () => {
     const sets = requests(items, "salt", 15);
     expect(sets.map(s => [s.ids.size, s.traps.size])).toEqual([[15, 3], [5, 3]]);
@@ -26,14 +44,14 @@ describe("multi-model QA panel", () => {
 
   test("one objection holds a post and a missing vote leaves it pending", () => {
     const yes: Vote = { id: "a", decision: "include", reason: "ok" }, no: Vote = { id: "a", decision: "hold", reason: "promotion" };
-    const panel = new Map([["a", new Map([["1", yes], ["2", yes], ["3", yes]])], ["b", new Map([["1", yes], ["2", no]])]]);
-    expect(consensus(["1", "2", "3"], panel).map(r => r.outcome)).toEqual(["pass", "hold", "pending"]);
+    const panel = new Map([["a", new Map([["1", yes], ["2", yes], ["3", yes], ["4", no]])], ["b", new Map([["1", yes], ["2", no]])]]);
+    expect(consensus(["1", "2", "3", "4"], panel).map(r => r.outcome)).toEqual(["pass", "hold", "pending", "pending"]);
     expect(() => consensus(["1"], new Map([["a", new Map()]]))).toThrow("two models");
   });
 
   test("a model that approves everything loses its votes, and one that holds everything blocks everything", async () => {
     const lazy = (decision: string) => async (m: string, prompt: string) => m === "good" ? careful()(m, prompt)
-      : { votes: JSON.parse(prompt).items.map((i: any) => ({ id: i.id, decision, reason: "ok" })) };
+      : { votes: JSON.parse(prompt).items.map((i: any) => ({ id: i.id, decision, reason: decision === "include" ? "ok" : "unclear" })) };
     const yes = await runPanel(items, ["good", "lazy"], "s", lazy("include"));
     expect(yes.results.every(r => r.outcome === "pending")).toBe(true);
     expect(yes.errors.length).toBe(4);
@@ -54,6 +72,7 @@ describe("multi-model QA panel", () => {
     const text = JSON.stringify([{ url: "1", decision: "include" }, { url: "2", decision: "ambiguous" }]);
     const ok = { models: ["a", "b"], decisionsSha256: decisionsHash(text), results: [{ url: "1", outcome: "pass", votes: { a: "include", b: "include" } }] };
     expect(() => assertPanel(ok, text)).not.toThrow();
+    expect(() => assertPanel({ ...ok, results: [{ ...ok.results[0], outcome: "hold" }, ...ok.results] }, text)).toThrow("duplicate");
     expect(() => assertPanel(ok, text + " ")).toThrow("does not match");
     expect(() => assertPanel({ ...ok, models: ["a"] }, text)).toThrow("at least two models");
     expect(() => assertPanel(null, text)).toThrow("at least two models");
@@ -61,10 +80,14 @@ describe("multi-model QA panel", () => {
       expect(() => assertPanel({ ...ok, results }, text)).toThrow("did not clear 1");
   });
 
-  test("rejects missing, repeated and unknown ids", () => {
+  test("rejects contradictory votes and missing, repeated or unknown ids", async () => {
     const [set] = requests(items.slice(0, 2), "s");
-    const ok = JSON.parse(set.prompt).items.map((i: any) => ({ id: i.id, decision: traps.get(i.text) ?? "include", reason: "ok" }));
+    const ok = (await careful()("fixture", set.prompt)).votes;
     expect(readVotes(set, { votes: ok }).votes?.size).toBe(2);
+    for (const [decision, reason] of [["include", "promotion"], ["hold", "ok"]]) {
+      const votes = ok.map((v: Vote) => set.ids.has(v.id) ? { ...v, decision, reason } : v);
+      expect(readVotes(set, { votes }).error).toBe("contradictory vote");
+    }
     for (const bad of [null, {}, { votes: ok.slice(1) }, { votes: [...ok, ok[0]] }, { votes: [{ ...ok[0], id: "zz" }, ...ok.slice(1)] },
       { votes: [{ ...ok[0], decision: "maybe" }, ...ok.slice(1)] }]) expect(readVotes(set, bad).votes).toBeUndefined();
   });

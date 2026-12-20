@@ -32,7 +32,7 @@ Open `site/index.html` offline or run `bun run demo` with [Bun 1.4+](https://bun
 
 [Find the next accounts to rank](https://receipts-blush.vercel.app/grow.html) · [Contribute up to 25 links](https://receipts-blush.vercel.app/live.html#batch) · [Download Chrome 0.7.0](https://receipts-blush.vercel.app/Receipts-Chrome.zip) · [Growth plan and operator guide](docs/GROWTH.md) · [Measured progress](docs/PROGRESS.md)
 
-The current series starts at 1,167 checked posts and 44 ranked accounts. The long-term goals are 116,700 distinct checked posts and 4,400 ranks. Progress counts reviewed public evidence only. [Account links](https://receipts-blush.vercel.app/leaderboard.html?account=coinbureau) open a specific record with post-level evidence.
+The current series starts at 1,167 checked posts and 44 ranked accounts. The long-term goals are 116,700 distinct checked posts and 4,400 ranks. The [progress report](docs/PROGRESS.md) groups known edits and excludes community batches without human approval. The public ledger retains each checked ID. The five December 18 batches received AI review only. [Account links](https://receipts-blush.vercel.app/leaderboard.html?account=coinbureau) open a specific record with post-level evidence.
 
 ## What the leaderboard measures
 
