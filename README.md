@@ -30,7 +30,7 @@ Open `site/index.html` offline or run `bun run demo` with [Bun 1.4+](https://bun
 
 ## Help build more records
 
-[Find the next accounts to rank](https://receipts-blush.vercel.app/grow.html) · [Contribute up to 25 links](https://receipts-blush.vercel.app/live.html#batch) · [Download Chrome 0.7.0](https://receipts-blush.vercel.app/Receipts-Chrome.zip) · [Growth plan and operator guide](docs/GROWTH.md) · [Measured progress](docs/PROGRESS.md)
+[Find the next accounts to rank](https://receipts-blush.vercel.app/grow.html) · [Contribute up to 25 links](https://receipts-blush.vercel.app/live.html#batch) · [Download Chrome 0.8.0](https://receipts-blush.vercel.app/Receipts-Chrome.zip) · [Growth plan and operator guide](docs/GROWTH.md) · [Measured progress](docs/PROGRESS.md)
 
 The current series starts at 1,167 checked posts and 44 ranked accounts. The long-term goals are 116,700 distinct checked posts and 4,400 ranks. The [progress report](docs/PROGRESS.md) groups known edits and excludes community batches without human approval. The public ledger retains each checked ID. The five December 18 batches received AI review only. [Account links](https://receipts-blush.vercel.app/leaderboard.html?account=coinbureau) open a specific record with post-level evidence.
 
@@ -121,7 +121,11 @@ The report command prints a local HTML path under `out/`. It runs offline, leave
 
 Open **Radar discovery** from the Chrome popup, enable **Scan visible results** and browse a crypto query in [X Radar](https://x.com/i/radar). There are sample queries in the extension. This works without a local server, hosted checks or an X API token. The scanner only observes the visible results of queries you open. It never runs a background search.
 
-The shortlist shows new authors. Turn on **Include watchlist posts** to save new links from unranked accounts in the December sample. The **Watchlist** tab shows published progress and a **Find posts** action for each account. Profile-only leads have zero posts. Opening a result can attach a status link when Chrome identifies the Radar tab and the authors match. Use **Add public X links** if the tab association is missing. A lead is a handle, not a verified identity. Selecting **Check** prepares a link on the [public checker](https://receipts-blush.vercel.app/live.html). Review it and click **Check post** to request a comparison.
+Turn on **Include watchlist posts** to save links for known authors below ten eligible checks. The **Watchlist** uses the same counts as [Grow](https://receipts-blush.vercel.app/grow.html). Known edits count once and AI-only additions are excluded. The public leaderboard still shows the full ledger.
+
+Use **Search these accounts together** to copy a query for up to five authors over four weeks. Pick the authors and dates before comparing outcomes. **New dates only** shows the earliest saved link by publication time on each uncovered UTC day per author. It keeps other links available when you clear the filter. Check for earlier eligible reports and include misses.
+
+Use **Find posts** for a single account. Profile-only leads have zero posts. Opening a result can attach a status link when Chrome identifies the Radar tab and the authors match. Use **Add public X links** if the tab association is missing. Check the original author before treating a handle as verified. Selecting **Check** prepares a link on the [public checker](https://receipts-blush.vercel.app/live.html). Review it and click **Check post** to request a comparison.
 
 Up to 2,000 canonical links and discovery times stay on this device. Use **Export JSON** to keep a copy. **Clear** removes the shortlist and turns off discovery. The master pause also pauses discovery. Hosted checking of open X posts is a separate opt-in. Discovery cannot change scores, the watchlist or paid intake.
 

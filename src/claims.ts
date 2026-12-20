@@ -179,7 +179,10 @@ function spotHeadline(c: Claim, text: string, at: number): boolean {
   // A bare "to $X" is usually a target. Require a present-tense move and a
   // complete headline, trading-session label or separate market-news clause.
   if (toPrice && !FORECAST_OR_HISTORY.test(after)) {
-    if (/^[.!]?$/.test(after)) return true;
+    // A complete present-tense headline may end with a reaction. Restrict
+    // the suffix to this small set so a question, target, flag for another
+    // currency or the rest of a marketing pitch cannot complete a price.
+    if (/^[.!]?(?:[ \t]*(?:👀|🚀|📈|📉|🔴|🟢)\uFE0F?){0,3}$/u.test(after)) return true;
     if (/^ in (?:(?:mon|tues|wednes|thurs|fri|satur|sun)day )?(?:(?:early|late|morning|afternoon|evening|night) )?(?:trade|trading)[.!]?$/i.test(after)) return true;
     if (/^, [a-z][\w&'-]*(?: [a-z][\w&'-]*){0,2} (?:leads|lifts|drags|pushes|sends|rises|falls|gains|rallies|drops|climbs)\b[^$%?;]*$/i.test(after)) return true;
   }

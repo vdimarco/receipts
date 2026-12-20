@@ -43,6 +43,19 @@ export function priorCommunity() {
       ReturnType<typeof verifiedReview>["batch"], name }));
 }
 
+// Radar, the review queue and growth all measure distance to the same floor.
+export function eligibleProgress(accounts: Parameters<typeof originalProgress>[0]) {
+  return auditPolicy(originalProgress(accounts), [], priorCommunity()).reviewProgress;
+}
+
+// Even a post outside the growth count occupies its published author-day.
+export function coveredDates(accounts: ReturnType<typeof leaderboardSnapshot>["accounts"]) {
+  return accounts.filter(a => a.checked).map(a => [
+    a.handle.toLowerCase(),
+    [...new Set(a.evidence.flatMap(p => (p.held || p.off) && p.date ? [p.date] : []))].sort(),
+  ] as const);
+}
+
 if (import.meta.main) {
   const [action, exportPath, decisions, qaReport, next, final, ...rest] = Bun.argv.slice(2);
   if (!exportPath || !decisions || rest.length || !(action === "prepare" && !qaReport ||

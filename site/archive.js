@@ -18,7 +18,7 @@
   function gap(name) {
     const n = counts.get(name.toLowerCase()) ?? 0;
     const left = Math.max(0,index.minimum-n);
-    return format(n) + " checked" + (left ? " · " + left + " more needed for a rank" : " · Already ranked");
+    return format(n) + " checked · " + (left ? left + " more to reach the growth threshold" : "Growth threshold reached");
   }
   $("handle").oninput = () => {
     $("gap").textContent = valid() ? gap(handle()) : "";

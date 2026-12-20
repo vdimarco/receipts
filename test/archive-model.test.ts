@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { eligible } from "../src/review.ts";
 import "../site/archive-model.js";
 import "../site/archive-index.js";
-import { reservedIds } from "../scripts/release.ts";
+import { eligibleProgress, reservedIds } from "../scripts/release.ts";
 import { leaderboardSnapshot } from "../scripts/build-leaderboard.ts";
 
 declare const receiptsArchiveIndex: { minimum: number; ids: string[]; counts: [string, number][]; days: [string, string[]][] };
 
-test("archive screening uses the full publication exclusions and current-series counts only", () => {
+test("archive screening reserves all published dates and IDs but counts only eligible originals", () => {
   const { minimum, accounts } = leaderboardSnapshot();
   const days = new Map(receiptsArchiveIndex.days);
   for (const account of accounts) {
@@ -20,7 +20,7 @@ test("archive screening uses the full publication exclusions and current-series 
   }
   expect(receiptsArchiveIndex.minimum).toBe(minimum);
   expect(receiptsArchiveIndex.ids).toEqual([...reservedIds()].sort());
-  expect(receiptsArchiveIndex.counts).toEqual(accounts.map(a => [a.handle.toLowerCase(), a.checked]));
+  expect(receiptsArchiveIndex.counts).toEqual([...eligibleProgress(accounts)]);
 });
 
 declare const ReceiptsArchive: {

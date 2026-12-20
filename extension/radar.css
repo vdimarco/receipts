@@ -34,11 +34,17 @@ dl { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 21px 0 26px; padd
 [role=group] { margin-top: 18px; }
 [role=group] button { flex: 1; padding: 0 6px; gap: 7px; font-size: .9rem; }
 #watchCount { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--muted); }
-.searchRow, #savedFilter { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.searchRow, #savedFilter, #dateFilter { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .searchRow { margin: 14px 0; row-gap: 6px; }
 .search { flex: 1 0 min(180px, 100%); }
-#savedFilter { font-size: .9rem; cursor: pointer; gap: 7px; min-height: 36px; }
-#withLinks { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; }
+#savedFilter, #dateFilter { font-size: .9rem; cursor: pointer; gap: 7px; min-height: 36px; }
+#withLinks, #newDates { accent-color: var(--accent); width: 17px; height: 17px; margin: 0; }
+#dateNote { margin-bottom: 8px; }
+#planner { border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 12px; padding: 3px 12px; font-size: .9rem; }
+#planner summary { color: var(--accent); font-weight: 600; }
+#planner .row { flex-wrap: wrap; gap: 0 10px; }
+#planner code { margin: 8px 0; overflow-wrap: anywhere; }
+#planner span { font-variant-numeric: tabular-nums; }
 #matches { margin-bottom: 12px; }
 ul { padding: 0; list-style: none; }
 .lead { padding: 10px 0 14px; border-top: 1px solid var(--rule); }
@@ -95,6 +101,7 @@ code { display: block; line-height: 1.55; font-size: .82rem; user-select: all; c
   .layout { grid-template-columns: minmax(0, 1fr); gap: 22px; }
 }
 @media (max-width: 620px) {
+  #planner .row span { flex-basis: 100%; }
   body { width: calc(100% - 32px); padding-top: 14px; }
   header { padding-bottom: 12px; }
   header .brand { gap: 6px; font-size: 1.16rem; }

@@ -48,6 +48,25 @@ async function testRadar() {
     assert.equal(await page.locator("#watchCount").innerText(), total.toLocaleString("en-US"));
     await capture("radar-watchlist", 1366, 1024);
     await capture("radar-watchlist-mobile", 320, 880);
+    await page.locator("#planner summary").click();
+    const terms = page.locator("#searchTerms");
+    const first = await terms.innerText();
+    assert.equal(first.match(/from:/g).length, 5);
+    assert.match(first, /since:\d{4}-\d\d-\d\d until:\d{4}-\d\d-\d\d/);
+    await page.locator("#nextGroup").click();
+    assert.notEqual(await terms.innerText(), first);
+    await page.locator("#prevGroup").click();
+    await page.locator("#older").click();
+    assert.notEqual(await terms.innerText(), first);
+    await page.locator("#newer").click();
+    assert.equal(await terms.innerText(), first);
+    await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async text => { window.lastCopy = text; } },
+    }));
+    await page.locator("#planner .copy").click();
+    assert.equal(await page.evaluate(() => window.lastCopy), first);
+    assert(!await scan.isChecked());
+    await capture("radar-planner", 320, 1280);
     await page.locator("#discover").click();
     await scan.check();
     await page.locator("#radarWatch:enabled").waitFor();
@@ -87,6 +106,16 @@ async function testRadar() {
     await page.locator("#leads summary").waitFor();
     assert.equal(await page.locator("#repeat").innerText(), "1");
     assert.equal(await page.locator("#posts").innerText(), "3");
+    await page.locator("#newDates").check();
+    assert.equal(await page.locator("#leads summary").count(), 0);
+    assert.equal(await page.locator(".pick").inputValue(), a);
+    assert(await page.locator("#preview").isHidden());
+    await page.locator("#planner summary").click();
+    assert((await terms.innerText()).startsWith("(from:" + tracked.handle + ") "));
+    assert(await page.locator("#nextGroup").isDisabled());
+    await page.locator("#planner summary").click();
+    await page.locator("#newDates").uncheck();
+    assert.equal(await page.locator("#posts").innerText(), "3");
     assert((await page.locator("#leads .progress").innerText()).includes(tracked.checked + "/" + minimum + " checked"));
     await page.locator("#leads summary").click();
     await page.locator("#leads .contribute").nth(1).waitFor();
@@ -101,7 +130,7 @@ async function testRadar() {
     assert.equal(chosen.origin + chosen.pathname, "https://receipts-blush.vercel.app/live.html");
     assert.equal(chosen.search, "");
     assert.deepEqual(decodeURIComponent(chosen.hash.slice(7)).split("\n").sort(), [a, b, other].sort());
-    assert.equal(await page.locator("#selected").innerText(), "3 / 25 selected");
+    assert.equal(await page.locator("#selected").innerText(), "3 / 25 selected · 2 hidden");
     // Exercise the handoff with an intercepted site. A click can only preview,
     // never send the selection until the separate confirmation on the site.
     const requests = [];
