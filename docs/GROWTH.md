@@ -178,6 +178,21 @@ Read the proof after independently checking the source. Run it again with a fres
 
 Neither a proof nor the hourly job approves any post. If a saved excerpt contains additional ambiguous figures, a timed target or a liquidation claim, set the entire post aside. Never count a margin-only directional match as evidence of a crossing.
 
+### Recover a missing public chart
+
+For a `missing` CoinGecko figure, use the original worker and the exact private JSONL export used by `review:proof`. Pick the one-based post position in the proof and the one-based figure within that post. The example below checks the first figure of the first post. Check the proof again for the **whole export** because several posts can share that chart.
+
+```sh
+bun --no-env-file run review:recover data/review.jsonl 1 1
+bun --no-env-file run review:proof data/review.jsonl data/rechecked.proof.json
+```
+
+This explicit operation reserves one request from the same 12-chart hourly limit. It makes a single unauthenticated GET to the original public USD range with redirects and retries disabled. A 429 pauses the shared worker budget. If you already have a legitimate later call record from the ledger, append `--record /private/path/later-call.json` to the recovery command to work offline. Preserve the actual fetch time and keep all files private.
+
+The URL and full response SHA-256 must match, the fetch must be strictly later, and the reading, observation time and verdict must replay. Recovery occupies a spare slot in the bounded 32-record proof store. It cannot displace a stored proof or seed the live chart cache. A busy worker can still evict older records. A missing archive file, stale export, earlier unresolved report, invalid source or conflicting reading must stay on hold.
+
+Treat the new pin as `corroborated`. Preserve both timestamps. Regenerate decisions, model review and independent human review for any newly eligible records, using the current supporting pin. Keep any earlier objections. A replacement, missing or expired pin stops staging. The operation never changes the original grade, approves a post or alters public totals.
+
 ### Export from the original worker
 
 The public status route shows aggregate counters only. A desktop pass cannot retrieve hosted submissions. Use an authorized private operator shell on the machine with the original mounted inbox. The checkout supplies this command on both Railway and the desktop. It never opens a new listening port. Keep the queue, chart caches and credentials on their original host.

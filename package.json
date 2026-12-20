@@ -16,6 +16,7 @@
     "publisher": "bun run scripts/publisher.ts",
     "review:markets": "bun run scripts/review-markets.ts",
     "review:proof": "bun run scripts/review-proof.ts",
+    "review:recover": "bun run scripts/review-recover.ts",
     "review:sampled": "bun run scripts/sampled-review.ts",
     "review:qa": "bun run scripts/qa-panel.ts",
     "review:form": "bun run scripts/review-form.ts",

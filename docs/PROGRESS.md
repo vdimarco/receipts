@@ -63,6 +63,12 @@ The [directory planner](GROWTH.md#directory-searches) screened 767 prospects. On
 
 A second offline replay held posts combining a Fear and Greed Index value with a current-price label, plus posts quoting a chart neckline. The stricter screen reduced preliminary matches from 270 to 244 across 38,068 Pegos excerpts and from 45 to 42 across 640 TopKOLs records. All 32 existing proposals retained identical extracted claims. These rules hold mixed posts in full and can miss other feed templates. A human still needs to verify each original in context.
 
+### December 20 market evidence recovery
+
+The next private export had 51 reviewable posts after reserving one published author-day. Two lacked the same December 16 Bitcoin chart. One unauthenticated request to the original CoinGecko range returned the identical response digest. A [separate, later pin](GROWTH.md#recover-a-missing-public-chart) reproduced both hourly values and both verdicts. One was inside the tolerance margin only. The observation did not establish that the price crossed the reported level.
+
+All 55 figures across those 51 posts now replayed, with 46 original pins and nine corroborating pins. This includes earlier holds. Recovering a chart establishes neither the original wording nor authorship. Both accounts started at zero checks. No new published originals, ranks or paid API spending resulted from recovery.
+
 ## Published community batches
 
 | Batch | Reviewed | Published | Held or excluded | Accounts |
