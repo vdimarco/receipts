@@ -368,6 +368,27 @@ test("mixed spot headlines and probabilistic, mining or investment scenarios sta
   } finally { t.close(); }
 });
 
+test("gap levels, move sizes and objectives consume no charts, even alongside a spot quote", async () => {
+  const t = make();
+  try {
+    const examples = ["Bitcoin CME gap is at $81,000", "BTC just filled the CME futures gap at $70K",
+      "Bitcoin pumped $11,000+ in 24 hours.", "Bitcoin went up $10k", "BTC up $600-700", "BTC drops $1k",
+      "Bitcoin fell by $512.", "Bitcoin should be $100K", "BTC eyes $90K", "Bitcoin approaches $74k",
+      "Bitcoin targeting $80K", "ETH trades at $1,900. BTC is eyeing $95,000."];
+    examples.forEach((text, i) => {
+      expect(eligible(text), text).toEqual([]);
+      t.texts.set(idFor(-i), text);
+      t.submit(-i);
+    });
+    expect(await t.queue.run()).toEqual({ considered: examples.length, ready: 0, charts: 0 });
+    expect(t.queue.counts(t.now).unscored).toBe(examples.length);
+  } finally { t.close(); }
+  for (const text of ["All eyes on Bitcoin at $67,000", "Bitcoin rises to $67,000",
+    "Bitcoin falls under $67,000", "Bitcoin is up above $67,000", "Bitcoin up 5% in 24 hours"]) {
+    expect(eligible(text),text).toHaveLength(1);
+  }
+});
+
 test("overlapping workers for the same inbox never dispatch the same batch twice", async () => {
   const t = make();
   const second = new ReviewQueue(t.opts);

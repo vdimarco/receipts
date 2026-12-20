@@ -86,7 +86,7 @@ test("published coverage and extension labels reproduce from one snapshot, histo
   expect(aggregate.milestones[0]).toEqual({target:100,additional:981,excludingHandleOnly:982,newAuthors:98});
 });
 
-import { shortlist } from "../scripts/shortlist.ts";
+import { shortlist, shortlistContext } from "../scripts/shortlist.ts";
 
 test("offline discovery filters time, forecasts, repeats and conflicts before verification", async () => {
   const line = (d:number, handle="foo", text="Bitcoin trades at $50000") => JSON.stringify({
@@ -98,6 +98,38 @@ test("offline discovery filters time, forecasts, repeats and conflicts before ve
   const result = await shortlist(data,new Map([["foo",9]]),new Set([sample(8).url.split("/").pop()!]),+now);
   expect(result.urls).toEqual([sample(1).url,sample(4,"new").url]);
   expect(result.stats).toMatchObject({newAuthors:1,repeatAuthors:1,potentialQualifiers:1,conflicted:1,invalid:3,reserved:1});
+});
+
+test("offline prioritization uses eligible originals while reserving public and previous dates", async () => {
+  const prior = shortlistContext([sample(1,"Foo").url]);
+  const {accounts} = leaderboardSnapshot();
+  const owner = accounts.find(a => a.handle.toLowerCase() === "cryptosavingexp")!;
+  expect(prior.progress.get("cryptosavingexp")).toBe(owner.checked-2);
+  for (const account of accounts) for (const e of account.evidence) {
+    if (e.date && (e.off || e.held)) expect(prior.days.has(account.handle.toLowerCase()+"/"+e.date)).toBe(true);
+    for (const c of e.checks ?? []) if (c.kind === "price")
+      expect(prior.levels.has(account.handle.toLowerCase()+"/"+c.token+"/"+c.value)).toBe(true);
+  }
+  const line = (d:number, price:number) => JSON.stringify({
+    url: sample(d).url.replace(/\d+$/,id => String(BigInt(id)+7n)), text:"BTC trades at $"+price,
+    archivedAt:new Date(Date.UTC(2026,11,d,10,23)).toISOString(),
+  });
+  prior.levels.add("foo/BTC/51000");
+  const result = await shortlist([line(1,48000),line(2,51000),line(3,48000)],new Map([["foo",8]]),prior.reserved,+now,prior);
+  expect(result.stats).toMatchObject({coveredDay:1,knownLevel:1,potentialQualifiers:0});
+  expect(result.urls).toEqual([JSON.parse(line(3,48000)).url]);
+});
+
+test("conflicting source flags and timestamps veto an offline lead in either order", async () => {
+  const row = {url:sample(3).url, text:"BTC trades at $46000", postedAt:"2026-12-03T10:23:00.000Z"};
+  for (const extra of [{isQuote:true}, {isRepost:true}, {truncated:true}, {isReply:true}, {postedAt:"2026-12-04T10:23:00Z"}]) {
+    const pair = [JSON.stringify(row),JSON.stringify({...row,...extra})];
+    for (const rows of [pair,[...pair].reverse()]) {
+      const result = await shortlist(rows,new Map(),new Set(),+now);
+      expect(result.stats.conflicted).toBe(1);
+      expect(result.urls).toEqual([]);
+    }
+  }
 });
 
 import { parseClaims } from "../src/claims.ts";

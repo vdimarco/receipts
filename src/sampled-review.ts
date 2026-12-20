@@ -6,6 +6,7 @@
 // held as "ambiguous" so a person can look at it. Nothing here touches staging:
 // `release stage` still enforces one post per author per UTC day and the proofs.
 import { createHash } from "node:crypto";
+import { NONSPOT_AMOUNT } from "./claims.ts";
 
 export type Claim = { token: string; kind: string; cmp: string; value: number; window?: string };
 export type Fetched = { url: string; handle?: string; text?: string; error?: string };
@@ -46,6 +47,8 @@ export function judge(url: string, claims: Claim[], post: Fetched | undefined, p
   if (proof.figures.length !== claims.length || proof.figures.some(f => f.status !== "exact" && f.status !== "corroborated"))
     return { url, decision: "pending", reason: "market replay not exact or corroborated" };
   const text = post.text.replace(/https?:\/\/\S+/g, " ");
+  // Previously exported claims may predate the current spot-price filter.
+  if (NONSPOT_AMOUNT.test(text)) return { url, decision: "ambiguous", reason: "non-spot dollar amount" };
   if (HEDGE.test(text)) return { url, decision: "ambiguous", reason: "approximate, conditional or forward-looking wording" };
   if (EXTRA.test(text)) return { url, decision: "ambiguous", reason: "context with its own unchecked figure" };
   // "down 5%" is stored as -5, while the text holds 5. The parser already settled the direction.

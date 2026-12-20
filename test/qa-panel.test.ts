@@ -54,10 +54,26 @@ describe("multi-model QA panel", () => {
       : { votes: JSON.parse(prompt).items.map((i: any) => ({ id: i.id, decision, reason: decision === "include" ? "ok" : "unclear" })) };
     const yes = await runPanel(items, ["good", "lazy"], "s", lazy("include"));
     expect(yes.results.every(r => r.outcome === "pending")).toBe(true);
-    expect(yes.errors.length).toBe(4);
+    expect(yes.errors.length).toBe(2);
     const no = await runPanel(items, ["good", "lazy"], "s", lazy("hold"));
     expect(no.results.every(r => r.outcome === "hold")).toBe(true);
     expect(no.warnings.length).toBe(2);
+  });
+
+  test("a failed control is final but an interrupted call can recover", async () => {
+    for (const failure of ["control","transport"]) {
+      let calls = 0;
+      const panel = await runPanel(items.slice(0,1), ["first","second"], "fixed", async (model, prompt) => {
+        if (model === "first" && ++calls === 1) {
+          if (failure === "transport") throw new Error("connection closed");
+          return { votes: JSON.parse(prompt).items.map(({id}:{id:string}) => ({id,decision:"include",reason:"ok"})) };
+        }
+        return careful()(model,prompt);
+      });
+      expect(calls).toBe(failure === "control" ? 1 : 2);
+      expect(panel.errors).toHaveLength(1);
+      expect(panel.results[0].outcome).toBe(failure === "control" ? "pending" : "pass");
+    }
   });
 
   test("a failing model cannot let posts through, and a careful panel passes and holds", async () => {
