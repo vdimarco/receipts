@@ -1,3 +1,4 @@
+import { knownVersions } from "../src/edit-histories.ts";
 import { ContributionInbox, inboxPath, INTAKE_SOURCES, validIntakeSource } from "../src/contributions.ts";
 import { loadMarkets } from "./review-markets.ts";
 import { ReviewQueue } from "../src/review.ts";
@@ -7,6 +8,7 @@ import { readFileSync } from "node:fs";
 export function openReview(path: string, signal: AbortSignal) {
   const { accounts } = leaderboardSnapshot();
   const published = new Set(accounts.flatMap(a => a.evidence.map(p => p.key)));
+  for (const id of knownVersions.keys()) published.add(id);
   const history = JSON.parse(readFileSync("examples/feeds-2022.json", "utf8"));
   for (const rows of Object.values(history.accounts) as [string, number, number, number][][]) {
     for (const [key] of rows) published.add(key);

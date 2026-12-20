@@ -1,3 +1,4 @@
+import { knownVersions } from "../src/edit-histories.ts";
 // The published snapshot reads only the checked-in examples and roster. Local
 // score exports use an explicit path and a separate, ignored output directory.
 import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -58,7 +59,7 @@ export function assertCommunityDays(batches: Pilot[]) {
 function publication(input?: Pilot | Publication | false): Publication {
   if (input === false) return { batches: [], reach: {} };
   if (input) return "batches" in input ? input : { batches: [input], reach: {} };
-  const reserved = new Set<string>();
+  const reserved = new Set(knownVersions.keys());
   if (additions.length) {
     for (const row of JSON.parse(readFileSync("examples/forecast-observations.json", "utf8")).checks) reserved.add(row.id);
     const feeds = JSON.parse(readFileSync("examples/feeds-2022.json", "utf8"));

@@ -2,6 +2,8 @@
 
 A rank requires ten distinct posts with market comparisons in the same sample. The [current totals](https://receipts-blush.vercel.app/grow.html) exclude the 2022 price feeds. The score is the [90% Wilson lower bound](../README.md#account-scores) on clean posts. Ties share a rank. The site computes no combined rank, and the historical feed accounts do not join the active watchlist.
 
+The [growth page](https://receipts-blush.vercel.app/grow.html) counts ten distinct originals per account after removing AI-only community batches. The public leaderboard keeps its historical checked IDs for reproducibility. The [retained edit histories](../examples/edit-histories.json) cover 783 pilot and expansion IDs. The list contains only the 18 known multi-version chains. We group each chain once, count a miss in any checked version and keep every missed figure in the ledger. All known versions are reserved against new submissions, including versions missing from the public rows. [See the audit and limits](PROGRESS.md#december-20-verification).
+
 ## Baseline on December 16, 2026
 
 | Sample | Accounts listed | Posts collected | Checked posts | Ranked | Reference |

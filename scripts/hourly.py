@@ -164,6 +164,8 @@ def _process(base, status_only, queue):
     snapshot = (ROOT / "site" / "coverage-data.js").read_text()
     data = json.loads(snapshot.split("const coverageData = ", 1)[1].strip().removesuffix(";"))
     progress = {k: data[k] for k in ("checked", "ranked", "direct", "tracked", "postsToGoal")}
+    if "growth" in data:
+        progress["growth"] = {k:data["growth"][k] for k in ("checked", "ranked", "direct", "postsToGoal")}
     result = {"imports": imported, "importCounts": imports, "local": local, "workspace": progress}
     # An idle queue can be healthy for days, so measure cadence separately
     # from lastChecked. A status probe must never clear a gap.

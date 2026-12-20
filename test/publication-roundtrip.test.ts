@@ -26,6 +26,7 @@ test("two fixture releases cross ten posts, retain the miss and rebuild the publ
     const manifest = "examples/community-batches.json";
     const prior: string[] = JSON.parse(read(manifest));
     const initial = publicSummary(leaderboardSnapshot());
+    const before = JSON.parse(readFileSync("site/coverage-data.js","utf8").split("const coverageData = ")[1].trim().slice(0,-1)).growth;
     const now = Date.now()-2000, day = 86400000;
     const first = Math.floor(now/day)*day - 12*day;
     const author = "FixtureSeries";
@@ -97,6 +98,10 @@ test("two fixture releases cross ten posts, retain the miss and rebuild the publ
         expect(read("site/feeds-posts.csv")).toBe(readFileSync("site/feeds-posts.csv","utf8"));
         expect(read("site/coverage-data.js")).toContain('"checked":'+(initial.checked+9+index)+',"tracked":'+(initial.tracked+1));
         expect(read("extension/ranked.js").includes('"fixtureseries"')).toBe(index===1);
+        const growth = JSON.parse(read("site/coverage-data.js").split("const coverageData = ")[1].trim().slice(0,-1)).growth;
+        expect(growth.checked).toBe(before.checked+9+index);
+        expect(growth.ranked).toBe(before.ranked+index);
+        expect(growth.aiOnly).toBe(142);
         expect(read("site/archive-index.js")).toContain('["fixtureseries",'+(9+index)+']');
         expect(read("site/leaderboard-data.js")).not.toContain("authorConfirmed");
       }

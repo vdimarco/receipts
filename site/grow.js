@@ -1,5 +1,6 @@
 (() => {
-  const { ranked, checked, candidates, tracked, milestones, minimum, direct, goal } = coverageData;
+  const { candidates, growth } = coverageData;
+  const { ranked, checked, tracked, milestones, minimum, direct, goal } = growth;
   const id = key => document.getElementById(key);
   const fmt = n => n.toLocaleString("en-US");
   const target = milestones.find(m => m.target > ranked)?.target ?? ranked + 100;
@@ -7,14 +8,17 @@
   number.id = "remaining";
   number.textContent = fmt(target - ranked);
   id("target").replaceChildren("the next ", number);
-  id("ranked").textContent = fmt(ranked) + " of " + fmt(target) + " ranked";
+  id("ranked").textContent = fmt(ranked) + " of " + fmt(target) + " accounts ranked";
   id("progress").max = target;
   id("progress").value = ranked;
-  id("summary").textContent = fmt(tracked) + " tracked　·　" + fmt(checked) + " posts checked";
+  id("summary").textContent = fmt(checked) + " distinct posts · " + fmt(tracked) + " accounts tracked";
+  id("scope").textContent = "The public leaderboard ranks " + fmt(coverageData.ranked) + " accounts across " +
+    fmt(coverageData.checked) + " checked post IDs. Here we count known edits once and exclude " +
+    fmt(growth.aiOnly) + " posts reviewed only by AI.";
   id("method").textContent = "In this sample " + fmt(ranked - direct) +
     " ranks depend on archive posts attributed by saved handle alone. Historical price feeds have a separate board.";
   id("output").textContent = "Our longer-term goal is " + fmt(goal.checked) + " distinct checked posts and " +
-    fmt(goal.ranked) + " ranked accounts. The totals here only include published evidence.";
+    fmt(goal.ranked) + " ranked accounts. The December 16 baseline remains fixed. We count each known edit history once and keep any miss. Some posts lack edit history.";
   id("how").onclick = () => {
     id("guide").hidden = !id("guide").hidden;
     id("how").setAttribute("aria-expanded", String(!id("guide").hidden));

@@ -1,4 +1,6 @@
+import { knownVersions, originalProgress } from "../src/edit-histories.ts";
 import { readFileSync, writeFileSync } from "node:fs";
+import aiOnly from "../examples/community-ai-only.json";
 import { reviewSheet } from "../src/release.ts";
 import { recordSample, validateCommunityBatch } from "./community-validation.ts";
 import { assertPanel } from "../src/qa-panel.ts";
@@ -13,8 +15,32 @@ export function reservedIds() {
   const snapshot = leaderboardSnapshot();
   const archive = feedArchive(snapshot);
   const ids = new Set([...snapshot.accounts, ...archive.accounts].flatMap(a => a.evidence.map(e => e.key)));
+  for (const id of knownVersions.keys()) ids.add(id);
   for (const r of JSON.parse(readFileSync("examples/forecast-observations.json", "utf8")).checks) ids.add(r.id);
   return ids;
+}
+
+// Use only the validated batches present in the current public manifest.
+// The baseline and human-approved additions count in both scopes.
+export function auditPolicy(progress: Map<string, number>, models: string[],
+                            prior: {name: string; accounts: {handle: string; posts: unknown[]}[]}[]) {
+  const reviewProgress = new Map(progress);
+  for (const {name, accounts} of prior) {
+    if (!Object.hasOwn(aiOnly, name)) continue;
+    for (const account of accounts) {
+      const handle = account.handle.toLowerCase();
+      const n = (reviewProgress.get(handle) ?? 0) - account.posts.length;
+      if (n < 0) throw new Error("Legacy contributions exceed the published count for " + handle);
+      reviewProgress.set(handle, n);
+    }
+  }
+  return { reviewProgress, inspectAll: models.some(m => m.startsWith("ollama:")) };
+}
+
+export function priorCommunity() {
+  return BOARD_BATCHES.filter(n => n.startsWith("community-"))
+    .map(name => ({ ...JSON.parse(readFileSync("examples/" + name + "-counts.json", "utf8")) as
+      ReturnType<typeof verifiedReview>["batch"], name }));
 }
 
 if (import.meta.main) {
@@ -33,14 +59,16 @@ if (import.meta.main) {
     const path = inboxPath(process.env);
     if (!path) throw new Error("Use the original review inbox for staging.");
     const text = readFileSync(decisions, "utf8"), report = readFileSync(qaReport, "utf8");
-    assertPanel(JSON.parse(report), text);
+    const panel = JSON.parse(report);
+    assertPanel(panel, text);
     const {batch, proof} = verifiedReview(path, rows, JSON.parse(text), loadMarkets(path), ids);
-    const prior = BOARD_BATCHES.filter(n => n.startsWith("community-"))
-      .map(n => JSON.parse(readFileSync("examples/" + n + "-counts.json", "utf8")));
+    const prior = priorCommunity();
     validateCommunityBatch(batch, ids);
     assertCommunityDays([...prior, batch]);
-    const progress = new Map(leaderboardSnapshot().accounts.map(a => [a.handle.toLowerCase(), a.checked]));
-    const plan = approvalPlan(rows, text, report, proof, progress);
+    const { accounts } = leaderboardSnapshot();
+    const progress = new Map(accounts.map(a => [a.handle.toLowerCase(), a.checked]));
+    const { reviewProgress, inspectAll } = auditPolicy(originalProgress(accounts), panel.models, prior);
+    const plan = approvalPlan(rows, text, report, proof, progress, reviewProgress, inspectAll);
     if (action === "audit") {
       const { reviewForm } = await import("./review-form.ts");
       save(next, reviewForm(plan.selected, ids, plan.proof, plan.audit));

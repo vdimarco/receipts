@@ -2,6 +2,7 @@
 // Each model sees only the author, time, text and claims. It never sees the rule's
 // answer, the market reading or another model's vote. Trap posts with known answers
 // are mixed into every request. Approving a bad trap invalidates the request.
+import { assertLocalPanel } from "./local-models.ts";
 import { createHash } from "node:crypto";
 
 export type QaClaim = { token: string; kind: string; cmp: string; value: number; window?: string };
@@ -132,6 +133,7 @@ export function assertPanel(report: any, decisionsText: string) {
   if (!Array.isArray(models) || models.length < 2 || models.some(m => typeof m !== "string" || !m.trim()) ||
       new Set(models).size !== models.length || !Array.isArray(report.results))
     throw new Error("Staging needs a QA panel report from at least two models. Run review:qa.");
+  assertLocalPanel(models, report.weights);
   if (report.decisionsSha256 !== decisionsHash(decisionsText))
     throw new Error("The QA panel report does not match these decisions. Run review:qa again.");
   const by = new Map<string, Outcome>();

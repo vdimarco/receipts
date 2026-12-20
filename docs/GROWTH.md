@@ -4,9 +4,9 @@
 
 ## What counts
 
-Our target is **116,700 distinct checked posts** in the current series. The December 16, 2026 baseline was 1,167, leaving 115,533. The companion target is 4,400 accounts with at least ten distinct checked posts each. The series is a cumulative sample. The weekly scorecard tracks newly published checks and reports a second count excluding community batches without human approval. There is no reliable baseline for daily output yet.
+Our target is **116,700 distinct checked posts** in the current series. The December 16, 2026 baseline was 1,167, leaving 115,533. After counting known edits once, the [December 20 audit](PROGRESS.md) leaves 115,534. The companion target is 4,400 accounts with at least ten distinct checked posts each. The series is a cumulative sample. The weekly scorecard tracks newly published checks and reports a second count excluding community batches without human approval. There is no reliable baseline for daily output yet.
 
-A checked post is a unique status ID with a verified author attribution and one or more eligible comparisons. A miss counts as a check. Repeated figures in the same post cannot add extra votes. Existing saved-handle attributions remain explicitly marked. Report the number of ranks excluding those attributions as a sensitivity check. The initial 44 ranks include five that depend on them. New community batches require author and context confirmation. A handle can change ownership. Hold ambiguous identities until resolved.
+Each checked status ID needs attributed authorship and one or more eligible comparisons. For growth, all captured versions of a known original share one count, with a miss if any checked version missed. A miss counts as a check. Repeated figures in the same post cannot add extra votes. Existing saved-handle attributions remain explicitly marked. Report the number of ranks excluding those attributions as a sensitivity check. The initial 44 ranks include five that depend on them. New community batches require author and context confirmation. A handle can change ownership. Hold ambiguous identities until resolved.
 
 Keep raw intake, provisional checks, approved evidence and public ranks separate. The 2022 price feed study, simulations, speculative targets, opinion, private browsing and unapproved suggestions never add to these goals. Track forecasts with deadlines in the separate forecast archive. No follower count, like, repost or contributor vote changes a score. Describe the results as sampled reporting accuracy, with supporting evidence, never a recommendation to trade.
 
@@ -56,11 +56,11 @@ Proposed experiments for the first four weeks follow. These are targets, not com
 | 3 | Offer a manually shareable weekly summary with a link to each underlying account. | Track aggregate referrals and follow-up links only if opt-in measurement is available. No tracking scripts are included here. |
 | 4 | Trial one authorized archive export against the existing sample. | Inspect duplicates, conflicting identities, promotional content and time precision. Release only reviewed examples with reproducible evidence. |
 
-**Staffing and cost.** At 45 seconds per approved check, the additional 115,533 checks alone take about 1,444 reviewer-hours. Exclusions add work. At 500 approved checks a day, plan on at least 6.25 review hours per day and 232 days. At 10% approval that requires 5,000 distinct links per day, above the current worker budget. Do not promise this rate. Measure actual time and separate provider, hosting and reviewer costs. No paid stream or new paid plan is part of this release.
+**Staffing and cost.** At 45 seconds per approved check, the remaining 115,534 checks alone take about 1,444 reviewer-hours. Exclusions add work. At 500 approved checks a day, plan on at least 6.25 review hours per day and 232 days. At 10% approval that requires 5,000 distinct links per day, above the current worker budget. Do not promise this rate. Measure actual time and separate provider, hosting and reviewer costs. No paid stream or new paid plan is part of this release.
 
 ### Capacity and quality controls
 
-The keyless queue can attempt at most 60 posts and 12 new chart requests per rolling hour per inbox. For a single fully utilized worker this is at most 1,440 attempts per day. For the remaining 115,533 checks, the idealized lower bounds are **81 days** at 100% approval, **161 days** at 50% and **803 days** at 10%, rounded up. Throttling, retries, sampling and review extend those times. Improve relevance offline and reduce repeat chart downloads before considering capacity. Do not multiply workers to evade provider limits.
+The keyless queue can attempt at most 60 posts and 12 new chart requests per rolling hour per inbox. For a single fully utilized worker this is at most 1,440 attempts per day. For the remaining 115,534 checks, the idealized lower bounds are **81 days** at 100% approval, **161 days** at 50% and **803 days** at 10%, rounded up. Throttling, retries, sampling and review extend those times. Improve relevance offline and reduce repeat chart downloads before considering capacity. Do not multiply workers to evade provider limits.
 
 Clear spot-price claims from a finished UTC day can skip the chart budget. The queue first tries [Binance's free minute archive](COVERAGE.md#binance-minute-archive) and spends a CoinGecko chart only when that rule abstains. Archive downloads have their own limit of 120 day files per rolling hour, run at most one every 250 ms and never wait for the budget. Each pair-day is downloaded once and reused, so a batch of posts about BTC on one day costs two files. Posts from the current UTC day, other metrics and near-boundary prices still use charts. Set `RECEIPTS_BINANCE_ARCHIVE=off` to return to the CoinGecko-only path.
 
@@ -172,18 +172,28 @@ bun run release audit data/review.jsonl data/review-decisions-qa.json data/qa-re
 
 - **Blind.** Each model sees the author, time, text and claims. It never sees the rule's answer, the market reading or another vote.
 - **One objection holds the post.** Nothing passes on a majority. A missing vote leaves the post pending, and staging refuses the set.
-- **Traps.** Every request hides two synthetic posts that must be held and one that must pass. A model that approves a bad trap loses all its votes in that request.
-- **Contained.** Models run in an empty folder without tools or API keys, because post text is untrusted. They use signed-in subscription CLIs, so the panel adds no metered API spend.
+- **Traps.** Each group hides two negative controls and one positive control. Passing a negative voids the group for that model. Holding a positive produces a warning.
+- **Access.** The subscription CLIs use an empty directory and a short environment allowlist. Claude tools are disabled. A Codex read-only sandbox can still run commands. Verify subscription coverage and tool permissions before using a CLI with untrusted text.
 
 The default panel is Claude Opus, Sonnet and Haiku. They come from one vendor and can share blind spots. Add another vendor with `--models claude:opus,claude:sonnet,codex:default` when that CLI is available. `--audit` checks published posts and changes nothing.
 
 The stage command refuses a batch without a panel report that matches its exact decisions file and clears every included post. Changing a decision means running the panel again. This catches a skipped or stale panel, not a forged report. The panel reads text only: it cannot see images, judge market data or spot same-day duplicates, which the other steps handle.
 
+### Optional offline panel
+
+Use `--local` on the QA command when both [pinned weights](../src/local-models.ts) are already installed in `~/.ollama/models`. This mode starts a separate loopback server on a temporary port with [cloud features disabled](https://docs.ollama.com/faq). It verifies the startup log and model digests. It never pulls weights or falls back to a hosted model. Keep the local server and runtime trusted.
+
+```sh
+bun --no-env-file run review:qa data/review-decisions.json.posts.jsonl data/review-decisions.json data/review-decisions-qa.json data/qa-report.json --local
+```
+
+Qwen 2.5 7B and the local 27B model run serially. Each request contains one post or control and returns one [structured vote](https://docs.ollama.com/api/chat). Each result must match its input ID. Long inputs, truncated replies and failed controls cannot clear the group. Inspect the errors, warnings, votes and pinned digests in the private report. On December 20 each selected model passed 15 synthetic controls in a single-item trial. A third model failed five and was excluded. These checks do not estimate accuracy on real posts. The models share a lineage, so the offline path requires a person to verify **every proposed inclusion**. It avoids metered inference but consumes local compute and reviewer time.
+
 ### Human batch approval
 
 Open `data/batch-audit.html` locally. It starts with blank decisions and hides market outcomes until the reviewer checks authorship and context. The audit always selects at least one proposed inclusion. It sorts status IDs by their SHA-256 digest and takes the first 5%, rounded up. Repeating the panel with the same inclusions keeps the same draw. This is a reproducible spot check, not a random population estimate.
 
-The audit also includes every proposed addition for an account crossing ten checks in this batch, every separate-chart and Binance comparison, and all same-day alternatives for the included reports. Earlier batches still need their own approvals. Check the originals including images and links. Apply the same rules to hits and misses. Check the comparison times, asset, reference and any tolerance margin. Record an exclusion if warranted. If a decision differs, return the batch for correction and repeat QA. Do not change an answer to clear staging.
+The audit also includes every proposed addition for an account crossing ten checks in either the public or growth count, every separate-chart and Binance comparison, and all same-day alternatives for the included reports. Earlier batches still need their own approvals. Check the originals including images and links. Apply the same rules to hits and misses. Check the comparison times, asset, reference and any tolerance margin. Record an exclusion if warranted. If a decision differs, return the batch for correction and repeat QA. Do not change an answer to clear staging.
 
 A person who agrees with the proposed batch enters a private alias, confirms the declaration and downloads `human-approval.json`. A progress file cannot be used instead. The approval is bound to the exact decisions, panel report, sample and evidence. It records a person's declaration without independently authenticating their identity. Automation must never supply it.
 
@@ -223,7 +233,7 @@ python3 -B scripts/scorecard.py data/operator
 
 The first observation counts zero growth. The hourly job then refreshes the observation once per UTC day. It checks the production CSV and coverage file byte for byte against the checkout before recording counts. A mismatch leaves the last confirmed observation intact. `workspace` is local. `scorecards.jsonl` records the two actual observation timestamps and distinct ID additions and removals against the last observation before Monday UTC. If `priorSunday` is false, report only the measured interval. Keep `public-observations.json` private.
 
-Read `published` as the public ledger total, including earlier AI decisions. `reviewScope` removes unapproved community additions and recomputes ranks from the remaining posts. It carries forward the original baseline without claiming human verification of those historical posts. `personallySampled` counts only inclusions checked in the final human sample. The same author can occur across sources, so never sum per-source author-day counts to calculate growth.
+Read `published` as the public ledger total, including earlier AI decisions. `reviewScope` removes unapproved community additions and recomputes ranks from the remaining posts. Use `reviewScope.originals.checked` and `reviewScope.originals.ranked` for the goal. These group known edits and preserve any miss. The field `supersededOnly` counts originals checked only on earlier versions. The December 16 starting sample is historical and carries no new attestation. The weekly additions and removals remain raw public-ID changes. The independent CSV calculation must match the goal counters on the public coverage page before a new observation is recorded. `personallySampled` counts only inclusions checked in the final human sample. The same author can occur across sources, so never sum per-source author-day counts to calculate growth.
 
 Before a first local import, an operator can map the exact file's SHA-256 hex digest to `radar`, `extension`, `archive`, `publisher`, `directory`, `other` or `unknown` in `sources.json` beside the incoming directory. A retry cannot overwrite the original source. Expiration and quarantine remove the attribution. Older and unlabeled rows stay unknown. Public overlap describes the active inbox and provides no proof that a specific source caused publication. The provisional inventory also includes previously held rows until expiry.
 

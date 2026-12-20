@@ -1,3 +1,4 @@
+import { knownVersions } from "../src/edit-histories.ts";
 import { expect, test } from "bun:test";
 import { roster } from "../scripts/live.ts";
 import { leaderboardSnapshot } from "../scripts/build-leaderboard.ts";
@@ -26,7 +27,7 @@ test("the bundled Radar exclusions match the current public watchlist exactly", 
   expect(receiptsRadarRoster).toEqual(roster().map(h => h.toLowerCase()).sort());
   const { accounts, minimum } = leaderboardSnapshot();
   expect(receiptsRadarSnapshot.minimum).toBe(minimum);
-  expect(receiptsRadarSnapshot.ids).toEqual(accounts.flatMap(a => a.evidence.map(p => p.key)).sort());
+  expect(receiptsRadarSnapshot.ids).toEqual([...new Set([...accounts.flatMap(a => a.evidence.map(p => p.key)), ...knownVersions.keys()])].sort());
   expect(receiptsRadarSnapshot.accounts).toEqual(accounts.map(a => ({
     handle: a.handle, checked: a.checked, archive: a.evidence.filter(p => p.archiveKind && (p.held || p.off)).length,
     ...(a.reach && { followers: a.reach.followers }),

@@ -6,20 +6,28 @@ This page records what the growth pipeline has produced, measured against the De
 
 | | Dec 16 baseline | Dec 18 | Goal |
 |---|---:|---:|---:|
-| Distinct checked posts | 1,167 | 1,309 | 116,700 |
+| Checked status IDs in the public ledger | 1,167 | 1,309 | 116,700 |
 | Ranked accounts (ten or more checked posts) | 44 | 45 | 100, then 1,000, then 4,400 |
 | Tracked accounts | | 582 | |
 | Added paid API spend | | none | none |
 
-The 142 additional public posts represent 0.12% of the 115,533 needed to get from the baseline to the goal. The total is 1.1% of the goal. Misses count the same as hits, and the ten-distinct-post floor is unchanged.
+The December 16 baseline and the target are fixed. The table preserves each dated release. For progress, we group known edits of the same original and exclude community batches without human approval. **1,166 originals and 44 ranked accounts count toward the goal.** That leaves 115,534 originals. No new human-approved checks have been published yet.
 
 ## December 20 verification
 
-The production ledger contains 2,086 distinct scanned posts. Of those, 1,309 were checked and 214 had at least one miss. The 1,616 comparisons include 232 outside tolerance. Forty of the 45 ranks survive exclusion of saved-handle-only evidence.
+| Counting rule | Checked | Ranks | Ranks without saved handles |
+|---|---:|---:|---:|
+| Public IDs | 1,309 | 45 | 40 |
+| Public originals after grouping known edits | 1,308 | 45 | 40 |
+| Originals excluding AI-only additions | 1,166 | 44 | 39 |
 
-All 142 December 18 additions came from AI-only review. They cover 67 authors and 147 figures, including 26 outside tolerance. They added one rank. Excluding these five batches leaves **1,167 checked posts and 44 ranked accounts**, including 39 ranks independent of saved handles. No human-reviewed gains have been credited toward the 100× goal. The private recheck covers all 142 additions plus one same-day alternative. It verified market data, with 136 original responses and 11 separate-chart comparisons for the published additions. It did not establish original context or human approval.
+The ledger records 2,086 scanned IDs, 214 checked IDs with at least one miss and 232 misses across 1,616 comparisons. Of the 777 unchecked IDs, 769 still had no eligible claim. The remaining eight were six repeated headlines, a notification and a superseded edit. The offline replay yielded no new checks.
 
-Two more operator runs processed eight additional public links. Five across three authors returned provisional comparisons against the original chart digests. Two fell outside tolerance and two met only the directional margin. Three links were unscored. No new rank or publication resulted. The hourly logs also show gaps of about 32.5 and 9 hours between local runs. The hosted status at the next observation cannot prove continuous local coverage.
+The saved X search results for the pilot and expansion covered 783 IDs and contained [18 edit histories](../examples/edit-histories.json). In one case, two checked IDs belonged to the same original. One version met only the tolerance margin and the other missed. We count that original once with a miss. The published rows and comparisons remain inspectable. Five originals were checked only in earlier versions, including that pair. The readings apply to the checked versions. We cannot infer the content of later edits or rule out unknown edits elsewhere.
+
+All 142 December 18 additions came from AI-only review. They cover 67 authors and 147 figures, including 26 outside tolerance. They added one public rank. A private replay reproduced 136 figures from the original responses and 11 from separate charts. It did not establish original context or human approval. After removal and edit grouping, the 1,166 originals include 189 with a miss and 206 missed figures. A rank still requires ten distinct checks.
+
+Four intake runs processed 18 more public links, including ten from publisher articles linking back to the source. Twelve posts across nine authors produced 13 provisional comparisons against matching original market digests, including four misses. Six links were unscored. No new rank or publication resulted. The hourly logs also show gaps of about 32.5 and 9 hours between local runs. A later hosted check cannot prove continuous local coverage.
 
 ## Published community batches
 

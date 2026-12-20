@@ -1,4 +1,4 @@
-// Run the blind multi-model QA panel. Uses signed-in subscription CLIs, never a metered API key.
+// Panel options: signed-in subscription CLIs or --local for pinned offline models.
 // Usage: bun run review:qa posts.jsonl decisions.json decisions-qa.json qa-report.json [--models a,b,c]
 //    or: bun run review:qa --audit posts.jsonl qa-report.json [--models a,b,c]
 // posts.jsonl holds {url, handle, postedAt, text} per line and stays private.
@@ -9,19 +9,21 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
+import { localModels, localDigests } from "../src/local-models.ts";
+import { withLocalPanel } from "./local-panel.ts";
 import { postedFromId } from "../src/grade.ts";
 import { parseStatusUrl } from "../src/scores.ts";
 import { consensus, decisionsHash, readVotes, requests, SCHEMA, SYSTEM, type QaItem, type Vote } from "../src/qa-panel.ts";
 
 const DEFAULT = "claude:opus,claude:sonnet,claude:haiku";
 
-// Each model runs in an empty folder without tools, settings, plugins or API keys.
+// The subscription CLIs use an empty working directory. Codex can execute read-only commands.
 async function ask(model: string, prompt: string): Promise<unknown> {
   const [vendor, name] = model.split(":");
   const cwd = mkdtempSync(join(tmpdir(), "receipts-qa-"));
   try {
-    const env: Record<string, string | undefined> = { ...process.env };
-    for (const k of Object.keys(env)) if (/API_KEY|AUTH_TOKEN|^CLAUDECODE$/.test(k)) delete env[k];
+    const { PATH, HOME, LANG, CODEX_HOME, CLAUDE_CONFIG_DIR } = process.env;
+    const env = { PATH, HOME, LANG, CODEX_HOME, CLAUDE_CONFIG_DIR };
     const last = join(cwd, "reply.json"), schema = join(cwd, "schema.json");
     let cmd: string[], input = prompt;
     if (vendor === "claude") {
@@ -46,7 +48,7 @@ async function ask(model: string, prompt: string): Promise<unknown> {
 export async function runPanel(items: QaItem[], models: string[], salt: string, call = ask) {
   const sets = requests(items, salt), errors: string[] = [], warnings: string[] = [];
   const panel = new Map<string, Map<string, Vote>>();
-  await Promise.all(models.map(async model => {
+  const review = async (model: string) => {
     const cast = new Map<string, Vote>();
     panel.set(model, cast);
     for (const [n, set] of sets.entries()) {
@@ -61,7 +63,10 @@ export async function runPanel(items: QaItem[], models: string[], salt: string, 
         errors.push(`${model} request ${n + 1} try ${tries + 1}: ${error}`);
       }
     }
-  }));
+  };
+  if (models.some(m => m.startsWith("ollama:"))) {
+    for (const model of models) await review(model); // only one model resident at a time
+  } else await Promise.all(models.map(review));
   return { results: consensus(items.map(i => i.url), panel), errors, warnings, requests: sets.length };
 }
 
@@ -108,16 +113,22 @@ export function panelItems(rows: unknown[], sheet?: unknown): QaItem[] {
 
 if (import.meta.main) {
   const args = Bun.argv.slice(2);
-  const m = args.indexOf("--models"), models = (m < 0 ? DEFAULT : args.splice(m, 2)[1]).split(",");
+  const local = args.includes("--local");
+  if (local) args.splice(args.indexOf("--local"), 1);
+  const m = args.indexOf("--models");
+  if (local && m >= 0) throw new Error("Offline QA cannot mix in subscription models.");
+  const models = local ? localModels : (m < 0 ? DEFAULT : args.splice(m, 2)[1] ?? "").split(",");
   const audit = args[0] === "--audit" && !!args.shift();
   if (args.length !== (audit ? 2 : 4) || new Set(models).size !== models.length || models.length < 2 ||
-      models.some(m => !/^(?:claude|codex):[a-z0-9][a-z0-9._-]*$/.test(m)))
-    throw new Error("Usage: review:qa posts.jsonl decisions.json decisions-qa.json qa-report.json | --audit posts.jsonl qa-report.json [--models a,b]");
+      (!local && models.some(m => !/^(?:claude|codex):[a-z0-9][a-z0-9._-]*$/.test(m))))
+    throw new Error("Usage: review:qa posts.jsonl decisions.json decisions-qa.json qa-report.json | --audit posts.jsonl qa-report.json [--models a,b | --local]");
   const posts = readFileSync(args[0], "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l));
   const sheet: any[] = audit ? [] : JSON.parse(readFileSync(args[1], "utf8"));
   const items = panelItems(posts, audit ? undefined : sheet);
   const salt = randomBytes(16).toString("hex");
-  const { results, errors, warnings, requests: count } = await runPanel(items, models, salt);
+  const { results, errors, warnings, requests: count } = local
+    ? await withLocalPanel(call => runPanel(items, models, salt, call))
+    : await runPanel(items, models, salt);
   let decisionsSha256: string | undefined;
   if (!audit) {
     const by = new Map(results.map(r => [r.url, r.outcome]));
@@ -134,6 +145,6 @@ if (import.meta.main) {
   }
   const tally = { checked: results.length, pass: 0, hold: 0, pending: 0 };
   for (const r of results) tally[r.outcome]++;
-  writeFileSync(args[audit ? 1 : 3], JSON.stringify({ at: new Date().toISOString(), models, decisionsSha256, salt, requests: count, tally, errors, warnings, results }, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+  writeFileSync(args[audit ? 1 : 3], JSON.stringify({ at: new Date().toISOString(), models, weights: local ? localDigests : undefined, decisionsSha256, salt, requests: count, tally, errors, warnings, results }, null, 2) + "\n", { flag: "wx", mode: 0o600 });
   console.log(tally, { failedAttempts: errors.length, warnings: warnings.length });
 }

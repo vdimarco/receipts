@@ -3,6 +3,7 @@
 import { decisionsHash } from "./qa-panel.ts";
 import { replayPins, type ReviewProof } from "./review-proof.ts";
 import { reviewSheet } from "./release.ts";
+import { MIN_POSTS } from "./scores.ts";
 
 type Rows = Parameters<typeof reviewSheet>[0];
 type Sheet = ReturnType<typeof reviewSheet>;
@@ -11,7 +12,7 @@ const handle = (d: Entry) => d.url.split("/")[3].toLowerCase();
 const day = (d: Entry) => handle(d) + "/" + d.postedAt.slice(0, 10);
 
 export function approvalPlan(rows: Rows, sheetText: string, reportText: string, proof: ReviewProof,
-                             progress: Map<string, number>) {
+                             progress: Map<string, number>, reviewProgress = progress, inspectAll = false) {
   // This runs only after the full sheet, model votes and live proof pass.
   const sheet: Sheet = JSON.parse(sheetText);
   const byURL = new Map(sheet.map(d => [d.url, d]));
@@ -21,8 +22,12 @@ export function approvalPlan(rows: Rows, sheetText: string, reportText: string, 
   const additions = new Map<string, number>();
   for (const d of included) additions.set(handle(d), 1 + (additions.get(handle(d)) ?? 0));
   const qualifies = (d: Entry) => {
-    const n = progress.get(handle(d)) ?? 0;
-    return n < 10 && n + (additions.get(handle(d)) ?? 0) >= 10;
+    const author = handle(d), added = additions.get(author) ?? 0;
+    // A public rank may precede the first rank without the AI-only batches.
+    return [progress, reviewProgress].some(counts => {
+      const n = counts.get(author) ?? 0;
+      return n < MIN_POSTS && n + added >= MIN_POSTS;
+    });
   };
   // Status IDs alone determine order. A rerun or a different market result
   // cannot change the draw. Always inspect at least one post.
@@ -35,7 +40,7 @@ export function approvalPlan(rows: Rows, sheetText: string, reportText: string, 
   for (const [i, row] of candidates.entries()) {
     const d = byURL.get(row.url)!;
     if (d.decision !== "include") continue;
-    if (qualifies(d) || collisions.has(i+1) || row.checks.some(c => c.basis) ||
+    if (inspectAll || qualifies(d) || collisions.has(i+1) || row.checks.some(c => c.basis) ||
         proof.posts[i].figures.some(f => f.status === "corroborated")) days.add(day(d));
   }
   // Include all same-day alternatives, even the ones the panel held.
