@@ -21,7 +21,7 @@ const day = 86400000;
 const unsupported = /\b(?:giveaway|airdrop|promo|presale|pump|mooning|positioned|coming|guaranteed|to the moon|referral|signup|join|discount|sign up|sponsored|register|leverag(?:e|ed|ing)|liquidat(?:ed?|ions?|ing)|positions?|scenario|hypothetical|example|bet|shorts?|longs?|odds|potential|stop loss|take profit)\b|[?…]|\.\.\./i;
 // Scan the entire excerpt. A spot-looking opening sentence can be part of
 // a forecast, a mining cost comparison or an investment exercise.
-const nonspot = /\b(?:going to|gonna|says?|said|chances?|probabilit(?:y|ies)|tomorrow|this (?:week|month|quarter|year)|terminal value|cost(?:s)? to mine|mining costs?|cost of mining|to mine (?:one|a|1)\b|investment (?:exercise|scenario))\b/i;
+const nonspot = /\b(?:going to|gonna|towards?|wish(?:es|ed|ing)?|portfolio|asset rankings?|ranked #?\d+|says?|said|chances?|probabilit(?:y|ies)|tomorrow|this (?:week|month|quarter|year)|terminal value|cost(?:s)? to mine|mining costs?|cost of mining|to mine (?:one|a|1)\b|investment (?:exercise|scenario))\b/i;
 // A dollar sign can refer to another currency. A non-USD quote needs
 // a different reference series and cannot be silently graded against USD.
 const otherCurrency = /[£€¥₹₩₽₺₱฿]|\b(?:MXN|CAD|AUD|NZD|HKD|SGD|TWD|ARS|CLP|COP|BRL|CNY|JPY|EUR|GBP|INR|RUB|KRW|TRY|IDR|pesos?|reais|rupees?|dólares mexicanos|Canadian dollars?|Australian dollars?)\b|\b(?:R|CA|C|AU|A|HK|NZ|S|MX)\$\d/iu;

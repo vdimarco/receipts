@@ -589,3 +589,14 @@ test("a withdrawn, quarantined, published or expired post cannot be reactivated"
     expect(t.calls).toHaveLength(0);
   } finally { t.close(); }
 });
+
+test("an observed price cannot make wishes, approaches, portfolio totals or global rankings scoreable", () => {
+  for (const text of [
+    "Bitcoin reclaimed $48K, and Ethereum is moving towards $1,500.",
+    "ETH is moving toward $1,500.",
+    "Wishing for Bitcoin at $100,000",
+    "My BTC portfolio fell to $40,000",
+    "ETH dropped 12 places in global asset rankings to #105. Market cap: $190.34 BILLION."
+  ]) expect(eligible(text),text).toEqual([]);
+  expect(eligible("Bitcoin reclaimed $48K")[0].value).toBe(48000);
+});

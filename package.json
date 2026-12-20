@@ -9,6 +9,8 @@
     "demo": "bun run scripts/demo.ts",
     "serve:live": "bun run scripts/serve-live.ts",
     "review": "bun run scripts/review.ts",
+    "review:export": "bun run scripts/review-export.ts",
+    "review:authors": "bun run scripts/review-authors.ts",
     "release": "bun run scripts/release.ts",
     "shortlist": "bun run scripts/shortlist.ts",
     "publisher": "bun run scripts/publisher.ts",

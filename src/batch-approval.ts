@@ -53,6 +53,22 @@ export function approvalPlan(rows: Rows, sheetText: string, reportText: string, 
   return { audit, selected, proof: { ...proof, posts }, expected: selected.map(r => byURL.get(r.url)!) };
 }
 
+// A separate declaration covers every row for one author, including exclusions.
+// The original panels stay intact. A full-batch signature cannot be repurposed
+// for an individual author or vice versa.
+export function authorPlan(author: string, rows: Rows, sheet: Sheet, parents: readonly string[], proof: ReviewProof) {
+  if (!rows.length || !parents.length || sheet.length !== rows.length || proof.posts.length !== rows.length ||
+      !sheet.some(d => d.decision === "include") || sheet.some((d, i) => handle(d) !== author ||
+        d.url !== rows[i].url || d.url !== proof.posts[i].url || d.digest !== proof.posts[i].digest ||
+        (d.decision === "include" && !d.marketViewed)))
+    throw new Error("Incomplete author audit");
+  const keys = proof.posts.map(p => [p.url, p.digest, replayPins(p), p.earlierOutsideSet]);
+  const batch = decisionsHash(JSON.stringify(["human-author-v1", author, parents, keys]));
+  const proposed = sheet.filter(d => d.decision === "include").length;
+  const audit = { batch, author, proposed, excluded: sheet.length - proposed };
+  return { audit, selected: rows, proof, expected: sheet };
+}
+
 export function assertApproval(plan: ReturnType<typeof approvalPlan>, record: unknown, now = Date.now()) {
   const r = record as { type: string; batch: string; reviewer: string; approvedAt: string; approved: boolean;
     decisions: (Entry & { replayPins?: string[]; earlierOutsideSet?: boolean })[] };

@@ -152,6 +152,21 @@ Read the proof after independently checking the source. Run it again with a fres
 
 Neither a proof nor the hourly job approves any post. If a saved excerpt contains additional ambiguous figures, a timed target or a liquidation claim, set the entire post aside. Never count a margin-only directional match as evidence of a crossing.
 
+### Export from the original worker
+
+The public status route shows aggregate counters only. A desktop pass cannot retrieve hosted submissions. Use an authorized private operator shell on the machine with the original mounted inbox. The checkout supplies this command on both Railway and the desktop. It never opens a new listening port. Keep the queue, chart caches and credentials on their original host.
+
+```sh
+umask 077
+bun --no-env-file run review:export /data/review-001 --limit 25
+```
+
+This example assumes the existing Railway volume is mounted at `/data` with the corresponding environment variable. Locally, use a fresh directory under the private operator folder. Select the original inbox by its mount path. The command opens SQLite read-only, selects the oldest author-days by intake time and groups same-day alternatives by publication order. Every checked public day remains reserved, including dates outside the stricter growth count. It includes misses and unresolved market readings for inspection. A protected output directory contains `review.jsonl`, `market-proof.json` and the unsigned `review.html`. A zero count creates no directory.
+
+A page contains 1–100 author-days, default 25, with at most 250 posts. Use the returned `nextCursor` with `--cursor` and a new directory for the next page. A null cursor ends the current snapshot. A single day over 250 entries requires separate operator handling. If a previously exported day changes, restart paging and reconcile against earlier exports by ID before review. Repeated exports do not add checks. This is a snapshot reader, not a delivery or disposition log.
+
+Move private materials only through an authorized channel. A copy can help a reviewer inspect sources offline. Run the panel on the trusted machine with the models, then return the original inputs and exact panel files to the queue host. Generate audit packets and stage there. A copied proof alone cannot establish that a link is still active. Remove stale copies at expiry. No raw queue rows, evidence files or declarations belong on a public URL, in Git or in deployment logs.
+
 ## Publish a reviewed batch
 
 Reconcile the same rows against a fresh queue export. Remove expired, withdrawn or quarantined links. Start a new review for any changed evidence. Keep raw data, decisions, votes, reviewer aliases and downloads in a private directory. Publication requires separate model QA and a human batch decision.
@@ -230,6 +245,31 @@ bun run bench:growth 116700
 ```
 
 The last command is an offline simulation with three shared assets, a synthetic clock and mock providers. It verifies duplicate handling, cache reuse, expiry, throughput and provisional export consistency. It never changes public scores. Run it separately from short CI checks. Verify both production aliases against the release files, the queue status, the extension ZIP and the paid stream's standby state. Revert a bad batch via the manifest and regenerate all outputs.
+
+### Separate author approvals
+
+When one disputed source would delay unrelated authors, prepare a private JSON list naming the three original files for each panel. Include all applicable, non-overlapping exports from the same inbox. Paths are relative to the list. Keep the original reports unchanged.
+
+```json
+[
+  {"export":"round1/review.jsonl","decisions":"round1/decisions-qa.json","panel":"round1/qa-report.json"},
+  {"export":"round2/review.jsonl","decisions":"round2/decisions-qa.json","panel":"round2/qa-report.json"}
+]
+```
+
+```sh
+bun --no-env-file run review:authors audit data/inputs.json data/author-review
+```
+
+Open the private `index.html` inside that new directory. Each account receives one packet across the specified parent panels. Every proposed inclusion, exclusion and same-day alternative requires human review, including misses. Work in publication order and apply the same source rules as the batch workflow. A blocked author stays in `index.json` with a reason. The HTML contains only reviewable links and hold labels. Never approve a disputed packet. If a decision changes, repeat the affected QA and regenerate the forms. Do not delete individual rows or leave out a relevant parent to clear a hold.
+
+Use Download progress before closing. For a reviewed account only, the reviewer enters their alias, confirms the declaration and downloads a separate approval. Each record binds the whole author packet, relevant original sheets, reports and replay evidence. A batch approval and an author approval are distinct. Never stage both for the same posts.
+
+To combine signed accounts, list their private approval file paths in a JSON array in `data/approvals.json`. The stage command rechecks all requested authors together against the original inbox and current public sample. Any invalid declaration or changed submission stops the entire requested release. Other authors can be staged separately with their own approvals. Only the resulting sanitized batch follows the manifest process above.
+
+```sh
+bun --no-env-file run review:authors stage data/inputs.json data/approvals.json data/approved.json
+```
 
 ## Weekly scorecard
 

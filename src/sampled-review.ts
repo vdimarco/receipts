@@ -15,8 +15,8 @@ export type ProofPost = { url: string; current: boolean; earlierOutsideSet: bool
 // Words that make a reported level approximate, conditional or forward-looking.
 const HEDGE = /\b(around|about|near(?:ly)?|roughly|approx\w*|almost|nears|nearing|toward|towards|could|would|will|might|may|if|when|until|unless|target|predict\w*|forecast\w*|expect\w*|soon|next)\b|~|≈|\?/i;
 // Context that implies its own unchecked number even when the number is not written as money.
-const EXTRA = /\b(liquidat\w*|candles?|wiped)\b/i;
-const FIGURE = /\$?\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(k|K|thousand|m|M|mn|million|b|B|bn|billion|t|T|trillion)?(?![A-Za-z])\s?(%)?/g;
+const EXTRA = /\b(liquidat\w*|candles?|wiped|portfolio|asset rankings?|ranked #?\d+)\b/i;
+const FIGURE = /\$?\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(k|thousand|m|mn|million|b|bn|billion|t|trillion)?(?![A-Za-z])\s?(%)?/gi;
 const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, mn: 1e6, million: 1e6,
   b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, trillion: 1e12 };
 

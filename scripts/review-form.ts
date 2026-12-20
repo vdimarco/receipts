@@ -15,7 +15,7 @@ type Rows = Parameters<typeof reviewSheet>[0];
 const iso = (s: string) => typeof s === "string" && Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s;
 
 export function reviewForm(rows: Rows, reserved: Set<string>, proof?: ReviewProof,
-                           audit?: { batch:string; proposed:number; excluded:number }) {
+                           audit?: { batch:string; proposed:number; excluded:number; author?: string }) {
   const results = rows.filter(r => r.outcome === "review");
   const decisions = reviewSheet(results, reserved);
   if (!decisions.length) throw new Error("No review candidates in this export.");

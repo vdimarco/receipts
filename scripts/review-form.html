@@ -163,7 +163,7 @@
   if (audit) {
     document.title = "Private batch approval · Receipts";
     $("batch").hidden = false;
-    $("batchTitle").textContent = "Human review · " + count + " to check · " +
+    $("batchTitle").textContent = (audit.author ? "@" + audit.author + " only" : "Human review") + " · " + count + " to check · " +
       audit.proposed + " proposed for publication · " + audit.excluded + " excluded";
   }
   const byDay = new Map();
@@ -387,8 +387,9 @@
     dirty = false;
     notice("Download requested. Verify your private copy before closing this tab.");
   };
+  const auditSuffix = audit?.author ? "-" + audit.author + "-" + audit.batch.slice(0, 10) + ".json" : ".json";
   $("save").onclick = () => download(audit ? { batch:audit.batch, progress:decisions } : decisions,
-    audit ? "audit-progress.json" : decisions.some(pending) ? "review-progress.json" : "review.json");
+    audit ? "audit-progress" + auditSuffix : decisions.some(pending) ? "review-progress.json" : "review.json");
   function canApprove() {
     return audit && !decisions.some(pending) && decisions.some(d => d.decision === "include") &&
       $("attest").checked && /^[a-zA-Z0-9_.-]{2,48}$/.test($("reviewer").value.trim());
@@ -397,7 +398,7 @@
   $("approve").onclick = () => {
     if (!canApprove()) return;
     download({ type:"receipts-human-review-v1", batch:audit.batch, reviewer:$("reviewer").value.trim(),
-      approved:true, approvedAt:new Date().toISOString(), decisions }, "human-approval.json");
+      approved:true, approvedAt:new Date().toISOString(), decisions }, "human-approval" + auditSuffix);
   };
   $("resume").onclick = () => $("resumeFile").click();
   $("resumeFile").onchange = async event => {
