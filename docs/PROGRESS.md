@@ -43,6 +43,12 @@ The separate manual screen selected 12 public links before market comparison. Tw
 
 With prior intake files supplied, the offline shortlist returned two leads instead of five. Both had already been set aside in earlier research. Including those earlier referral lists left zero. Further growth needs new original sources, especially separate dates from authors near ten, and independent review. Rerunning the same archive will not close the gap.
 
+### Contribution replay
+
+With submissions disabled, the web preview replayed 281 links already in the desktop inbox against the December 20 public snapshot. It removed 142 IDs already recorded and one other link on an occupied author-day. The remaining 138 included all 16 reports currently available for review. This measures repeat submissions against today's ledger. It cannot predict yield from new sources or the cost of checking them for the first time. The replay made no submissions and added no checks.
+
+The account form matched all 13 date windows for each of the six priority accounts and one 15-character handle. The Chrome and web queries now include all ten assets supported by the review worker. No automated search ran. Search coverage and approval rates for new contributors are still unknown.
+
 ## Published community batches
 
 | Batch | Reviewed | Published | Held or excluded | Accounts |

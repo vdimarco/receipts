@@ -145,6 +145,71 @@
     return data;
   }
 
+  // The public snapshot carries no contributor or private inbox data. Edits and
+  // AI-only additions still reserve their IDs and dates even when they do not
+  // count toward the next rank.
+  const snapshot = window.receiptsArchiveIndex;
+  const reserved = new Set(snapshot?.ids);
+  const dates = new Map(snapshot?.days);
+  const progress = new Map(snapshot?.counts);
+  const day = 86400000;
+  const isoDay = ms => new Date(ms).toISOString().slice(0,10);
+  const postTime = id => Number((BigInt(id) >> 22n) + 1288834974657n);
+  const params = new URLSearchParams(location.hash.slice(1));
+  const selected = params.has("batch") ? params.get("account") : null;
+  const account = selected && /^[a-z0-9_]{1,15}$/i.test(selected) &&
+    !/^(i|home|search|explore)$/i.test(selected) ? selected : null;
+  function exclude(handle, id, now) {
+    const ms = postTime(id);
+    if (ms > now || /^(i|home|search|explore)$/i.test(handle)) return "invalid";
+    if (ms < now - 364 * day) return "old";
+    if (reserved.has(id)) return "known";
+    if (dates.get(handle.toLowerCase())?.includes(isoDay(ms))) return "covered";
+  }
+  function collection(name) {
+    const key = name.toLowerCase(), checked = progress.get(key) ?? 0, gap = snapshot.minimum - checked;
+    $("general").hidden = true;
+    $("collection").hidden = false;
+    $("batch").setAttribute("aria-labelledby", "account-title");
+    $("byline").textContent = "@" + name;
+    const count = progress.has(key) ? checked + (checked === 1 ? " eligible check" : " eligible checks") : "New to this sample";
+    $("account-gap").replaceChildren(node("strong", count),
+      node("span", gap > 0 ? gap + " more to reach " + snapshot.minimum : "Growth threshold reached"));
+    $("batch-input").placeholder = "Paste @" + name + " links, one per line";
+    const period = $("period"), today = Math.floor(Date.now() / day) * day;
+    const dateLabel = new Intl.DateTimeFormat("en-GB", { day:"numeric", month:"short", year:"numeric", timeZone:"UTC" });
+    // Match the 13 four-week periods in Radar. X's until date is exclusive.
+    for (let n = 0; n < 13; n++) {
+      const end = today - n * 28 * day;
+      period.add(new Option(dateLabel.formatRange(end - 28 * day, end - day), String(n)));
+    }
+    function showPeriod() {
+      const end = today - Number(period.value) * 28 * day;
+      const since = isoDay(end - 28 * day), until = isoDay(end);
+      const query = "from:" + name + " (BTC OR ETH OR SOL OR XRP OR BNB OR DOGE OR $HYPE OR SUI OR $LINK OR AVAX OR Bitcoin OR Ethereum OR Solana OR Dogecoin OR Chainlink OR Avalanche)" +
+        " since:" + since + " until:" + until + " -filter:retweets";
+      $("find-posts").href = "https://x.com/search?q=" + encodeURIComponent(query) + "&f=live";
+      const days = (dates.get(key) || []).filter(d => d >= since && d < until);
+      const occupied = $("occupied");
+      occupied.replaceChildren(days.length ? "Already checked on " : "No dates checked in this window.");
+      const short = new Intl.DateTimeFormat("en-GB", { day:"numeric", month:"short", timeZone:"UTC" });
+      days.sort().forEach((d,i) => {
+        const time = node("time", short.format(Date.parse(d)));
+        time.dateTime = d;
+        occupied.append(time, i + 1 === days.length ? "." : ", ");
+      });
+    }
+    period.onchange = showPeriod;
+    showPeriod();
+  }
+  if (account && snapshot) collection(account);
+  if (selected && !account) {
+    const reset = node("a", "Invalid handle. Start a new batch →", "batch-jump");
+    reset.href = "live.html#batch";
+    $("general").replaceChildren(reset);
+    $("batch-entry").hidden = true;
+  }
+
   // A private check never opts the visitor into sharing. Render the actual
   // canonical link before confirmation, dropping tracking and share parameters.
   const share = $("share"), send = $("send");
@@ -157,8 +222,12 @@
     share.open = false;
     share.hidden = !url;
     $("share-url").href = $("share-url").textContent = url;
-    $("sent").textContent = "";
-    send.hidden = false;
+    const reason = url && exclude(match[1], match[2], Date.now());
+    $("sent").textContent = !snapshot ? "Couldn’t load the public index. Reload before contributing."
+      : reason === "covered" ? "A post by this author already covers this UTC date."
+      : reason === "known" ? "This post is already in the public records."
+      : reason ? "Contributions need a public post from the last 364 days." : "";
+    send.hidden = !snapshot || Boolean(reason);
     send.disabled = sending;
   }
   function clearPreview() {
@@ -196,6 +265,8 @@
   // Keep only post URLs. Drop every attribution when the same ID has two handles.
   const batchSize = 25, maxBytes = 2_000_000;
   function parseBatch(raw) {
+    if (!snapshot) throw new Error("Couldn’t load the public index. Reload before contributing.");
+    if (selected && !account) throw new Error("Invalid account. Open the general contribution form to start again.");
     if (new Blob([raw]).size > maxBytes) throw new Error("Choose a file or list up to 2 MB.");
     const input = raw.trim();
     let values;
@@ -212,9 +283,9 @@
         /^https:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/(\w{1,15})\/status\/([1-9]\d{14,19})\/?(?:[?#]\S*)?$/i.exec(rawUrl.trim());
       if (!match || /^(i|home|search|explore)$/i.test(match[1])) { invalid++; continue; }
       const [, handle, id] = match;
-      const time = Number((BigInt(id) >> 22n) + 1288834974657n);
+      const time = postTime(id);
       if (time > now) { invalid++; continue; }
-      if (time < now - 364 * 86400000) { older++; continue; }
+      if (time < now - 364 * day) { older++; continue; }
       const url = "https://x.com/" + handle + "/status/" + id;
       if (!byId.has(id)) byId.set(id, url);
       else if (byId.get(id) && byId.get(id).toLowerCase() !== url.toLowerCase()) {
@@ -222,10 +293,28 @@
         conflicts++;
       } else repeated++;
     }
-    const urls = [...byId.values()].filter(Boolean);
+    // Resolve conflicting attribution before applying account filters. Keep
+    // the ordinary batch route open to same-day alternatives for review.
+    const urls = [], first = new Map();
+    let known = 0, covered = 0, other = 0, later = 0;
+    for (const [id, url] of byId) {
+      if (!url) continue;
+      const handle = url.split("/")[3];
+      const reason = exclude(handle, id, now);
+      if (reason === "known") { known++; continue; }
+      if (reason === "covered") { covered++; continue; }
+      if (!account) { urls.push(url); continue; }
+      if (handle.toLowerCase() !== account.toLowerCase()) { other++; continue; }
+      const date = isoDay(postTime(id)), prev = first.get(date);
+      if (prev) later++;
+      if (!prev || BigInt(id) < BigInt(prev.id)) first.set(date, {id, url});
+    }
+    for (const date of [...first.keys()].sort()) urls.push(first.get(date).url);
     const skipped = [invalid && invalid + " invalid or profile " + (invalid === 1 ? "link" : "links"),
       older && older + " too old", repeated && repeated + (repeated === 1 ? " duplicate" : " duplicates"),
-      conflicts && conflicts + (conflicts === 1 ? " conflicting post ID" : " conflicting post IDs")].filter(Boolean);
+      conflicts && conflicts + (conflicts === 1 ? " conflicting post ID" : " conflicting post IDs"),
+      known && known + " already recorded", covered && covered + " on dates already checked",
+      other && other + " from other accounts", later && later + " later on the same day"].filter(Boolean);
     const note = skipped.length ? "Skipped " + skipped.join(", ") + "." : "";
     if (!urls.length) throw new Error("No eligible links. " + note + " Use public X post URLs from the last 364 days.");
     return { urls, note };
@@ -264,6 +353,9 @@
       const a = link(post.url, post.url);
       const [profile, id] = post.url.split("/status/");
       a.replaceChildren(profile, node("wbr"), "/status/" + id + " ↗");
+      const when = node("time", isoDay(postTime(id)) + " UTC");
+      when.dateTime = isoDay(postTime(id));
+      a.prepend(when);
       row.append(input, a);
       items.append(row);
     }
@@ -467,12 +559,12 @@
   }
   document.addEventListener("visibilitychange", refresh);
   // A Radar link fills in the field locally. Only a submit sends it to the checker.
-  const params = new URLSearchParams(location.hash.slice(1));
   const prefill = params.get("contribute") || params.get("post");
   if (params.has("batch")) {
     const raw = params.get("batch");
     if (raw) {
-      history.replaceState(null, "", location.pathname + location.search);
+      history.replaceState(null, "", location.pathname + location.search +
+        (account ? "#batch&account=" + encodeURIComponent(account) : ""));
       previewBatch(raw, false);
     }
     // Avoid shifting the contribution form when a saved replay would load above it.
@@ -485,7 +577,8 @@
     updateShare();
     if (params.has("contribute")) {
       share.open = true;
-      notice.textContent = "Confirm the link below to contribute it. Checking it is optional.";
+      notice.textContent = send.hidden ? "You can still check this post privately." :
+        "Confirm the link below to contribute it. Checking it is optional.";
     }
     const label = node("div", "Radar discovery", "byline preview");
     label.append(link("@" + prefill.split("/")[3], prefill));
@@ -496,6 +589,9 @@
     history.replaceState(null, "", location.pathname + location.search);
   } else run(null, true);
   // Opening another batch address in this tab changes only the hash, so load it afresh.
-  addEventListener("hashchange", () => { if (location.hash.startsWith("#batch=")) location.reload(); });
+  addEventListener("hashchange", () => {
+    if (location.hash.startsWith("#batch=") || location.hash.startsWith("#batch&account=") ||
+        (selected && location.hash === "#batch")) location.reload();
+  });
   refresh();
 })();

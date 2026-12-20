@@ -181,7 +181,9 @@
       }
       if (!historical) {
         const add = el("a", "Contribute posts");
-        add.href = "live.html#batch";
+        add.href = (location.protocol === "file:" ? "https://receipts-blush.vercel.app/" : "") +
+          "live.html#batch&account=" + encodeURIComponent(a.handle);
+        add.setAttribute("aria-label", "Contribute posts by @" + a.handle);
         actions.append(add);
       }
       cell.append(actions);

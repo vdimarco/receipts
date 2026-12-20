@@ -125,7 +125,7 @@
     const authors = block.map(a => "from:" + a.handle).join(" OR ");
     return {
       first: start + 1, last: start + block.length, since: date(end - 28), through: date(end - 1),
-      query: "(" + authors + ") (BTC OR ETH OR SOL OR XRP OR BNB OR Bitcoin OR Ethereum OR Solana)" +
+      query: "(" + authors + ") (BTC OR ETH OR SOL OR XRP OR BNB OR DOGE OR $HYPE OR SUI OR $LINK OR AVAX OR Bitcoin OR Ethereum OR Solana OR Dogecoin OR Chainlink OR Avalanche)" +
         " since:" + date(end - 28) + " until:" + date(end) + " -filter:retweets",
     };
   }

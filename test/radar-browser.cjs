@@ -79,8 +79,8 @@ async function testRadar() {
     const card = (h, post) => '<div><div><a href="/' + h + '">@' + h + '</a></div>' +
       '<p>$BTC at $40,000 <a href="' + post + '">Now</a></p></div>';
     await feed.route("**/*", route => route.fulfill({ contentType: "text/html", body:
-      '<!doctype html><main>' + card(tracked.handle, a) + card(ranked, url(ranked, "1800000000000000003")) +
-      card("otherlead", other) + card("unseen", url("unseen", duplicate)) +
+      '<!doctype html><main>' + card(tracked.handle, a).replace("$BTC", "SUI") + card(ranked, url(ranked, "1800000000000000003")) +
+      card("otherlead", other).replace("$BTC", "AVAX") + card("unseen", url("unseen", duplicate)) +
       '<div data-testid="quoteTweet">' + card("quoted", url("quoted", "1800000000000000005")) + '</div></main>' }));
     await feed.goto("https://x.com/i/radar/123");
     await feed.bringToFront();
@@ -139,7 +139,7 @@ async function testRadar() {
       const { pathname, search } = new URL(req.url());
       assert.equal(req.method(), "GET");
       assert.equal(search, "");
-      assert.match(pathname, /^\/(?:live\.html|live(?:-config)?\.js|(?:live|site)\.css|brand\.svg|(?:inter|space-grotesk)\.woff2|media\/paper\.webp)$/);
+      assert.match(pathname, /^\/(?:live\.html|live(?:-config)?\.js|archive-index\.js|(?:live|site)\.css|brand\.svg|(?:inter|space-grotesk)\.woff2|media\/paper\.webp)$/);
       return route.fulfill({ path: "site" + pathname });
     });
     await browser.route("https://receipts-audit-production.up.railway.app/**", route => {

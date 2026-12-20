@@ -1,21 +1,38 @@
 // Run with node test/live-contribute-browser.cjs. Serve only local assets and
 // scripted API responses, including the hosted site's cross-origin preflight.
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
 const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
 
 const site = "https://receipts-blush.vercel.app";
 const api = "https://receipts-audit-production.up.railway.app";
-const assets = new Set(["live.html", "live-config.js", "live.js", "live.css", "site.css", "brand.svg",
+const assets = new Set(["live.html", "live-config.js", "live.js", "archive-index.js", "live.css", "site.css", "brand.svg",
   "inter.woff2", "space-grotesk.woff2", "media/paper.webp"]);
 const cors = { "Access-Control-Allow-Origin": site, "Access-Control-Allow-Headers": "Content-Type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
-const original = "https://x.com/Test_News/status/1800000000000000001";
-const second = "https://x.com/LongAuthorName2/status/1800000000000000002";
+const day = 86400000;
+const recent = Math.floor(Date.now() / day) * day - day / 2;
+const post = (index, handle = "Test_News", time = recent) => "https://x.com/" + handle + "/status/" +
+  (((BigInt(time) - 1288834974657n) << 22n) + BigInt(index));
+const original = post(101), second = post(102, "LongAuthorName2");
+const stale = "https://x.com/Test_News/status/1800000000000000001";
 const timestamp = "2026-12-15T20:00:00.000Z";
 const record = { postedAt: timestamp, checkedAt: timestamp, held: 0, off: 0, opinion: 0, unknown: 1, evidence: [] };
 
 async function testContributions() {
+  // Keep the served index intact except for one scoped fixture. An occupied
+  // date and a reserved ID on a different date test independent exclusions.
+  const index = JSON.parse(readFileSync("site/archive-index.js", "utf8").split(" = ")[1].trim().slice(0, -1));
+  const account = "carlmoon";
+  const utc = time => new Date(time).toISOString().slice(0, 10);
+  const dates = new Map(index.days).get(account);
+  const [knownAt, occupiedAt, ...available] = Array.from({ length: 64 }, (_, i) => recent - i * day)
+    .filter(time => !dates.includes(utc(time)));
+  const known = post(103, account, knownAt);
+  index.ids.push(known.split("/").pop());
+  dates.push(utc(occupiedAt));
+  index.counts.find(([handle]) => handle === account)[1] = 8;
   const browser = await chromium.launch({ channel: "chromium" });
   try {
     const page = await browser.newPage({ viewport: { width: 320, height: 780 }, reducedMotion: "reduce" });
@@ -30,6 +47,8 @@ async function testContributions() {
       const { origin, pathname, search } = new URL(request.url());
       const file = pathname.slice(1);
       if (origin === site && !search && request.method() === "GET" && assets.has(file)) {
+        if (file === "archive-index.js") return route.fulfill({ contentType: "text/javascript",
+          body: "globalThis.receiptsArchiveIndex = " + JSON.stringify(index) + ";" });
         return route.fulfill({ path: "site/" + file });
       }
       if (origin === api && !search) {
@@ -69,8 +88,9 @@ async function testContributions() {
         path: process.env.RECEIPTS_SHOTS + "/" + name + ".png" });
     };
     const share = page.locator("#share"), send = page.locator("#send"), input = page.locator("#url");
-    await open("post", original);
-    assert.equal(await input.inputValue(), original);
+    // The contribution window must not restrict a private check.
+    await open("post", stale);
+    assert.equal(await input.inputValue(), stale);
     assert.equal(await share.getAttribute("open"), null);
     assert.deepEqual(writes, []);
     await input.press("Enter");
@@ -80,7 +100,16 @@ async function testContributions() {
     await page.locator("#text").fill("$BTC at $48,000");
     await page.locator("#check").click();
     await page.locator("#result .byline").filter({ hasText: "Pasted claim" }).waitFor();
-    assert.deepEqual(writes, [["/api/check", { url: original }], ["/api/check", { text: "$BTC at $48,000" }]]);
+    assert.deepEqual(writes, [["/api/check", { url: stale }], ["/api/check", { text: "$BTC at $48,000" }]]);
+
+    await open("contribute", stale);
+    assert(await send.isHidden());
+    assert.match(await share.innerText(), /364 days/);
+    await open("contribute", known);
+    assert(await send.isHidden());
+    await open("contribute", post(104, account.toUpperCase(), occupiedAt));
+    assert(await send.isHidden());
+    assert.equal(writes.length, 2);
 
     await open("contribute", original);
     assert.equal(page.url(), site + "/live.html");
@@ -96,7 +125,7 @@ async function testContributions() {
     assert(await share.isHidden());
     await input.fill(second.replace("x.com", "www.twitter.com") + "/?s=20#tracking");
     assert.equal(await share.getAttribute("open"), null);
-    assert(!(await page.locator("#result").innerText()).includes("1800000000000000001"));
+    assert(!(await page.locator("#result").innerText()).includes(original.split("/").pop()));
     assert.equal(await page.locator("#result a").count(), 0);
     assert.doesNotMatch(await page.locator("#notice").innerText(), /Confirm the link/);
     await share.locator("summary").click();
@@ -118,14 +147,13 @@ async function testContributions() {
     await send.click();
     await page.locator("#sent").filter({ hasText: "Received for review" }).waitFor();
     assert.deepEqual(writes[4], ["/api/contribute", { url: original }]);
-    assert.doesNotMatch(await page.locator("#result").innerText(), /Ready to review|1800000000000000001/);
+    assert.doesNotMatch(await page.locator("#result").innerText(), /Ready to review/);
+    assert(!(await page.locator("#result").innerText()).includes(original.split("/").pop()));
     assert.doesNotMatch(await page.locator("#notice").innerText(), /Confirm the link/);
     await open("contribute", "https://example.org/other");
     assert(await share.isHidden());
     assert.equal(await input.inputValue(), "");
 
-    const base = (BigInt(Date.now() - 86400000) - 1288834974657n) << 22n;
-    const post = (index, handle = "Test_News") => "https://x.com/" + handle + "/status/" + (base + BigInt(index));
     const first = post(1), next = post(2, "LongAuthorName2");
     const batch = page.locator("#batch-send"), message = page.locator("#batch-feedback");
     const rows = page.locator("#batch-list li"), draft = page.locator("#batch-input");
@@ -136,7 +164,7 @@ async function testContributions() {
     assert((await page.locator("#batch").boundingBox()).y < 100);
     assert(await draft.isVisible());
     await layout("batch-entry-mobile");
-    await open("batch", [first + "?s=20", post(1, "TEST_NEWS"), next, post(3), post(3, "another"), original,
+    await open("batch", [first + "?s=20", post(1, "TEST_NEWS"), next, post(3), post(3, "another"), stale,
       "https://x.com/onlyprofile", "https://x.com.example.com/injected", post(4, "home")].join("\n"));
     assert.equal(page.url(), site + "/live.html");
     assert.match(await page.title(), /Receipts/);
@@ -199,13 +227,86 @@ async function testContributions() {
     await message.filter({ hasText: "Received 1 link" }).waitFor();
     assert.deepEqual(writes.slice(7), [["/api/contribute/batch", { urls: many.slice(0, 25) }],
       ["/api/contribute/batch", { urls: many.slice(25) }]]);
+
+    const covered = post(104, account.toUpperCase(), occupiedAt);
+    const other = post(105, "OtherAccount", occupiedAt);
+    const originals = available.slice(0, 26).map((time, i) => post(200 + i, account, time));
+    const earliest = originals.at(-1);
+    const later = post(106, account, available[25] + 3600000);
+    const listed = () => page.locator("#batch-list a").evaluateAll(links => links.map(a => a.href));
+    // A changed byline cannot make a public ID new. A covered date remains
+    // open to other authors. Generic review retains same-day alternatives.
+    await open("batch", [known.replace(account, "OtherAccount"), covered, other, later, earliest].join("\n"));
+    assert.deepEqual((await listed()).sort(), [other, earliest, later].sort());
+    assert.equal(writes.length, 9);
+
+    await page.goto("about:blank");
+    await page.goto(site + "/live.html#batch&account=" + account);
+    await page.locator("#collection").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const period = page.locator("#period"), find = page.locator("#find-posts");
+    assert.equal(await period.locator("option").count(), 13);
+    const gap = await page.locator("#account-gap").innerText();
+    assert.match(gap, /\b8\b/);
+    assert.match(gap, /\b2\b/);
+    const search = async () => {
+      const url = new URL(await find.getAttribute("href"));
+      assert.equal(url.origin + url.pathname, "https://x.com/search");
+      const query = url.searchParams.get("q");
+      assert.match(query, /\bfrom:carlmoon\b/i);
+      const since = /\bsince:(\d{4}-\d{2}-\d{2})\b/.exec(query)?.[1];
+      const until = /\buntil:(\d{4}-\d{2}-\d{2})\b/.exec(query)?.[1];
+      assert.equal(Date.parse(until) - Date.parse(since), 28 * day);
+      return { since, until };
+    };
+    const latest = await search();
+    assert.equal(await page.locator('#occupied time[datetime="' + utc(occupiedAt) + '"]').count(), 1);
+    await period.selectOption({ index: 1 });
+    assert.equal((await search()).until, latest.since);
+    await period.selectOption({ index: 0 });
+    for (const [device, width, height] of [["desktop", 1366, 880], ["mobile", 320, 780]]) {
+      await page.setViewportSize({ width, height });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), device + " account panel overflows");
+      if (process.env.RECEIPTS_SHOTS) await page.locator("#batch").screenshot({
+        path: process.env.RECEIPTS_SHOTS + "/batch-account-" + device + ".png" });
+    }
+    // Put the later alternative first and its earlier original on the other
+    // side of the page boundary. Filter the entire list before selecting sets.
+    const conflict = post(107, account, available[26]);
+    await draft.fill([later, known, covered, other, conflict, conflict.replace(account, "OtherAccount"),
+      ...originals].join("\n"));
+    await page.locator("#batch-preview").click();
+    const firstSet = await listed();
+    assert.equal(firstSet.length, 25);
+    assert.equal(await rows.locator("input:checked").count(), 25);
+    await page.locator("#batch-next").click();
+    const lastSet = await listed();
+    assert.equal(lastSet.length, 1);
+    assert.equal(await rows.locator("input:checked").count(), 1);
+    assert.deepEqual(firstSet.concat(lastSet).sort(), originals.slice().sort());
+    assert.equal(writes.length, 9);
+    await batch.click();
+    await message.filter({ hasText: "Received 1 link" }).waitFor();
+    assert.deepEqual(writes.slice(9), [["/api/contribute/batch", { urls: lastSet }]]);
+
+    await page.goto(site + "/live.html#batch&account=NewSource_123");
+    await page.locator("#byline").filter({hasText:"@NewSource_123"}).waitFor();
+    assert.match(await page.innerText("#account-gap"), /New to this sample/);
+    await draft.fill([other,post(108, "newsource_123")].join("\n"));
+    await page.locator("#batch-preview").click();
+    assert.deepEqual(await listed(),[post(108,"newsource_123")]);
+    await page.goto(site + "/live.html#batch&account=bad%20until%3A2025");
+    await page.getByText(/Invalid handle/).waitFor();
+    assert(await find.isHidden());
+    assert(await draft.isHidden());
+    assert.equal(writes.length,10);
     await page.goto(pathToFileURL("site/live.html").href + "#contribute=" + encodeURIComponent(original));
     await page.getByText("Offline edition").waitFor();
     assert.equal(await send.count(), 0);
     assert(await page.locator("#batch").isHidden());
-    assert.equal(writes.length, 9);
+    assert.equal(writes.length, 10);
     assert.deepEqual(errors, []);
-    console.log("Private checks, opt-in batches, canonical URLs, Radar import, rate-limit retry and responsive layout passed.");
+    console.log("Private checks, targeted and generic opt-in batches, canonical URLs, Radar import, rate-limit retry and responsive layout passed.");
   } finally {
     await browser.close();
   }

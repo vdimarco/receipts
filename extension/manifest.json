@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Receipts",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Checks the numbers in crypto posts on X against CoinGecko data, and marks what holds up, what is off, and what can't be checked.",
   "permissions": ["storage"],
   "host_permissions": ["http://127.0.0.1:8787/*"],
