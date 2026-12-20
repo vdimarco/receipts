@@ -1,14 +1,20 @@
-import { knownVersions } from "../src/edit-histories.ts";
+import { originalProgress } from "../src/edit-histories.ts";
 import { expect, test } from "bun:test";
 import { roster } from "../scripts/live.ts";
 import { leaderboardSnapshot } from "../scripts/build-leaderboard.ts";
+import { auditPolicy, priorCommunity } from "../scripts/release.ts";
 import "../extension/radar-model.js";
 import "../extension/radar-roster.js";
+import "../site/archive-index.js";
 
 interface Lead { handle: string; id: string | null; url: string; seenAt: string }
 interface Profile { handle: string; checked: number; archive: number; followers?: number }
-interface Snapshot { minimum: number; accounts: Profile[]; ids: string[] }
+interface Snapshot { minimum: number; accounts: Profile[]; ids: string[]; days?: [string, string[]][] }
 declare const ReceiptsRadar: {
+  newDates(groups: { handle: string; posts: Lead[] }[], snapshot: Snapshot, now: number): {handle: string; posts: Lead[]}[];
+  searchPlan(groups: { handle: string }[], page: number, period: number, now: number): {
+    first: number; last: number; since: string; through: string; query: string;
+  };
   merge(previous: unknown[], urls: string[], roster: string[], nowIso: string, snapshot?: Snapshot, includeTracked?: boolean): Lead[];
   group(rows: Lead[]): Array<{ handle: string; posts: Lead[]; seenAt: string }>;
   lists(rows: Lead[], roster: string[], snapshot: Snapshot): {
@@ -18,18 +24,56 @@ declare const ReceiptsRadar: {
 };
 declare const receiptsRadarRoster: string[];
 declare const receiptsRadarSnapshot: Snapshot;
+declare const receiptsArchiveIndex: { ids: string[]; days: [string, string[]][] };
 const { merge, group, lists } = ReceiptsRadar;
 const first = "2026-12-14T20:00:00.000Z", last = "2026-12-15T20:00:00.000Z";
 const id = (n: number) => String(1800000000000000000n + BigInt(n));
 const url = (handle: string, n: number) => "https://x.com/" + handle + "/status/" + id(n);
 
-test("the bundled Radar exclusions match the current public watchlist exactly", () => {
+test("date view keeps the earliest ID per author per uncovered UTC day without deleting other links", () => {
+  const now = Date.parse("2026-12-20T00:00:00Z");
+  const post = (handle: string, age: number, n = 0) => {
+    const id = String(((BigInt(now - age) - 1288834974657n) << 22n) + BigInt(n));
+    return { handle, id, url: "https://x.com/" + handle + "/status/" + id, seenAt: new Date(now).toISOString() };
+  };
+  const day = 86400000;
+  const leads = [{ handle: "ABC", posts: [post("abc", 1), post("ABC", 0, 9), post("ABC", 0, 3),
+    post("ABC", day * 364 + 1), post("abc", -1), post("ABC", day * 364)] },
+    { handle: "other", posts: [post("other", 1, 5), post("other", 2000), post("other", day + 1)] },
+    { handle: "empty", posts: [] }];
+  const snapshot: Snapshot = { accounts: [], minimum: 10, ids: [], days: [["abc", ["2026-12-19"]]] };
+  const original = JSON.stringify(leads);
+  const fresh = ReceiptsRadar.newDates(leads, snapshot, now);
+  expect(fresh.map(a => a.posts.map(p => p.id))).toEqual([
+    [post("ABC", 0, 3).id, post("abc", day * 364).id],
+    [post("other", 2000).id, post("other", day + 1).id],
+  ]);
+  expect(JSON.stringify(leads)).toBe(original);
+});
+
+test("search suggestions partition accounts and 13 completed four-week periods without overlap", () => {
+  const groups = Array.from({ length: 538 }, (_, i) => ({ handle: "user" + i }));
+  const now = Date.parse("2026-12-20T08:35:00Z");
+  const plan = (page: number, period: number) => ReceiptsRadar.searchPlan(groups, page, period, now);
+  expect(plan(0, 0).since).toBe("2026-11-22");
+  expect(plan(0, 0).through).toBe("2026-12-19");
+  expect(plan(0, 12).since).toBe("2025-12-21");
+  for (let i = 1; i < 13; i++) expect(plan(0, i).query).toContain("until:" + plan(0, i - 1).since);
+  const authors = Array.from({ length: 108 }, (_, i) => plan(i, 0).query.match(/from:\w+/g)).flat();
+  expect(authors).toEqual(groups.map(a => "from:" + a.handle));
+  expect(plan(107, 0).last).toBe(538);
+});
+
+test("Radar reserves all published IDs and dates but measures progress on eligible originals", () => {
   expect(receiptsRadarRoster).toEqual(roster().map(h => h.toLowerCase()).sort());
   const { accounts, minimum } = leaderboardSnapshot();
+  const { reviewProgress } = auditPolicy(originalProgress(accounts), [], priorCommunity());
   expect(receiptsRadarSnapshot.minimum).toBe(minimum);
-  expect(receiptsRadarSnapshot.ids).toEqual([...new Set([...accounts.flatMap(a => a.evidence.map(p => p.key)), ...knownVersions.keys()])].sort());
+  expect(receiptsRadarSnapshot.days).toEqual(receiptsArchiveIndex.days);
+  expect(receiptsRadarSnapshot.ids).toEqual(receiptsArchiveIndex.ids);
   expect(receiptsRadarSnapshot.accounts).toEqual(accounts.map(a => ({
-    handle: a.handle, checked: a.checked, archive: a.evidence.filter(p => p.archiveKind && (p.held || p.off)).length,
+    handle: a.handle, checked: reviewProgress.get(a.handle.toLowerCase())!,
+    archive: a.evidence.filter(p => p.archiveKind && (p.held || p.off)).length,
     ...(a.reach && { followers: a.reach.followers }),
   })));
   expect(merge([], [url("Saylor", 0), url("Cz_Binance", 1)], receiptsRadarRoster, first)).toEqual([]);

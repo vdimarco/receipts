@@ -1,6 +1,7 @@
 import { knownVersions } from "../src/edit-histories.ts";
 import { ContributionInbox, inboxPath, INTAKE_SOURCES, validIntakeSource } from "../src/contributions.ts";
 import { loadMarkets } from "./review-markets.ts";
+import { coveredDates, eligibleProgress } from "./release.ts";
 import { ReviewQueue } from "../src/review.ts";
 import { leaderboardSnapshot } from "./build-leaderboard.ts";
 import { readFileSync } from "node:fs";
@@ -15,11 +16,12 @@ export function openReview(path: string, signal: AbortSignal) {
   }
   const forecasts = JSON.parse(readFileSync("examples/forecast-observations.json", "utf8"));
   for (const row of forecasts.checks) published.add(row.id);
-  const progress = new Map(accounts.map(a => [a.handle.toLowerCase(), a.checked]));
+  const progress = eligibleProgress(accounts);
+  const publishedDays = new Map(coveredDates(accounts).map(([handle, dates]) => [handle, new Set(dates)]));
   // Binance's free minute archive settles clear price claims without a chart
   // request. RECEIPTS_BINANCE_ARCHIVE=off restores the CoinGecko-only path.
   const binance = process.env.RECEIPTS_BINANCE_ARCHIVE !== "off";
-  return new ReviewQueue({ path, signal, published, progress, library: loadMarkets(path), binance });
+  return new ReviewQueue({ path, signal, published, progress, publishedDays, library: loadMarkets(path), binance });
 }
 
 export function importLinks(contents: string) {
@@ -68,8 +70,9 @@ if (import.meta.main) {
   const [action, input, source, ...extra] = Bun.argv.slice(2);
   const path = inboxPath(process.env);
   if (!path || extra.length || (action === "import" ? !input || (source !== undefined && !validIntakeSource(source)) :
+      action === "reconsider" ? !input || source !== undefined :
       input !== undefined || !["run", "status", "export"].includes(action))) {
-    throw new Error("Usage: bun run review import public-links.txt [" + INTAKE_SOURCES.join("|") + "] | run | status | export");
+    throw new Error("Usage: bun run review import public-links.txt [" + INTAKE_SOURCES.join("|") + "] | reconsider original-links.txt | run | status | export");
   }
   const inbox = new ContributionInbox(path);
   try {
@@ -79,7 +82,12 @@ if (import.meta.main) {
     } else {
       const queue = openReview(path, new AbortController().signal);
       try {
-        if (action === "run") console.log(await queue.run());
+        if (action === "reconsider") {
+          const urls = readFileSync(input!, "utf8").trim().split(/\s+/);
+          const result = await queue.run(urls);
+          if (!result) throw new Error("The worker is already running.");
+          console.log(JSON.stringify({ requested: urls.length, ...result, ...queue.passMetrics }));
+        } else if (action === "run") console.log(await queue.run());
         else if (action === "status") console.log(JSON.stringify({ ...queue.counts(), quarantined: inbox.quarantined() }));
         else for (const row of queue.results()) console.log(JSON.stringify(row));
       } finally { queue.close(); }

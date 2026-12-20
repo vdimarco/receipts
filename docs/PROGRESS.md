@@ -29,6 +29,8 @@ All 142 December 18 additions came from AI-only review. They cover 67 authors an
 
 Four intake runs processed 18 more public links, including ten from publisher articles linking back to the source. Twelve posts across nine authors produced 13 provisional comparisons against matching original market digests, including four misses. Six links were unscored. No new rank or publication resulted. The hourly logs also show gaps of about 32.5 and 9 hours between local runs. A later hosted check cannot prove continuous local coverage.
 
+A second check recovered two previously unscored reports after a narrow parser correction for reaction emojis. Both readings reused archived charts. Replaying all 777 unchecked public IDs produced identical classifications to the previous screen. Seven additional publisher referrals produced four provisional checks, two unscored entries and one awaiting retry at the time of the pass. All six new comparisons reproduced from the original responses. Four were threshold claims within the margin with no confirmed crossing. All 18 proposals from these two December 20 rounds need a person to check them. This is a pipeline count, with zero additional approvals.
+
 ## Published community batches
 
 | Batch | Reviewed | Published | Held or excluded | Accounts |
@@ -74,11 +76,11 @@ Objections vary between runs. Two of the three models objected to [JoelBomgar](h
 
 ## Nearest ranks
 
-Ten accounts have 5 to 9 checked posts. carlmoon, MasterCryptoHq and CryptoSavingExp each need two more distinct checked posts to rank. The [coverage page](https://receipts-blush.vercel.app/grow.html) lists them. The 100-rank milestone needs about 367 more checked posts from existing authors.
+Seven accounts have five to nine eligible originals. @carlmoon and @MasterCryptoHq each need two more. @CryptoSavingExp and @MacroEdgeRes each need four. The [coverage page](https://receipts-blush.vercel.app/grow.html) lists the gaps. Reaching 50 requires at least 22 more checks on the right accounts. Reaching 100 requires at least 393, or 440 when excluding saved-handle attributions.
 
 ## Limitations
 
-- Supply is the constraint. Review, staging, publication and deployment now take minutes per batch, while the free link sources produce a few posts an hour at most.
+- Independent human review and eligible new links both limit growth. Human approval throughput has yet to be measured.
 - The largest free source is contributor X archives, scanned on the author's own device through the [archive page](https://receipts-blush.vercel.app/archive.html). It needs authors to opt in. No such export has arrived yet.
 - The free CoinGecko worker creates 12 new charts an hour. A large export would wait on it. Binance's public minute archive can now settle clear spot-price claims without one (see [COVERAGE.md](COVERAGE.md)), but no published post has used it yet. Its ±2% allowance for the gap between USDT and USD prices is an assumption, not a measured bound.
 - Paid X search would remove the supply limit but breaks the no-paid-spend rule, so it is not used.

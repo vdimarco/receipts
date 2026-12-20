@@ -92,6 +92,7 @@ export function archivedComparison(library: MarketLibrary, claim: AssetClaim, da
 type Options = {
   library?: MarketLibrary;
   path: string; signal: AbortSignal; published: Set<string>; progress: Map<string, number>;
+  publishedDays?: ReadonlyMap<string, ReadonlySet<string>>;
   deps?: Deps; read?: typeof publicPost;
   /** Try Binance's public minute archive for price claims before spending a CoinGecko chart. */
   binance?: boolean;
@@ -106,7 +107,7 @@ type Suggestion = {
 
 // Input order is received time then status ID. Keep that order for the oldest
 // slots and use it to break ties between authors with equal progress.
-function selectBatch(rows: Suggestion[], progress: Map<string, number>) {
+function selectBatch(rows: Suggestion[], progress: Map<string, number>, publishedDays: Options["publishedDays"]) {
   const authors = new Map<string, Suggestion[]>();
   const ranked = rows.map(row => {
     const handle = row.handle.toLowerCase();
@@ -130,9 +131,10 @@ function selectBatch(rows: Suggestion[], progress: Map<string, number>) {
     if (needed <= 0 || group.length < Math.max(needed, 2)) continue;
     const first = new Map<string, Suggestion>();
     for (const row of group) {
-      const key = handle + "/" + postedFromId(row.id)!.slice(0, 10);
+      const date = postedFromId(row.id)!.slice(0, 10);
+      const key = handle + "/" + date;
       dayKey.set(row, key);
-      if (row.checked !== null) continue;
+      if (row.checked !== null || publishedDays?.get(handle)?.has(date)) continue;
       const prior = first.get(key);
       if (!prior || BigInt(row.id) < BigInt(prior.id)) first.set(key, row);
     }
@@ -245,7 +247,10 @@ export class ReviewQueue {
     }));
   }
 
-  async run() {
+  // Explicit, operator-only recovery after a parser improvement. Reuse
+  // the normal lease and rolling budgets, without editing the intake date,
+  // re-enrolling withdrawals, or reopening any existing market comparison.
+  async run(onlyUnscored?: readonly string[]) {
     if (this.running) return;
     // A CLI pass can overlap the hosted timer. Never read a batch twice
     // concurrently. A crash releases the lease before the next hourly pass.
@@ -255,18 +260,38 @@ export class ReviewQueue {
       .run(owner, now + 30 * 60_000, now);
     if (!lease.changes) return;
     this.running = true;
-    try { return await this.batch(); }
+    try { return await this.batch(onlyUnscored); }
     finally {
       this.running = false;
       this.db.query("DELETE FROM review_lease WHERE owner=?").run(owner);
     }
   }
 
-  private async batch() {
+  private reconsider(urls: readonly string[], now: number) {
+    if (!Array.isArray(urls) || !urls.length || urls.length > 25)
+      throw new Error("Reconsider 1 to 25 distinct original links at a time.");
+    const found = this.db.query<Suggestion, [string, string, number]>(`SELECT s.id,s.handle,s.received,p.outcome,p.checked,p.attempts
+      FROM suggestions s JOIN preflight p ON p.id=s.id AND p.received=s.received
+      WHERE s.id=? AND s.handle=? COLLATE NOCASE AND s.received>?
+        AND p.attempts=1 AND p.outcome='unscored' AND p.evidence='[]'`);
+    const seen = new Set<string>();
+    return urls.map(url => {
+      const m = typeof url === "string" && /^https:\/\/x\.com\/(\w{1,15})\/status\/([1-9]\d{14,19})$/.exec(url);
+      const row = m && found.get(m[2], m[1], now - 30 * day);
+      if (!row || seen.has(row.id) || this.opts.published.has(row.id) ||
+          !(Date.parse(postedFromId(row.id)!) >= now - 364 * day))
+        throw new Error("Require distinct, active, once-unscored X links with their original authors.");
+      seen.add(row.id);
+      return row;
+    });
+  }
+
+  private async batch(onlyUnscored?: readonly string[]) {
     const { signal, progress, deps = realDeps, read = publicPost } = this.opts;
     const now = deps.now().getTime();
     this.cache.expire(now);
-    const incoming = selectBatch(this.inspect(now).candidates, progress);
+    const rows = onlyUnscored ? this.reconsider(onlyUnscored, now) : this.inspect(now).candidates;
+    const incoming = selectBatch(rows, progress, this.opts.publishedDays);
     const sleep = (ms: number) => deps.sleep !== realDeps.sleep ? deps.sleep(ms)
       : delay(ms, undefined, { signal }).catch(e => { if (!signal.aborted) throw e; });
     // Reserve at dispatch, not at the beginning of a possibly long pass. A
@@ -285,6 +310,11 @@ export class ReviewQueue {
       SELECT id,received,1,?,?,? FROM suggestions WHERE id=? AND received=? AND handle=?
       ON CONFLICT(id) DO UPDATE SET attempts=attempts+1,checked=excluded.checked,
         outcome=excluded.outcome,evidence=excluded.evidence`);
+    // A failed recheck stays unscored. Never replace another pass's newer
+    // proof, even if the lease expired during a slow provider response.
+    const revise = this.db.query(`UPDATE preflight SET attempts=attempts+1,checked=?,outcome=?,evidence=?
+      WHERE id=? AND received=? AND attempts=1 AND outcome='unscored' AND evidence='[]'
+        AND EXISTS (SELECT 1 FROM suggestions s WHERE s.id=preflight.id AND s.received=preflight.received AND s.handle=?)`);
     const charts = new Map<string, CallRecord>();
     const ledger = new Ledger({ ...deps, fetch: ((url, init) => deps.fetch(url, {
       ...init, credentials: "omit", redirect: "error",
@@ -385,7 +415,9 @@ export class ReviewQueue {
       if (signal.aborted) return;
       if (outcome === "retry") checks.length = 0;
       else if (checks.length) outcome = "review";
-      const saved = save.run(deps.now().getTime(), outcome, JSON.stringify(checks), row.id, row.received, row.handle);
+      if (onlyUnscored && outcome === "retry") outcome = "unscored";
+      const saved = (onlyUnscored ? revise : save).run(deps.now().getTime(), outcome, JSON.stringify(checks),
+        row.id, row.received, row.handle);
       if (saved.changes && outcome === "review") ready++;
       if (stop) { this.cache.throttle(deps.now().getTime()); break; }
     }

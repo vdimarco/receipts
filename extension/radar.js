@@ -34,14 +34,17 @@
   // contains public URLs. No extension state or discovery times leave here.
   function syncSelection() {
     const boxes = $("leads").querySelectorAll(".pick");
-    let available = 0;
+    let available = 0, visibleSelected = 0;
     for (const input of boxes) {
       input.checked = selected.has(input.value);
       input.disabled = !input.checked && selected.size >= batchLimit;
-      if (!input.disabled && !input.checked && !input.closest("details:not([open])")) available++;
+      if (input.closest("details:not([open])")) continue;
+      if (input.checked) visibleSelected++;
+      else if (!input.disabled) available++;
     }
     $("selection").hidden = !boxes.length && !selected.size;
-    $("selected").textContent = selected.size + " / " + batchLimit + " selected";
+    const hidden = selected.size - visibleSelected;
+    $("selected").textContent = selected.size + " / " + batchLimit + " selected" + (hidden ? " · " + hidden + " hidden" : "");
     $("pick").hidden = !available;
     $("pick").textContent = "Select " + Math.min(available, batchLimit - selected.size) + " shown";
     $("unpick").hidden = $("preview").hidden = !selected.size;
@@ -60,8 +63,9 @@
   function postRow(post) {
     const row = element("div", "", "post");
     const encoded = encodeURIComponent(post.url);
-    const published = Number((BigInt(post.id) >> 22n) + 1288834974657n);
-    const eligible = published >= Date.now() - 364 * 86400000;
+    const published = ReceiptsRadar.publishedAt(post.id);
+    const now = Date.now();
+    const eligible = published <= now && published >= now - 364 * 86400000;
     const label = element("label");
     const input = element("input", "", "pick");
     input.type = "checkbox";
@@ -78,7 +82,7 @@
     row.append(label, link("Post …" + post.id.slice(-5) + " ↗", post.url, "Open post " + post.id),
       link("Check ↗", review + "post=" + encoded, "Review post " + post.id + " in the checker", "check"),
       eligible ? link("Contribute ↗", review + "contribute=" + encoded, "Review post " + post.id + " before contributing", "contribute")
-        : element("span", "Over 364 days old"));
+        : element("span", published > now ? "Future date" : "Over 364 days old"));
     return row;
   }
 
@@ -124,6 +128,28 @@
     return li;
   }
 
+  let groupPage = 0, period = 0;
+  function planner(matches) {
+    $("planner").hidden = !matches.length;
+    if (!matches.length) return;
+    groupPage = Math.min(groupPage, Math.floor((matches.length - 1) / 5));
+    const plan = ReceiptsRadar.searchPlan(matches, groupPage, period);
+    $("groupRange").textContent = "Accounts " + plan.first + "–" + plan.last + " of " + number(matches.length);
+    $("dateRange").textContent = plan.since + " – " + plan.through + " UTC";
+    $("prevGroup").disabled = !groupPage;
+    $("nextGroup").disabled = plan.last === matches.length;
+    $("older").disabled = period === 12;
+    $("newer").disabled = !period;
+    if ($("searchTerms").textContent !== plan.query) {
+      $("searchTerms").textContent = plan.query;
+      $("planner").querySelector(".copy").textContent = "Copy";
+      $("copied").textContent = "";
+    }
+  }
+  $("prevGroup").onclick = () => { groupPage--; render(); };
+  $("nextGroup").onclick = () => { groupPage++; render(); };
+  $("older").onclick = () => { period++; render(); };
+  $("newer").onclick = () => { period--; render(); };
   function render() {
     const q = $("query").value.trim().replace(/^@/, "").toLowerCase();
     $("discover").setAttribute("aria-pressed", String(!watching));
@@ -131,7 +157,13 @@
     $("savedFilter").hidden = !watching;
     const groups = watching ? lists.watchlist : lists.discovery;
     const savedOnly = watching && $("withLinks").checked;
-    const filtered = groups.filter(a => (!savedOnly || a.posts.length) && a.handle.toLowerCase().includes(q));
+    $("dateFilter").hidden = !$("newDates").checked && !groups.some(a => a.posts.length);
+    $("dateNote").hidden = !$("newDates").checked;
+    const matched = groups.filter(a => (!savedOnly || a.posts.length) && a.handle.toLowerCase().includes(q));
+    const fresh = $("newDates").checked;
+    const filtered = fresh ? ReceiptsRadar.newDates(matched, receiptsRadarSnapshot) : matched;
+    if (fresh && !watching) filtered.sort((a, b) => b.posts.length - a.posts.length);
+    planner(filtered);
     const shown = filtered.slice(0, limit);
     const open = new Set([...$("leads").querySelectorAll("details[open]")].map(el => el.dataset.handle));
     $("leads").replaceChildren(...shown.map(accountRow));
@@ -140,11 +172,13 @@
     $("more").hidden = shown.length >= filtered.length;
     $("matches").textContent = !groups.length && !watching
       ? "No new authors yet. Browse X Radar with scanning on or add links above."
+      : !shown.length && fresh ? "No saved posts on new dates match this filter."
       : !shown.length && savedOnly && !q ? "No watchlist links saved yet. Add a post link or include watchlist posts while scanning."
       : !shown.length ? "No matching accounts."
       : "Showing " + number(shown.length) + " of " + number(filtered.length) +
         (filtered.length === 1 ? " account" : " accounts") +
-        (watching ? ". Closest to " + minimum + " checked posts first." : ". Most post links first.");
+        (fresh ? ". New dates across all matches · " + number(filtered.reduce((n, a) => n + a.posts.length, 0)) + "."
+          : watching ? ". Closest to " + minimum + " checked posts first." : ". Most post links first.");
   }
 
   function selectList(next) {
@@ -152,6 +186,9 @@
     limit = pageSize;
     $("query").value = "";
     $("withLinks").checked = false;
+    $("newDates").checked = false;
+    groupPage = period = 0;
+    $("planner").open = false;
     render();
   }
 
@@ -162,7 +199,7 @@
     $("scanState").classList.toggle("active", settings.radarEnabled && settings.enabled);
     $("scanState").textContent = !settings.enabled ? "Paused. Turn on “Check posts on X” in the Receipts popup to resume."
       : !settings.radarEnabled ? "Scanning is off. Add links manually."
-      : settings.radarWatch ? "Saving visible Radar results for new authors and new post links for unranked watchlist accounts."
+      : settings.radarWatch ? "Saving visible Radar results for new authors and watchlist accounts below the growth threshold."
       : "Saving visible Radar results for new authors only.";
     lists = ReceiptsRadar.lists(settings.radarPosts, receiptsRadarRoster, receiptsRadarSnapshot);
     const saved = new Set(lists.saved.map(post => post.url));
@@ -178,8 +215,11 @@
 
   $("discover").onclick = () => selectList(false);
   $("watch").onclick = () => selectList(true);
-  $("withLinks").onchange = () => { limit = pageSize; render(); };
-  $("query").oninput = () => { limit = pageSize; render(); };
+  $("newDates").onchange = $("withLinks").onchange = $("query").oninput = () => {
+    groupPage = 0;
+    limit = pageSize;
+    render();
+  };
   $("more").onclick = () => { limit += pageSize; render(); };
   for (const input of [toggle, watchToggle]) input.onchange = async () => {
     input.disabled = true;
@@ -209,7 +249,7 @@
           if (watching) { $("withLinks").checked = true; render(); }
           $("feedback").textContent = "Added " + number(r.added) + (r.added === 1 ? " link" : " links") +
             (watching ? " to the watchlist." : r.tracked ? ", including " + number(r.tracked) + " for the watchlist." : ".");
-        } else $("feedback").textContent = "No new links. Duplicate posts, known profiles, ranked authors and invalid links are skipped.";
+        } else $("feedback").textContent = "No new links. Skips duplicates, known profiles, authors at the growth threshold and invalid links.";
       } else $("feedback").textContent = r?.error || "Couldn’t add the links.";
     } catch { $("feedback").textContent = "Couldn’t add the links. Try again."; }
     finally { $("import").disabled = false; }

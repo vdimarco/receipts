@@ -28,7 +28,7 @@
             <span aria-hidden="true"></span> Scan visible results
           </label>
           <label class="switch">
-            <input type="checkbox" id="radarWatch" role="switch" aria-label="Include unranked watchlist posts" aria-describedby="scanState" disabled>
+            <input type="checkbox" id="radarWatch" role="switch" aria-label="Include watchlist posts" aria-describedby="scanState" disabled>
             <span aria-hidden="true"></span> Include watchlist posts
           </label>
         </div>
@@ -68,8 +68,25 @@
               <input id="query" type="search" aria-label="Filter accounts by handle" placeholder="Filter by handle" autocomplete="off" spellcheck="false" maxlength="16">
             </label>
             <label id="savedFilter" hidden><input type="checkbox" id="withLinks"> Saved posts only</label>
+            <label id="dateFilter" hidden><input type="checkbox" id="newDates" aria-describedby="dateNote"> New dates only</label>
           </div>
+          <p id="dateNote" hidden>First saved post by publication time per author and UTC day. Skips dates covered in this snapshot and posts over 364 days old. Other links stay saved.</p>
           <p id="matches" role="status"></p>
+          <details id="planner" class="example" hidden>
+            <summary>Search these accounts together</summary>
+            <div class="row">
+              <span id="groupRange"></span>
+              <button id="prevGroup" aria-label="Previous accounts">Previous</button>
+              <button id="nextGroup" aria-label="Next accounts">Next</button>
+            </div>
+            <div class="row">
+              <span id="dateRange"></span>
+              <button id="older" aria-label="Previous 28 days">Earlier</button>
+              <button id="newer" aria-label="Next 28 days">Later</button>
+            </div>
+            <code id="searchTerms" aria-live="polite"></code>
+            <div class="row"><p>Paste this query into X Radar.</p><button type="button" class="copy" aria-label="Copy account search query">Copy</button></div>
+          </details>
           <div id="selection" hidden>
             <span id="selected" role="status"></span>
             <button type="button" id="pick">Select shown</button>
@@ -81,7 +98,8 @@
         </section>
         <aside aria-labelledby="searchTitle">
           <h2>Help an account qualify</h2>
-          <p>Choose Watchlist to see who’s closest to 10 checked posts. Use Find posts and look for original market reports from the past year. Include misses as well as matches.</p>
+          <p>Watchlist shows who’s closest to 10 distinct checked posts. Edits count once, and posts reviewed only by AI are excluded. Counts can differ from the public leaderboard.</p>
+          <p>Use Find posts to look for original market reports from the past year, one per UTC day per author. Include misses as well as matches.</p>
           <a class="grow" href="https://receipts-blush.vercel.app/grow.html" target="_blank" rel="noopener noreferrer">Explore coverage ↗</a>
           <h2 id="searchTitle">Search in Radar</h2>
           <p>Paste a query into X Radar and browse the results. Open a result to reveal its post link.</p>

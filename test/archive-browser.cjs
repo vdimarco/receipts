@@ -76,6 +76,7 @@ async function run() {
     };
     const zipInput = (name,files)=>el("posts-file").setInputFiles({name,mimeType:"application/zip",buffer:archive(files)});
     await page.goto(origin+"/grow.html");
+    const candidates = await page.evaluate(() => coverageData.candidates.map(a => [a.handle.toLowerCase(),a.checked]));
     await page.locator('a[href="archive.html"]').click();
     await page.waitForURL(origin+"/archive.html");
     assert.match(await page.title(),/Find your X price posts/);
@@ -101,8 +102,15 @@ async function run() {
     });
     const raw = "window.YTD.tweets.part1 = " + JSON.stringify([...rows].reverse().concat(rows[0],
       {tweet:{...rows[0].tweet,id_str:String(BigInt(rows[0].tweet.id_str)+1n),protected:true,full_text:"Bitcoin above $98765"}}));
-    await el("handle").fill("@MasterCryptoHq");
-    assert.match(await el("gap").innerText(),/8 checked · 2 more/);
+    const {counts,minimum} = await page.evaluate(() => ({counts:receiptsArchiveIndex.counts,minimum:receiptsArchiveIndex.minimum}));
+    const progress = new Map(counts);
+    assert.deepEqual(new Map(counts.filter(([,n])=>n < minimum)),new Map(candidates));
+    for (const handle of ["MasterCryptoHq","CryptooIndia","WatcherGuru"]) {
+      await el("handle").fill("@"+handle);
+      const n = progress.get(handle.toLowerCase());
+      assert.equal(await el("gap").innerText(), n+" checked · "+(n < minimum ?
+        (minimum-n)+" more to reach the growth threshold" : "Growth threshold reached"));
+    }
     await el("handle").fill("Fixture_1");
     await input("direct-messages.js","PRIVATE_TEST_CONTENT");
     assert.match(await el("notice").innerText(),/tweets\.js from its data folder/);
@@ -113,6 +121,7 @@ async function run() {
     await input("tweets-part1.js",raw);
     await el("submit").click();
     await el("results").waitFor();
+    assert.equal(await el("byline").textContent(),"@Fixture_1 · 0 checked · 10 more to reach the growth threshold");
     assert.equal(await el("total").innerText(),"12 candidate posts");
     assert.equal(await page.locator("#candidates input:checked").count(),0);
     assert(await el("preview").isDisabled());

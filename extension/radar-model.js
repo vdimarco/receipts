@@ -94,5 +94,41 @@
     return { saved, groups, discovery, watchlist };
   }
 
-  globalThis.ReceiptsRadar = { merge, group, lists };
+  const day = 86400000;
+  const publishedAt = id => Number((BigInt(id) >> 22n) + 1288834974657n);
+  // Operate on reconciled lists. No outcome data, no change to saved links,
+  // and no second chance for a more favorable report later on the same day.
+  function newDates(groups, snapshot, now = Date.now()) {
+    const covered = new Map(snapshot.days);
+    return groups.flatMap(group => {
+      const reserved = new Set(covered.get(group.handle.toLowerCase()));
+      const first = new Map();
+      for (const post of group.posts) {
+        const at = publishedAt(post.id);
+        if (at > now || at < now - 364 * day) continue;
+        const date = new Date(at).toISOString().slice(0, 10);
+        if (reserved.has(date)) continue;
+        const prior = first.get(date);
+        if (!prior || BigInt(post.id) < BigInt(prior.id)) first.set(date, post);
+      }
+      if (!first.size) return [];
+      return [{ ...group, posts: [...first.values()].sort(newest) }];
+    });
+  }
+
+  // Search suggestions only. A person chooses when and where to run a query.
+  function searchPlan(groups, page, period, now = Date.now()) {
+    const start = page * 5;
+    const block = groups.slice(start, start + 5);
+    const end = Math.floor(now / day) - period * 28;
+    const date = n => new Date(n * day).toISOString().slice(0, 10);
+    const authors = block.map(a => "from:" + a.handle).join(" OR ");
+    return {
+      first: start + 1, last: start + block.length, since: date(end - 28), through: date(end - 1),
+      query: "(" + authors + ") (BTC OR ETH OR SOL OR XRP OR BNB OR Bitcoin OR Ethereum OR Solana)" +
+        " since:" + date(end - 28) + " until:" + date(end) + " -filter:retweets",
+    };
+  }
+
+  globalThis.ReceiptsRadar = { merge, group, lists, publishedAt, newDates, searchPlan };
 })();

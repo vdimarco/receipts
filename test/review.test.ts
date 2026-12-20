@@ -26,6 +26,7 @@ function make() {
   const opts = {
     path, published: new Set([idFor(3)]), signal: new AbortController().signal,
     progress: new Map([["reporter", 9]]),
+    publishedDays: new Map<string, Set<string>>(),
     read: async (url: string) => {
       const [, , , handle, , id] = url.split("/");
       return { id, url, handle, postedAt: postedFromId(id)!, text: texts.get(id) ?? "$BTC at $50000" };
@@ -403,7 +404,7 @@ test("a faster pass observes rolling dispatch limits after a slow first request 
 
 // Compare the same crowded inbox with different pending dates or published
 // counts. Every read abstains, so the scheduler cannot learn from outcomes.
-async function scheduledSample(hours: number[], published: number) {
+async function scheduledSample(hours: number[], published: number, covered: string[] = []) {
   const t = make();
   try {
     const arrivals: string[] = [];
@@ -425,6 +426,7 @@ async function scheduledSample(hours: number[], published: number) {
       return submit("near_" + i, 0);
     });
     if (published) t.opts.progress.set("candidate", published);
+    t.opts.publishedDays.set("candidate", new Set(covered));
     const links = hours.map((h, i) => submit(i % 2 ? "Candidate" : "candidate", h));
     expect(await t.queue.run()).toEqual({ considered: 60, ready: 0, charts: 0 });
     expect(new Set(arrivals).size).toBe(60);
@@ -457,6 +459,9 @@ test("priority caps at fifteen slots and uses published progress plus distinct U
   // The previous UTC day's final hour supplies a second distinct date.
   const twoDays = await scheduledSample([2, 0, -1], 8);
   expect(twoDays.picked).toEqual([twoDays.links[2], twoDays.links[1]]);
+  // A covered date still gets ordinary rotation, but cannot earn a priority slot.
+  const covered = await scheduledSample([2, 0, -1], 8, ["2026-11-22"]);
+  expect(covered.picked).toEqual([covered.links[0]]);
 });
 
 test("a 1,500-link synthetic inbox drains in 25 capped passes, sharing one chart and reserving room for discovery", async () => {
@@ -526,4 +531,61 @@ test("literal cap thresholds preserve direction and price headlines tolerate onl
   }
   expect(eligible("Ethereum above $2,300")[0].value).toBe(2300);
   expect(eligible("XRP above $2.300")[0].value).toBe(2.3);
+});
+
+test("a terminal reaction can follow a present-tense move to an exact price", () => {
+  for (const [verb, suffix] of [["falls"," 👀"],["surges"," 🚀"],["drops","! 📉"],["rises","🟢"]]) {
+    const text = "JUST IN: Bitcoin " + verb + " to $61,655" + suffix;
+    expect(eligible(text).map(c => [c.kind,c.cmp,c.value,c.token.ref])).toEqual([["price","eq",61655,"BTC"]]);
+  }
+  for (const text of ["Bitcoin to $61,655 🚀","Bitcoin falls to $61,655 ❓","Bitcoin falls to $61,655 👀 HODL!",
+    "Bitcoin falls to $61,655 👀 then to $50,000", "Bitcoin falls to $61,655 🇨🇦", "Bitcoin surges to $61,655 🚀 by June",
+    "If Bitcoin falls to $61,655 👀", "Bitcoin drops to $60K 👀?", "Bitcoin slid to $60,000 👀",
+    "Bitcoin falls to $61,655 🎯", "Bitcoin rises to $61,655 🤔", "Bitcoin drops to $61,655 👀\nwin a giveaway"])
+    expect(eligible(text), text).toEqual([]);
+});
+
+test("operator reconsideration is bounded, atomic on invalid inputs, and never rechecks reviewed links", async () => {
+  const t = make();
+  try {
+    for (const n of [0,1,2]) {
+      t.texts.set(idFor(n),"no figures");
+      t.submit(n);
+    }
+    await t.queue.run();
+    t.submit(4);
+    t.texts.set(idFor(0), "Bitcoin falls to $50,000 👀");
+    t.texts.set(idFor(1), "Bitcoin rises to $50,000 🚀");
+    for (const inputs of [[], Array(26).fill(url(0)), [url(0),url(0)], [url(0),url(1,"wrong")],
+      [url(0),url(4)], [url(0)+"?tracker=1"],[url(0),"https://example.com/x"]]) {
+      await expect(t.queue.run(inputs)).rejects.toThrow();
+    }
+    expect(t.calls).toHaveLength(0);
+    expect(await t.queue.run([url(0,"Reporter"),url(1),url(2)])).toEqual({considered:3,ready:2,charts:1});
+    const saved = t.queue.results(t.now);
+    expect(saved.map(r=>[r.url,r.outcome,r.checks[0]?.match])).toEqual([
+      [url(0),"review",true],[url(1),"review",false],[url(2),"unscored",undefined]]);
+    expect(t.queue.counts(t.now).pending).toBe(1);
+    for (const n of [0,1,2]) await expect(t.queue.run([url(n)])).rejects.toThrow("once-unscored");
+    expect(t.queue.results(t.now)).toEqual(saved);
+    expect((await t.queue.run())?.considered).toBe(1);
+  } finally { t.close(); }
+});
+
+test("a withdrawn, quarantined, published or expired post cannot be reactivated", async () => {
+  const t = make();
+  try {
+    for (const n of [0,1,2,4]) { t.texts.set(idFor(n),"no claims"); t.submit(n); }
+    await t.queue.run();
+    t.opts.published.add(idFor(0));
+    t.submit(1, "conflict");
+    for (const n of [0,1]) await expect(t.queue.run([url(n)])).rejects.toThrow("once-unscored");
+    t.opts.read = async () => { throw new Error("X is busy"); };
+    expect((await t.queue.run([url(2)]))?.ready).toBe(0);
+    expect(t.queue.passMetrics.throttled).toBe(true);
+    expect(t.queue.counts(t.now).retrying).toBe(0);
+    t.advance();
+    await expect(t.queue.run([url(4)])).rejects.toThrow("once-unscored");
+    expect(t.calls).toHaveLength(0);
+  } finally { t.close(); }
 });
