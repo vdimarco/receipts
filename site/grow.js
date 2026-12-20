@@ -46,10 +46,16 @@
       ticks.setAttribute("aria-hidden", "true");
       for (let n = 0; n < minimum; n++) ticks.appendChild(document.createElement("i")).className = n < a.checked ? "on" : "";
       row.insertCell().append(ticks, a.checked + "/" + minimum);
-      row.insertCell().textContent = minimum - a.checked;
+      const collect = document.createElement("a");
+      collect.href = (location.protocol === "file:" ? "https://receipts-blush.vercel.app/" : "") +
+        "live.html#batch&account=" + encodeURIComponent(a.handle);
+      collect.textContent = "Add " + (minimum - a.checked);
+      collect.setAttribute("aria-label", "Find and contribute posts by @" + a.handle + ", " +
+        (minimum - a.checked) + " more checked posts needed");
+      row.insertCell().append(collect);
       const link = document.createElement("a");
       link.href = "https://x.com/search?q=" + encodeURIComponent("from:" + a.handle +
-        " (BTC OR ETH OR SOL OR XRP OR BNB OR Bitcoin OR Ethereum OR Solana) -filter:retweets") + "&f=live";
+        " (BTC OR ETH OR SOL OR XRP OR BNB OR DOGE OR $HYPE OR SUI OR $LINK OR AVAX OR Bitcoin OR Ethereum OR Solana OR Dogecoin OR Chainlink OR Avalanche) -filter:retweets") + "&f=live";
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = "Search";
@@ -62,6 +68,12 @@
     }
     id("range").textContent = matches.length ? fmt(start + 1) + "–" + fmt(end) + " of " + fmt(matches.length) : "No matches";
     id("empty").hidden = !!matches.length;
+    if (!matches.length) {
+      const valid = /^[a-z0-9_]{1,15}$/.test(query) && !/^(i|home|search|explore)$/.test(query);
+      id("suggest").textContent = valid ? "find posts by @" + query : "suggest a new author";
+      id("suggest").href = (location.protocol === "file:" ? "https://receipts-blush.vercel.app/" : "") +
+        "live.html#batch" + (valid ? "&account=" + encodeURIComponent(query) : "");
+    }
     id("prev").disabled = start === 0;
     id("next").disabled = end >= matches.length;
   }

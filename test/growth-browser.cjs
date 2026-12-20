@@ -41,11 +41,17 @@ async function check() {
       await page.selectOption("#audience","1000000");
       await page.fill("#query","no-result!");
       assert.ok(await page.isVisible("#empty"));
+      assert.equal(new URL(await page.locator("#suggest").getAttribute("href")).hash, "#batch");
+      await page.fill("#query","@NewSource_123");
+      assert.equal(new URL(await page.locator("#suggest").getAttribute("href")).hash, "#batch&account=newsource_123");
       await page.fill("#query","@carlmoon");
       assert.equal(await page.locator("tbody tr").count(),1);
+      const destination = "https://receipts-blush.vercel.app/live.html#batch&account=carlmoon";
+      assert.equal(await page.locator("tbody td:nth-child(4) a").getAttribute("href"),destination);
       await page.locator("tbody th a").click();
       await page.waitForSelector("#record-carlmoon .profile");
       assert.equal(await page.innerText("h1"),"@carlmoon");
+      assert.equal(await page.locator(".record-actions a").last().getAttribute("href"),destination);
       assert.equal(await page.locator("tbody .account").count(),1);
       assert.ok(await page.isHidden(".stats"));
       assert.match(await page.innerText("#intro"),/checked posts/);
@@ -62,6 +68,7 @@ async function check() {
     await page.goto(base.replace("grow.html","leaderboard.html?sample=feeds"));
     await page.locator(".account button").first().click();
     const link=page.locator(".record-actions a");
+    assert.equal(await link.count(),1);
     const target=new URL(await link.getAttribute("href"), page.url());
     assert.equal(target.searchParams.get("sample"), "feeds");
     const handle=target.searchParams.get("account");

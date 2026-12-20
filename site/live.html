@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="live.css">
   <script defer src="live-config.js"></script>
+  <script defer src="archive-index.js"></script>
   <script defer src="live.js"></script>
 </head>
 <body>
@@ -54,12 +55,24 @@
       </div>
     </header>
     <section id="batch" aria-labelledby="batch-title">
-      <div>
+      <div id="general">
         <h2 id="batch-title">Contribute <span>public posts.</span></h2>
         <p>Help an account reach 10 checked posts. Choose original X posts with prices, market caps, daily moves or trading volumes from the last 364 days.</p>
         <p>Include both hits and misses. Skip forecasts, promotions and reposts.</p>
         <a class="batch-jump" href="grow.html">Find accounts close to ranking →</a><br>
         <a class="batch-jump" href="archive.html">Let your agent find your posts →</a>
+      </div>
+      <div id="collection" hidden>
+        <h2 id="account-title">Find posts by <span id="byline"></span></h2>
+        <div id="account-gap"></div>
+        <p>Paste original market reports, including misses. Keep the earliest eligible post per UTC day. Skip forecasts and promotions.</p>
+        <label for="period">Search dates in UTC</label>
+        <div class="period-tools">
+          <select id="period"></select>
+          <a id="find-posts" target="_blank" rel="noopener noreferrer">Search X ↗</a>
+        </div>
+        <div id="occupied" role="status"></div>
+        <a id="all-authors" class="batch-jump" href="live.html#batch">Contribute for any account →</a>
       </div>
       <div class="batch-panel">
         <form id="batch-entry" method="post">

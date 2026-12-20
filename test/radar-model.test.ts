@@ -55,6 +55,8 @@ test("search suggestions partition accounts and 13 completed four-week periods w
   const groups = Array.from({ length: 538 }, (_, i) => ({ handle: "user" + i }));
   const now = Date.parse("2026-12-20T08:35:00Z");
   const plan = (page: number, period: number) => ReceiptsRadar.searchPlan(groups, page, period, now);
+  for (const ticker of ["BTC","ETH","SOL","XRP","BNB","DOGE","$HYPE","SUI","$LINK","AVAX"])
+    expect(plan(0, 0).query.split(/[^A-Z$]+/)).toContain(ticker);
   expect(plan(0, 0).since).toBe("2026-11-22");
   expect(plan(0, 0).through).toBe("2026-12-19");
   expect(plan(0, 12).since).toBe("2025-12-21");

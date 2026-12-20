@@ -91,7 +91,7 @@
     const head = element("div", "", "row");
     const profile = "https://x.com/" + handle;
     const search = "https://x.com/search?q=" + encodeURIComponent("from:" + handle +
-      " (BTC OR ETH OR SOL OR XRP OR BNB OR Bitcoin OR Ethereum OR Solana) -filter:retweets") + "&f=live";
+      " (BTC OR ETH OR SOL OR XRP OR BNB OR DOGE OR $HYPE OR SUI OR $LINK OR AVAX OR Bitcoin OR Ethereum OR Solana OR Dogecoin OR Chainlink OR Avalanche) -filter:retweets") + "&f=live";
     head.append(link("@" + handle + " ↗", profile, "Open @" + handle + " on X"));
     if (posts.length || !watching) head.append(element("span", posts.length
       ? number(posts.length) + (posts.length === 1 ? " link" : " links") : "Profile only"));

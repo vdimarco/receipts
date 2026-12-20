@@ -3,7 +3,7 @@
 (() => {
   const onRadar = () => location.hostname === "x.com" && /^\/i\/radar(?:\/\d+)?\/?$/.test(location.pathname);
   const onPost = () => /^\/\w{1,15}\/status\/[1-9]\d{14,19}\/?$/.test(location.pathname);
-  const crypto = /\$[a-z][a-z0-9]{1,14}\b|\b(?:crypto|bitcoin|ethereum|solana|btc|eth|sol|xrp|bnb|doge|hype|usdt|usdc|defi|altcoins?|memecoins?|fdv)\b/i;
+  const crypto = /\$[a-z][a-z0-9]{1,14}\b|\b(?:crypto|bitcoin|ethereum|solana|btc|eth|sol|xrp|bnb|doge|dogecoin|hype|sui|chainlink|avalanche|avax|usdt|usdc|defi|altcoins?|memecoins?|fdv)\b/i;
   const profilePath = /^\/(\w{1,15})\/?$/;
   const seen = new Set();
   let enabled = true, discovery = false, timer, route;
@@ -32,7 +32,7 @@
       // Do not treat the display name, handle or date as the claim itself.
       if (!header) { header = text; continue; }
       const body = text.replace(header, "");
-      if (!crypto.test(body) || !/\d/.test(body)) continue;
+      if (!(crypto.test(body) || /\bLINK\s+(?:is |at |trades at )?\$\d/.test(body)) || !/\d/.test(body)) continue;
       const profile = "https://x.com/" + handle;
       const status = [...card.querySelectorAll("a[href]")].find(a => a.origin === location.origin &&
         a.pathname.toLowerCase().startsWith("/" + handle.toLowerCase() + "/status/") &&
