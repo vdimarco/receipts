@@ -34,7 +34,7 @@ Start with @carlmoon and @MasterCryptoHq at eight, @CryptoSavingExp and @MacroEd
 
 ### Collect for one account
 
-On the [coverage page](https://receipts-blush.vercel.app/grow.html), choose **Add** beside an account or enter a new handle in the search box. Every current account record also has a **Contribute posts** link. The [example for @carlmoon](https://receipts-blush.vercel.app/live.html#batch&account=carlmoon) shows the eligible count and gap to ten, plus the dates already covered. The handle stays in the URL fragment. The web form and Chrome 0.8.1 offer search terms for all ten supported assets. Only clicking the search link opens X. The period selector covers 13 consecutive 28-day intervals ending yesterday in UTC. The oldest day can be partly outside the rolling eligibility window.
+On the [coverage page](https://receipts-blush.vercel.app/grow.html), choose **Add** beside an account or enter a new handle in the search box. Every current account record also has a **Contribute posts** link. The [example for @carlmoon](https://receipts-blush.vercel.app/live.html#batch&account=carlmoon) shows the eligible count and gap to ten, plus the dates already covered. The handle stays in the URL fragment. The web form and Chrome 0.9.0 offer search terms for all ten supported assets. Only clicking the search link opens X. The period selector covers 13 consecutive 28-day intervals ending yesterday in UTC. The oldest day can be partly outside the rolling eligibility window.
 
 Choose the search window before looking up outcomes. Read original posts, then paste their actual timestamp links. The window guides discovery. Pasted links can cover other windows within the same 364-day horizon. The account form limits the preview to the chosen byline and the earliest submitted link per new UTC date across the whole input, before splitting sets of 25. A link alone cannot prove identity or context. If eligibility on one day is uncertain, send the alternatives through the [general form](https://receipts-blush.vercel.app/live.html#batch) together. The reviewer must assess them in chronological order. Never replace an early miss with a later match.
 
@@ -104,9 +104,27 @@ The command reads inert HTML and the local inbox. It makes no requests, executes
 
 Inspect `leads.json` privately. It contains links, UTC times, price levels and hashes without the full text or market outcomes. Keep the source pages to verify those hashes. The screen excludes known status IDs, prior author dates, conflicting text and repeated levels within the sample. It also checks prices retained in the local queue. Compare against other private exports and published prices before import. Choose the earliest eligible report per author per UTC date. Do not select by market outcome. Move only the reviewed `links.txt` into the incoming directory under a unique name. Neither a matching preview nor a market reading establishes original authorship, edits, media context or availability. Check these before publication. If any remain uncertain, hold the post.
 
+## Directory searches
+
+Open **Radar discovery → Plan Radar searches from a CSV** in Receipts for Chrome 0.9.0. Choose a trusted `Account-prospects.csv` from the operator’s directory check. A fresh plan excludes accounts already in the bundled roster or the device’s reconciled shortlist. The extension cannot see the private review queue. The operator should exclude pending handles before preparing a round.
+
+Use the exact header below in a UTF-8 CSV, up to 5,000 data rows and 2 MiB. Quote fields containing commas. The [parser tests](../test/radar-directory.test.ts) include a synthetic example.
+
+```csv
+handle,collection,followers,measured,lastPost,postsPerWeek,niches,profile,manualSearch,credit,source
+```
+
+- Use the bare handle, `priority` or `explore`, an unrounded integer follower count of at least 100,000 and UTC timestamps ending in Z for the measurement and latest post. Both must be within 30 days of loading. Frequency and space-separated topic slugs are optional. Leave `manualSearch` empty. The planner ignores supplied search URLs.
+- For a handle h in lowercase, the profile must be `https://topkols.com/kol/h`, the credit `Data: TopKOLs, https://topkols.com/kol/h` and the source `Data: TopKOLs, https://topkols.com`. These checks preserve attribution. The file alone cannot prove authorship, follower count or provenance. Conflicting rows for one handle are excluded together.
+- The December pilot used English crypto accounts. Priority required seven or more posts per week and at least one of news, research, bitcoin, trading, macro or onchain. Keep a separate exploratory sample and measure submitted links, eligible author-days, misses and released originals by round. The labels never affect scoring.
+
+Pick a collection, group and date range before seeing market outcomes. Each plan freezes the group order and thirteen adjacent four-week windows at load. Choose **Copy Radar query**, run it yourself and verify the originals. **Preview posts** opens the opt-in form for a single handle. Follow the same chronological and review rules as the watchlist. Closing the tab discards the plan. Reload the file to refresh exclusions.
+
+Automatic capture retains the newest 2,000 links. Export before reaching capacity. A manual paste that would exceed capacity after deduplication is rejected without changing the saved list or clearing the paste.
+
 ## Radar collection rounds
 
-1. Start in Chrome 0.8.1 with **Watchlist** and **Search these accounts together**. The current 538 accounts below ten divide into 108 groups of at most five. **Previous** and **Next** switch groups. **Earlier** and **Later** cover thirteen consecutive four-week periods, starting with the 28 most recent completed UTC days. The oldest day can be partially outside the rolling intake window. Pick the interval before checking market outcomes.
+1. Start in Chrome 0.9.0 with **Watchlist** and **Search these accounts together**. The current 538 accounts below ten divide into 108 groups of at most five. **Previous** and **Next** switch groups. **Earlier** and **Later** cover thirteen consecutive four-week periods, starting with the 28 most recent completed UTC days. The oldest day can be partially outside the rolling intake window. Pick the interval before checking market outcomes.
 2. Copy the suggested query and run it yourself in Radar. Confirm the handles, dates and original posts in the results. If search filters are unavailable, use **Find posts** for a single author and add the public links manually. Neither the planner nor the date filter makes requests. The opt-in scanner works only on visible Radar results. Ordinary X search does not feed it.
 3. Use **New dates only** to see the earliest saved link per uncovered author-day in the last 364 days. The bundled exclusions reserve ledger IDs, known edit versions, historical feeds and forecasts. A saved link is a lead. Check for earlier originals, including those omitted by the filter or unavailable in search. Use a later post only after ruling out earlier candidates by content. Do not replace a miss. Existing selections remain selected across filters, with a count of hidden items. Preview all links before sharing.
 

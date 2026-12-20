@@ -46,7 +46,7 @@
             <button disabled id="export" type="button" title="Export all saved links and discovery times">Export JSON ↓</button>
             <button disabled id="clear" type="button">Clear</button>
           </div>
-          <p class="note">Save up to 2,000 links on this device. Select posts across both lists, then review up to 25 at a time before sharing.</p>
+          <p class="note"><span id="capacity">0</span> / 2,000 links saved. Automatic capture keeps the newest 2,000. Export before the list fills. Review up to 25 posts at a time before sharing.</p>
           <details id="importPanel">
             <summary>Add public X links</summary>
             <form id="importForm">
@@ -55,6 +55,7 @@
               <button id="import" type="submit">Add links</button>
             </form>
           </details>
+          <p class="note"><a id="directoryPlanner" href="radar-directory.html" target="_blank" rel="noopener">Plan Radar searches from a CSV ↗</a></p>
           <p role="status" id="feedback"></p>
           <div role="group" aria-label="Account lists">
             <button type="button" id="discover" aria-pressed="true">New accounts</button>

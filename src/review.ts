@@ -27,6 +27,11 @@ const nonspot = /\b(?:going to|gonna|towards?|wish(?:es|ed|ing)?|portfolio|asset
 const otherCurrency = /[£€¥₹₩₽₺₱฿]|\b(?:MXN|CAD|AUD|NZD|HKD|SGD|TWD|ARS|CLP|COP|BRL|CNY|JPY|EUR|GBP|INR|RUB|KRW|TRY|IDR|pesos?|reais|rupees?|dólares mexicanos|Canadian dollars?|Australian dollars?)\b|\b(?:R|CA|C|AU|A|HK|NZ|S|MX)\$\d/iu;
 // A listing's network label doesn't identify the asset being priced.
 const networkLabel = /(?:^|[^\w-])(?:chain|blockchain|network)\s*[:：]\s*#?$/i;
+// A recurring index score and current-price label can be a feed or a
+// parody of one. The market comparison cannot verify the index score.
+const sentimentFeed = /\bfear(?:\s+and\s+|\s*&\s*)greed\s+index\s*(?:is\b|[:：])?\s*(?:at\s+)?[-−]?\d{1,3}\b[\s\S]{0,64}?\bcurrent\s+price\s*(?:[:：]|is\b)?\s*\$\d/i;
+// A chart neckline is a pattern level, even when another figure is spot.
+const necklineLevel = /\bneckline(?:\s+(?:is|sits|stands))?(?:\s+(?:at|near|around|of))?\s*[:：]?\s*\$\d|\$\d+(?:,\d{3})*(?:\.\d+)?k?\s+neckline\b/i;
 // A second price without a currency sign is invisible to the USD parser.
 // Match a named asset's price action and a stand-alone amount, excluding
 // percentages and quantities with a unit such as "hits 500 transactions".
@@ -34,6 +39,7 @@ const barePrice = /^\s+(?:just\s+)?(?:hits?|reach(?:es|ed)?|trades? at|(?:falls?
 type AssetClaim = Claim & { token: NonNullable<Claim["token"]>; value: number };
 export function eligible(text: string) {
   if (otherCurrency.test(text) || unsupported.test(text) || nonspot.test(text) || TRANSIENT_LEVEL.test(text) || FORECAST_OR_HISTORY.test(text)) return [];
+  if (sentimentFeed.test(text) || necklineLevel.test(text)) return [];
   // A bare arrow is often a target. A comparison sign only defines a
   // direction on a simple untimed price, never a market-cap estimate.
   if (/[→↗↘⇒⟶➜]|[-=]>/.test(text) || /\$[\d,.]+k?\s+(?:by|before|within|in|on)\b/i.test(text)) return [];
