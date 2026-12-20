@@ -389,6 +389,34 @@ test("gap levels, move sizes and objectives consume no charts, even alongside a 
   }
 });
 
+test("index feed templates and priced necklines hold the whole post before chart reads", async () => {
+  const t = make();
+  try {
+    const examples = [
+      "Bitcoin Fear and Greed Index is 31. Fear\nCurrent price: $63,001",
+      "Fear & Greed Index: 67 — Greed. $BTC Current price: $54,000",
+      "ETH trades at $1,800. Bitcoin Fear and Greed Index is -4 — Neutral. BTC current price: $55,000",
+      "Bitcoin neckline at $54,000",
+      "BTC neckline: $40,000",
+      "ETH at $1,200. Neckline is at $1,000.",
+      "SOL at $130. Eye on the $100 neckline.",
+    ];
+    examples.forEach((text, i) => {
+      expect(eligible(text), text).toEqual([]);
+      t.texts.set(idFor(-i), text);
+      t.submit(-i);
+    });
+    expect(await t.queue.run()).toEqual({ considered: examples.length, ready: 0, charts: 0 });
+    expect(t.calls).toEqual([]);
+    expect(t.queue.counts(t.now).unscored).toBe(examples.length);
+  } finally { t.close(); }
+  for (const text of ["BTC current price: $50,000", "Bitcoin is $54,000. Watching the Fear and Greed Index.",
+    "BTC at $58,000. Charts suggest a neckline."]) {
+    expect(eligible(text), text).toHaveLength(1);
+  }
+  expect(eligible("BTC at $77,000. ETH trades at $1,800.").map(c => c.value)).toEqual([77000,1800]);
+});
+
 test("network labels, historical levels and unparsed second prices abstain before chart reads", async () => {
   const t = make();
   try {

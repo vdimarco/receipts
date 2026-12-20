@@ -57,6 +57,12 @@ An offline replay compared the old and new claim filters on 38,068 previously sc
 
 The latest three referrals came from one editorial link and two directory entries. Each had a matching public excerpt and a reproducible market reading. No independent approval or new published check followed from this screen. A person still needs to inspect original context and attached media. Directory attribution goes to [TopKOLs](https://topkols.com).
 
+### December 20 directory rehearsal
+
+The [directory planner](GROWTH.md#directory-searches) screened 767 prospects. One was already in the private queue and one activity date had expired at 21:06 UTC. The remaining 288 priority and 477 exploratory handles filled 58 and 96 groups. The unpacked Chrome ZIP generated 2,002 distinct queries over 13 date ranges, made zero external requests and preserved all 2,000 synthetic saved links. No searches ran and no accounts or checks were credited. Data: [TopKOLs](https://topkols.com). Observation dates and profile links stay with the private rows.
+
+A second offline replay held posts combining a Fear and Greed Index value with a current-price label, plus posts quoting a chart neckline. The stricter screen reduced preliminary matches from 270 to 244 across 38,068 Pegos excerpts and from 45 to 42 across 640 TopKOLs records. All 32 existing proposals retained identical extracted claims. These rules hold mixed posts in full and can miss other feed templates. A human still needs to verify each original in context.
+
 ## Published community batches
 
 | Batch | Reviewed | Published | Held or excluded | Accounts |

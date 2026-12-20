@@ -22,7 +22,8 @@
       a.handle.localeCompare(b.handle);
   }
 
-  function merge(previous, urls, roster, nowIso, snapshot, includeTracked = false) {
+  const capacity = 2000;
+  function merge(previous, urls, roster, nowIso, snapshot, includeTracked = false, limit = capacity) {
     const known = new Set(roster.map(h => h.toLowerCase()));
     const published = new Set(snapshot?.ids);
     const unranked = new Set(snapshot?.accounts.filter(a => a.checked < snapshot.minimum).map(a => a.handle.toLowerCase()));
@@ -65,7 +66,7 @@
     });
     for (const post of posts) profiles.delete(post.handle.toLowerCase());
     for (const [key, row] of profiles) if (!known.has(key)) posts.push(row);
-    return posts.sort(newest).slice(0, 2000);
+    return posts.sort(newest).slice(0, limit);
   }
 
   function group(rows) {
@@ -130,5 +131,5 @@
     };
   }
 
-  globalThis.ReceiptsRadar = { merge, group, lists, publishedAt, newDates, searchPlan };
+  globalThis.ReceiptsRadar = { capacity, merge, group, lists, publishedAt, newDates, searchPlan };
 })();

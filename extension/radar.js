@@ -205,6 +205,7 @@
     const saved = new Set(lists.saved.map(post => post.url));
     for (const url of selected) if (!saved.has(url)) selected.delete(url);
     $("accounts").textContent = number(lists.discovery.length);
+    $("capacity").textContent = number(lists.saved.length);
     $("watchCount").textContent = number(lists.watchlist.length);
     $("posts").textContent = number(lists.saved.filter(row => row.id).length);
     $("repeat").textContent = number(lists.groups.filter(g => g.posts.length >= 2).length);

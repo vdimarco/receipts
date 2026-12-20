@@ -7,6 +7,7 @@ base = Path(__file__).resolve().parent.parent
 files = """
 background.js brand.svg content.css content.js inter-LICENSE.txt inter.woff2
 leaderboard.html leaderboard.js manifest.json popup.html popup.js radar-content.js
+radar-directory.html radar-directory.css radar-directory.js radar-directory-page.js
 radar-model.js radar-roster.js radar-worker.js radar.css radar.html radar.js
 ranked.js records.css
 """.split()

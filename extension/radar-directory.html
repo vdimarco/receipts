@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Radar search planner · Receipts</title>
+    <link rel="icon" href="brand.svg">
+    <link rel="stylesheet" href="records.css">
+    <link rel="stylesheet" href="radar-directory.css">
+    <script defer src="radar-model.js"></script>
+    <script defer src="radar-roster.js"></script>
+    <script defer src="radar-directory.js"></script>
+    <script defer src="radar-directory-page.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="brand.svg" width="28" height="28" alt="">Receipts</div>
+      <a href="https://x.com/i/radar" target="_blank" rel="noopener noreferrer">Open X Radar ↗</a>
+    </header>
+    <main>
+      <h1>Radar search planner</h1>
+      <p class="intro">Find original posts from up to five accounts at a time.</p>
+      <div id="files">
+        <input type="file" id="file" accept=".csv,text/csv" hidden>
+        <button class="primary" id="choose">Choose CSV</button>
+        <button id="unload" hidden>Clear plan</button>
+        <span id="status" role="status"></span>
+      </div>
+      <p id="skipped" hidden></p>
+      <section id="instructions">
+        <h2>Start with Account-prospects.csv</h2>
+        <p>Use a trusted TopKOLs export in the <a href="https://github.com/vdimarco/receipts/blob/main/docs/GROWTH.md#directory-searches" target="_blank" rel="noopener noreferrer">Receipts CSV format ↗</a>. The limit is 5,000 rows and 2 MiB.</p>
+        <p>We look for at least 100,000 followers and a recent post, both observed within 30 days. Accounts already tracked by Receipts are skipped.</p>
+      </section>
+      <div id="plan" hidden>
+        <div class="filters">
+          <label>Collection<select id="collection"></select></label>
+          <label>Group<select id="group"></select></label>
+          <label>28 days · UTC<select id="period"></select></label>
+        </div>
+        <div class="workspace">
+          <section>
+            <h2>Radar query</h2>
+            <pre id="query" tabindex="0"></pre>
+            <button class="primary" id="copy">Copy Radar query</button>
+            <span id="copied" role="status"></span>
+            <p>Paste into X Radar and open each original. Keep the earliest eligible post for each author and UTC date, including misses.</p>
+            <p>Use <strong>Preview posts</strong> to paste links for one account. Review the batch before sharing.</p>
+          </section>
+          <section>
+            <div class="heading">
+              <h2 id="range"></h2>
+              <button id="prev" aria-label="Previous group">←</button>
+              <button id="next" aria-label="Next group">→</button>
+            </div>
+            <ul id="accounts" aria-labelledby="range"></ul>
+          </section>
+        </div>
+      </div>
+      <footer>
+        <p id="privacy"></p>
+        <p>Data: TopKOLs. A directory entry is a search lead. Ranking requires ten distinct checked posts.</p>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -27,7 +27,7 @@ importScripts("radar-model.js", "radar-roster.js");
     const { enabled, radarEnabled, radarWatch, radarPosts } = await chrome.storage.local.get(defaults);
     let urls;
     if (manual && msg.type === "radar-import") {
-      if (!Array.isArray(msg.urls) || msg.urls.length > 2000) return { ok: false, error: "Add up to 2,000 links at a time." };
+      if (!Array.isArray(msg.urls) || msg.urls.length > ReceiptsRadar.capacity) return { ok: false, error: "Add up to 2,000 links at a time." };
       urls = msg.urls.map(canonical);
       if (urls.some(url => !url)) return invalid;
     } else {
@@ -55,8 +55,12 @@ importScripts("radar-model.js", "radar-roster.js");
         urls = [url];
       } else return invalid;
     }
+    // Check the reconciled size, since duplicates and profile replacements
+    // need no extra slots. Never evict existing work for a manual paste.
     const rows = ReceiptsRadar.merge(radarPosts, urls, receiptsRadarRoster, new Date().toISOString(),
-      receiptsRadarSnapshot, manual || radarWatch === true);
+      receiptsRadarSnapshot, manual || radarWatch === true, ReceiptsRadar.capacity + (manual ? 1 : 0));
+    if (rows.length > ReceiptsRadar.capacity) return { ok: false,
+      error: "This would exceed 2,000 saved links. Nothing changed. Export your list or paste fewer links." };
     const old = new Set(radarPosts.map(p => p.url.toLowerCase()));
     const added = rows.filter(row => !old.has(row.url.toLowerCase()));
     if (added.length || rows.length !== radarPosts.length) await chrome.storage.local.set({ radarPosts: rows });
