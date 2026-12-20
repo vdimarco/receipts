@@ -4,7 +4,11 @@ import "../site/archive-model.js";
 import "../site/archive-zip.js";
 
 declare const ReceiptsZip: { postFiles(file: File): Promise<string[]>; crc32(data: Uint8Array): number };
-declare const ReceiptsArchive: { screen(source: string | string[], handle: string, now?: number): { stats: { total: number; chosen: number }; posts: { id: string }[] } };
+type Screened = { stats: { total: number; excluded: number; repeated: number; unsuitable: number; chosen: number }; posts: { id: string }[] };
+declare const ReceiptsArchive: {
+  screen(source: string | string[], handle: string, now?: number, ids?: string[]): Screened;
+  screenFile(file: File, handle: string, now: number, ids?: string[]): Promise<Screened>;
+};
 
 // Synthetic archives only. Never use a real export in a test.
 type Entry = { name: string; text: string; store?: boolean; encrypted?: boolean; badCrc?: boolean };
@@ -65,6 +69,30 @@ const post = (daysAgo: number, price: number, offset = 0) => {
     entities: { urls: [], user_mentions: [], hashtags: [] } } };
 };
 const part = (n: number, rows: unknown[]) => "window.YTD.tweets.part" + n + " = " + JSON.stringify(rows);
+
+test("one file scan keeps exclusions, conflicts and earliest eligible dates across parts", async () => {
+  const early = post(2, 45000), late = post(2, 46000, 4000), conflict = post(3, 50000), known = post(5, 61000);
+  const a = part(0, [late, conflict, post(4, 61000), post(6, 54000)]);
+  const b = part(1, [early, {tweet:{...conflict.tweet, protected:true}}, known, early]);
+  const file = zip([{name:"data/tweets-part1.js",text:b}, {name:"data/tweets.js",text:a}], true);
+  const ids = [known.tweet.id_str];
+  const result = await ReceiptsArchive.screenFile(file, "Fixture_1", now, ids);
+  expect(result).toEqual(ReceiptsArchive.screen([a,b], "Fixture_1", now, ids));
+  expect(result.posts.map(p=>p.id)).toEqual([post(6, 54000).tweet.id_str, early.tweet.id_str]);
+  expect(result.stats).toEqual({total:8, excluded:1, repeated:3, unsuitable:2, chosen:2});
+});
+
+test("an invalid later part fails the entire scan and mismatched local names are refused", async () => {
+  const text = part(0,[post(2,45000)]);
+  const first = { name:"data/tweets.js", text };
+  const invalid = zip([first, {name:"data/tweets-part1.js",text:"not an archive"}]);
+  await expect(ReceiptsArchive.screenFile(invalid, "Fixture_1", now)).rejects.toThrow("Expected an X tweets");
+  const corrupt = zip([first, {name:"data/tweets-part1.js",text,badCrc:true}]);
+  await expect(ReceiptsArchive.screenFile(corrupt, "Fixture_1", now)).rejects.toThrow("damaged");
+  const bytes = new Uint8Array(await zip([first]).arrayBuffer());
+  bytes[30] = 0x78;
+  await expect(ReceiptsArchive.screenFile(new File([bytes],"input.zip"), "Fixture_1", now)).rejects.toThrow("not an X archive");
+});
 
 test("reads every post file from a deflated archive in order and skips everything else", async () => {
   const file = zip([

@@ -52,6 +52,43 @@ test("YTD multipart and raw tweet arrays preserve exact strings without exposing
   }
 });
 
+test("X hashtag metadata must agree with the complete asset headline", () => {
+  for (const [text, tag, indices, ticker] of [
+    ["#Bitcoin falls below $45,000", "Bitcoin", ["0","8"], "BTC"],
+    ["#Solana trades at $50", "Solana", [0,7], "SOL"],
+    ["Bitcoin (#BTC) trades at $45,000", "BTC", [9,13], "BTC"],
+    ["🚨 JUST IN: #BTC trades at $55,000", "BTC", [11,15], "BTC"],
+    ["🚨 JUST IN: #BTC trades at $55,000", "BTC", ["12","16"], "BTC"],
+  ] as const) {
+    const entities = { hashtags:[{text:tag, indices}], urls:[], symbols:[], user_mentions:[] };
+    expect(read([row(date, text, {entities})]).posts.map(p => p.text), text).toEqual([text]);
+    expect(eligible(text).map(c => c.token.ref)).toEqual([ticker]);
+  }
+  const tag = {text:"BTC",indices:["0","4"]};
+  for (const hashtags of [[tag,tag], [{...tag,text:"ETH"}], [{...tag,indices:[1,5]}],
+    [{...tag,indices:[0,"4.0"]}], [{...tag,expanded_url:"x"}], [null], [true], tag]) {
+    expect(read([row(date,"#BTC is $49,000",{entities:{hashtags}})]).posts).toEqual([]);
+  }
+  const entities = {hashtags:[tag]};
+  for (const text of ["BTC is $49,000","#BTC is $49,000 #ad","#BTC hits $50k if SOL holds","#BTC is $40,000, ETH $2,000"]) {
+    expect(read([row(date,text,{entities})]).posts).toEqual([]);
+  }
+  for (const extra of [{media:[{}]}, {urls:[{}]}, {user_mentions:[{}]}]) {
+    expect(read([row(date,"#BTC is $49,000",{entities:{...entities,...extra}})]).posts).toEqual([]);
+  }
+});
+
+test("fractional asset prices and scaled caps keep their units through preflight", () => {
+  for (const [text, value] of [["XRP is $1.432",1.432], ["SUI is $1.268",1.268],
+    ["SOL market cap is $2.355B",2355000000], ["ETH market cap is $215.345B",215345000000]] as const) {
+    expect(read([row(date,text)]).posts, text).toHaveLength(1);
+    expect(eligible(text).map(c => c.value), text).toEqual([value]);
+  }
+  for (const text of ["ETH is $2.345","Bitcoin is $62.000","SUI market cap is $123.456"]) {
+    expect(read([row(date,text)]).posts, text).toEqual([]);
+  }
+});
+
 test("reject executable, unrelated and malformed input without evaluating or quoting it", () => {
   const marker = "globalThis.archiveSecret = true";
   const text = JSON.stringify([row()]);

@@ -45,9 +45,17 @@ With prior intake files supplied, the offline shortlist returned two leads inste
 
 ### Contribution replay
 
-With submissions disabled, the web preview replayed 281 links already in the desktop inbox against the December 20 public snapshot. It removed 142 IDs already recorded and one other link on an occupied author-day. The remaining 138 included all 16 reports currently available for review. This measures repeat submissions against today's ledger. It cannot predict yield from new sources or the cost of checking them for the first time. The replay made no submissions and added no checks.
+With submissions disabled, the web preview replayed 281 links already in the desktop inbox against the December 20 public snapshot. It removed 142 IDs already recorded and one other link on an occupied author-day. The remaining 138 included all 16 reports available for review at that point. This measures repeat submissions against today's ledger. It cannot predict yield from new sources or the cost of checking them for the first time. The replay made no submissions and added no checks.
 
 The account form matched all 13 date windows for each of the six priority accounts and one 15-character handle. The Chrome and web queries now include all ten assets supported by the review worker. No automated search ran. Search coverage and approval rates for new contributors are still unknown.
+
+### Multipart archives and preflight accuracy
+
+The ZIP reader now processes one post file at a time. A 12-part fixture with 73,728 synthetic rows and about 60 MiB of post files returned the same 288 candidate links and identical screening totals as the previous release. Peak process memory fell from 325 MiB to 135 MiB in separate Node 26.13 runs on Linux. This measures one fixture. A large individual part can still strain a phone, and there is no measured increase in contributor volume.
+
+An offline replay compared the old and new claim filters on 38,068 previously screened Pegos excerpts and 640 [TopKOLs](https://topkols.com) records. All 270 previous Pegos matches remained. Four of 49 preliminary TopKOLs matches were held. Two listings named a blockchain and quoted prices for unrelated tokens. One report described an earlier move, and one contained a second price the parser missed. All 32 proposals across six private groups still had parsable claims. The groups include holds. This test checks the effect of a filter change and does not establish the overall false positive rate.
+
+The latest three referrals came from one editorial link and two directory entries. Each had a matching public excerpt and a reproducible market reading. No independent approval or new published check followed from this screen. A person still needs to inspect original context and attached media. Directory attribution goes to [TopKOLs](https://topkols.com).
 
 ## Published community batches
 

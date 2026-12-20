@@ -3,7 +3,7 @@
 import { Database } from "bun:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 import { BinanceDays, binanceReading, dayFor, GUARD_PAIR, PAIRS, type StoredDay } from "./binance-review.ts";
-import { FORECAST_OR_HISTORY, TRANSIENT_LEVEL, parseClaims, type Claim } from "./claims.ts";
+import { FORECAST_OR_HISTORY, TRANSIENT_LEVEL, findTokens, parseClaims, type Claim } from "./claims.ts";
 import { parseHistory, PUBLIC_BASE } from "./coingecko.ts";
 import { postedFromId } from "./grade.ts";
 import { MAX_READS, ReviewCache } from "./review-cache.ts";
@@ -25,6 +25,12 @@ const nonspot = /\b(?:going to|gonna|towards?|wish(?:es|ed|ing)?|portfolio|asset
 // A dollar sign can refer to another currency. A non-USD quote needs
 // a different reference series and cannot be silently graded against USD.
 const otherCurrency = /[£€¥₹₩₽₺₱฿]|\b(?:MXN|CAD|AUD|NZD|HKD|SGD|TWD|ARS|CLP|COP|BRL|CNY|JPY|EUR|GBP|INR|RUB|KRW|TRY|IDR|pesos?|reais|rupees?|dólares mexicanos|Canadian dollars?|Australian dollars?)\b|\b(?:R|CA|C|AU|A|HK|NZ|S|MX)\$\d/iu;
+// A listing's network label doesn't identify the asset being priced.
+const networkLabel = /(?:^|[^\w-])(?:chain|blockchain|network)\s*[:：]\s*#?$/i;
+// A second price without a currency sign is invisible to the USD parser.
+// Match a named asset's price action and a stand-alone amount, excluding
+// percentages and quantities with a unit such as "hits 500 transactions".
+const barePrice = /^\s+(?:just\s+)?(?:hits?|reach(?:es|ed)?|trades? at|(?:falls?|drops?|rises?|breaks?) (?:to|above|below))\s+(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?k?(?=\s*(?:USD\b|[.,;!](?!\d)|$))/i;
 type AssetClaim = Claim & { token: NonNullable<Claim["token"]>; value: number };
 export function eligible(text: string) {
   if (otherCurrency.test(text) || unsupported.test(text) || nonspot.test(text) || TRANSIENT_LEVEL.test(text) || FORECAST_OR_HISTORY.test(text)) return [];
@@ -32,6 +38,11 @@ export function eligible(text: string) {
   // direction on a simple untimed price, never a market-cap estimate.
   if (/[→↗↘⇒⟶➜]|[-=]>/.test(text) || /\$[\d,.]+k?\s+(?:by|before|within|in|on)\b/i.test(text)) return [];
   const parsed = parseClaims(text);
+  if (!parsed.length) return [];
+  if (parsed.some(c => c.token && networkLabel.test(text.slice(0, c.token.index)))) return [];
+  // An earlier move cannot be checked using the price at posting time.
+  if (parsed.some(c => c.kind === "price" && /^\s+mid[- ]?week\b/i.test(text.slice(c.index + c.raw.length)))) return [];
+  if (findTokens(text).some(t => barePrice.test(text.slice(t.index + (t.len ?? t.ref.length))))) return [];
   if (/[<>≥≤]/.test(text)) {
     const headline = text.trim().replace(/^(?:(?:just in|breaking|now|update)\s*:\s*)/i, "");
     const m = /^[$#]?[a-z]{2,12}\s*(?:[<>]=?|[≥≤])\s*\$(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?k?(?:\s+[$#]([a-z]{2,8}))?\s*[.!]*$/i.exec(headline);
