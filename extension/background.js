@@ -93,6 +93,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     voterId().then((voter) => call("/vote", post({ url: msg.url, vote: msg.vote, voter }), reply));
     return true;
   }
+  if (msg?.type === "reason") {
+    voterId().then((voter) => call("/feedback", post({ url: msg.url, voter, reason: msg.reason }), reply));
+    return true;
+  }
   if (msg?.type === "note") {
     call("/note", post({ url: msg.url }), reply);
     return true;

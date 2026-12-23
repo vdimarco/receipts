@@ -72,6 +72,7 @@ function evidence(a, cell) {
     facts.push(a.unknown + " unverified", a.opinion + " opinion, forecast or history");
     if (a.notes) facts.push("Community Notes on " + a.notes + (a.notes === 1 ? " post" : " posts"));
     if (a.agree + a.disagree) facts.push("Reader votes on the marks — " + a.agree + " agree, " + a.disagree + " disagree");
+    if (a.reasons) facts.push(a.reasons + (a.reasons === 1 ? " reader reason" : " reader reasons") + " on what's wrong");
   }
   cell.append(profile, element("p", facts.join(" · ")));
 

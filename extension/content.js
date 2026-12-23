@@ -196,29 +196,109 @@
     const line = el("div", "rcpt-row rcpt-account", r.body.account?.line ?? `@${handleOf(r.url)}: first checked post`);
     line.dataset.handle = handleOf(r.url).toLowerCase();
     const ask = el("div", "rcpt-row rcpt-vote");
-    const said = el("span", "rcpt-dim", r.voted ? `You said the marks look ${r.voted === "agree" ? "right" : "wrong"}. ` : "Do these marks look right? ");
+    // role="status" makes the saved or failed result announced and visible right where the click happened.
+    const said = el("span", "rcpt-dim");
+    said.setAttribute("role", "status");
+    said.textContent = r.voted ? `Saved: you said the marks look ${r.voted === "agree" ? "right" : "wrong"}. ` : "Do these marks look right? ";
     ask.append(said);
+    const buttons = [];
     for (const [vote, label] of [["agree", "Agree"], ["disagree", "Disagree"]]) {
       const b = el("button", `rcpt-btn${r.voted === vote ? " rcpt-btn-on" : ""}`, label);
       b.type = "button";
       b.setAttribute("aria-pressed", String(r.voted === vote));
+      buttons.push(b);
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         e.preventDefault();
-        chrome.runtime.sendMessage({ type: "vote", url: r.url, vote }, (res) => {
-          if (chrome.runtime.lastError || !res?.ok) return (said.textContent = "Couldn’t save your vote. ");
+        // Show the click at once; the server answer replaces this text.
+        said.textContent = "Saving your vote…";
+        buttons.forEach((x) => (x.disabled = true));
+        sendOrExplain({ type: "vote", url: r.url, vote }, (res, stale) => {
+          buttons.forEach((x) => (x.disabled = false));
+          if (!res?.ok) {
+            said.textContent = stale || "Couldn’t save your vote. Click again to retry. ";
+            return;
+          }
           r.voted = vote;
+          // Changing the vote withdraws the reason. Disagreeing again reopens the box to replace it.
+          r.reasonSent = false;
+          if (vote === "agree") r.draft = "";
           syncAccount(res.body.account);
-          said.textContent = `You said the marks look ${vote === "agree" ? "right" : "wrong"}. `;
-          ask.querySelectorAll(".rcpt-btn").forEach((x) => {
+          said.textContent = `Saved: you said the marks look ${vote === "agree" ? "right" : "wrong"}. `;
+          buttons.forEach((x) => {
             x.classList.toggle("rcpt-btn-on", x === b);
             x.setAttribute("aria-pressed", String(x === b));
           });
+          reasonBox(ask, r);
         });
       });
       ask.append(b);
     }
     bar.append(line, ask);
+    reasonBox(ask, r);
+  }
+
+  // Reloading the extension orphans tabs that are already open: sendMessage then throws instead of calling back.
+  function sendOrExplain(message, done) {
+    try {
+      chrome.runtime.sendMessage(message, (res) => done(chrome.runtime.lastError ? undefined : res));
+    } catch {
+      done(undefined, "Receipts was updated. Reload this page. ");
+    }
+  }
+
+  // After Disagree: an optional box for what is wrong. Only the text is sent, and only to the local server.
+  // The draft and sent state live on r, because X can recreate the card at any time.
+  function reasonBox(ask, r) {
+    ask.parentElement?.querySelector(".rcpt-reason")?.remove();
+    if (r.voted !== "disagree") return;
+    const box = el("form", "rcpt-row rcpt-reason");
+    const status = el("span", "rcpt-dim");
+    status.setAttribute("role", "status");
+    if (r.reasonSent) {
+      status.textContent = "Thanks, sent. ";
+      box.append(status);
+      ask.after(box);
+      return;
+    }
+    const label = el("label", "rcpt-dim", "What’s wrong? Optional.");
+    const text = el("textarea");
+    text.maxLength = 500;
+    text.rows = 2;
+    text.value = r.draft ?? "";
+    label.append(text);
+    const send = el("button", "rcpt-btn", "Send");
+    send.type = "submit";
+    send.disabled = !text.value.trim();
+    text.addEventListener("input", () => {
+      r.draft = text.value;
+      send.disabled = !text.value.trim();
+    });
+    // Keep typing away from X's single-key shortcuts.
+    for (const type of ["keydown", "keypress", "keyup"]) box.addEventListener(type, (e) => e.stopPropagation());
+    box.addEventListener("submit", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const reason = text.value.trim();
+      if (!reason) return;
+      text.disabled = send.disabled = true;
+      status.textContent = "Sending…";
+      sendOrExplain({ type: "reason", url: r.url, reason }, (res, stale) => {
+        if (!res?.ok) {
+          text.disabled = send.disabled = false;
+          status.textContent = stale || "Couldn’t send. Try again. ";
+          return;
+        }
+        if (r.voted !== "disagree") return;
+        r.reasonSent = true;
+        r.draft = "";
+        status.textContent = "Thanks, sent. ";
+        send.remove();
+        label.remove();
+      });
+    });
+    box.append(label, send, " ", status);
+    ask.after(box);
   }
 
   function badge(art, r) {

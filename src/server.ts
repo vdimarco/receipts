@@ -7,7 +7,7 @@ import { postedFromId } from "./grade.ts";
 import { parsePredictions } from "./predictions.ts";
 import { realDeps, type Deps } from "./ledger.ts";
 import { b58encode, loadKeypair, type ReceiptOut } from "./receipt.ts";
-import { hasFailedSource, MIN_POSTS, parseStatusUrl, recordCheck, recordNote, recordVote } from "./scores.ts";
+import { hasFailedSource, MIN_POSTS, parseStatusUrl, recordCheck, recordNote, recordReason, recordVote } from "./scores.ts";
 import { openScores } from "./server-store.ts";
 
 const CHECK_TTL = 10 * 60_000;
@@ -126,7 +126,7 @@ export function startServer({ cfg, dataPath, wallets = [], chainRpc, port = 0, l
             partial: view?.wallets.some((w) => !!w.error) ?? false,
           });
         }
-        if (req.method !== "POST" || !["/check", "/forecast", "/vote", "/note"].includes(pathname)) return error("not found", 404);
+        if (req.method !== "POST" || !["/check", "/forecast", "/vote", "/note", "/feedback"].includes(pathname)) return error("not found", 404);
         if (!/^application\/json(?:\s*;|$)/i.test(req.headers.get("content-type") ?? "")) return error("send JSON", 415);
         const body: any = await req.json().catch(() => undefined);
         if (!body || typeof body !== "object" || Array.isArray(body)) return error("send a JSON object");
@@ -134,10 +134,12 @@ export function startServer({ cfg, dataPath, wallets = [], chainRpc, port = 0, l
         if (!post && (body.url !== undefined || pathname !== "/check")) return error("bad status URL");
         const url = post && `https://x.com/${post.handle}/status/${post.id}`;
         const postKey = post && `${post.handle.toLowerCase()}/${post.id}`;
-        if (pathname === "/vote" || pathname === "/note") {
+        if (pathname === "/vote" || pathname === "/note" || pathname === "/feedback") {
           const ok = await local.write(postKey!, (store) => pathname === "/vote"
             ? recordVote(store, url, body.voter, body.vote)
-            : recordNote(store, url));
+            : pathname === "/feedback"
+              ? recordReason(store, url, body.voter, body.reason)
+              : recordNote(store, url));
           if (!ok) return error("not recorded");
           return json({ ok: true, account: account(local.store, post!.handle) });
         }

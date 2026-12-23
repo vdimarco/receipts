@@ -88,7 +88,27 @@ async function main() {
     await feed.keyboard.press("Escape");
     await feed.locator(".rcpt-tip").waitFor({ state: "hidden" });
     await feed.getByText("Agree", { exact: true }).first().click();
-    await feed.getByText(/You said the marks look right/).waitFor();
+    await feed.getByText(/Saved: you said the marks look right/).waitFor();
+    // Disagreeing opens an optional box; the reason is sent only when the reader sends it.
+    await feed.getByText("Disagree", { exact: true }).first().click();
+    await feed.getByText(/Saved: you said the marks look wrong/).waitFor();
+    const reason = feed.locator(".rcpt-reason");
+    assert.equal(await reason.locator("button[type=submit]").isDisabled(), true);
+    await feed.evaluate(() => document.addEventListener("keydown", () => { window.leakedKeys = true; }));
+    await reason.locator("textarea").pressSequentially("Wrong");
+    assert.equal(await feed.evaluate(() => window.leakedKeys), undefined);
+    await reason.locator("textarea").fill("The price was from the wrong day");
+    // X can recreate the card. The draft, then the sent state, must survive it.
+    await feed.locator(".rcpt-bar").first().evaluate(n => n.remove());
+    await reason.waitFor();
+    assert.equal(await reason.locator("textarea").inputValue(), "The price was from the wrong day");
+    await reason.locator("button[type=submit]").click();
+    await feed.getByText("Thanks, sent.").waitFor();
+    await feed.locator(".rcpt-bar").first().evaluate(n => n.remove());
+    await feed.getByText("Thanks, sent.").waitFor();
+    await feed.getByText("Agree", { exact: true }).first().click();
+    await feed.getByText(/Saved: you said the marks look right/).waitFor();
+    assert.equal(await reason.count(), 0);
     await popup.locator("#on").uncheck();
     await feed.locator(".rcpt-bar").first().waitFor({ state: "detached" });
     await popup.locator("#on").check();

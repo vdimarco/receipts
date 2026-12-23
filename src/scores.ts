@@ -34,6 +34,8 @@ export interface Store {
   posts: Record<string, PostRecord>;
   /** votes[postKey][voterId] = 1 (the marks look right) or -1 (they don't). */
   votes: Record<string, Record<string, 1 | -1>>;
+  /** reasons[postKey][voterId] = what a reader said is wrong after a disagree vote. Kept local, never exported. */
+  reasons?: Record<string, Record<string, string>>;
 }
 
 interface Totals {
@@ -51,6 +53,8 @@ interface Totals {
   notes: number;
   agree: number;
   disagree: number;
+  /** Written reasons from readers who disagreed. Local only; the text itself is never shown here. */
+  reasons: number;
 }
 
 export interface AccountScore extends Totals {
@@ -149,11 +153,32 @@ export function recordVote(store: Store, url: unknown, voter: unknown, vote: unk
   const after = vote === "agree" ? 1 : -1;
   if (before === after) return true;
   votes[voter] = after;
+  // A reason explains a disagree vote, so it goes when the reader changes their mind.
+  const reasons = store.reasons?.[key];
+  const withdrawn = after === 1 && !!reasons && Object.hasOwn(reasons, voter);
+  if (withdrawn) delete reasons[voter];
   const totals = indexes.get(store)?.get(s.handle.toLowerCase())?.totals;
   if (totals) {
     if (before === 1 || before === -1) totals[before === 1 ? "agree" : "disagree"]--;
     totals[after === 1 ? "agree" : "disagree"]++;
+    if (withdrawn) totals.reasons--;
   }
+  return true;
+}
+
+/** Optional text a reader gives after disagreeing. Only a voter who disagreed may add one. */
+export function recordReason(store: Store, url: unknown, voter: unknown, reason: unknown): boolean {
+  const s = parseStatusUrl(url);
+  if (!s || typeof voter !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(voter)) return false;
+  if (typeof reason !== "string" || !reason.trim() || reason.trim().length > 500) return false;
+  const key = keyOf(s.handle, s.id);
+  if (!store.posts[key] || store.votes[key]?.[voter] !== -1) return false;
+  const reasons = (store.reasons ??= {});
+  const byVoter = (reasons[key] ??= {});
+  const isNew = !Object.hasOwn(byVoter, voter);
+  byVoter[voter] = reason.trim();
+  const totals = indexes.get(store)?.get(s.handle.toLowerCase())?.totals;
+  if (totals && isNew) totals.reasons++;
   return true;
 }
 
@@ -180,7 +205,7 @@ function countPost(by: Map<string, IndexedAccount>, p: PostRecord, delta: 1 | -1
     account = {
       totals: {
         handle: p.handle, posts: 0, checkedPosts: 0, cleanPosts: 0, held: 0, off: 0,
-        olderData: 0, unknown: 0, opinion: 0, notes: 0, agree: 0, disagree: 0,
+        olderData: 0, unknown: 0, opinion: 0, notes: 0, agree: 0, disagree: 0, reasons: 0,
       },
       posts: new Map(),
     };
@@ -218,6 +243,7 @@ function indexFor(store: Store): Map<string, IndexedAccount> {
   for (const [key, p] of Object.entries(store.posts)) {
     const a = countPost(by, p, 1);
     for (const vote of Object.values(store.votes[key] ?? {})) a[vote === 1 ? "agree" : "disagree"]++;
+    a.reasons += Object.keys(store.reasons?.[key] ?? {}).length;
   }
   indexes.set(store, by);
   return by;
@@ -271,7 +297,10 @@ export function describe(a: AccountScore): string {
   }
   if (a.olderData) parts.push(`${a.olderData} used older data`);
   if (a.notes) parts.push(`${a.notes} Community Note${a.notes === 1 ? "" : "s"}`);
-  if (a.communityAgree !== undefined) parts.push(`readers agreed with ${Math.round(a.communityAgree * 100)}% of ${a.agree + a.disagree} ${a.agree + a.disagree === 1 ? "vote" : "votes"}`);
+  const votes = a.agree + a.disagree;
+  // Votes never affect the score. Beside "No checked numbers yet" a percentage reads like one, so give only the count.
+  if (votes && a.numbers) parts.push(`readers agreed with ${Math.round(a.communityAgree! * 100)}% of ${votes} ${votes === 1 ? "vote" : "votes"}`);
+  else if (votes) parts.push(`${votes} reader ${votes === 1 ? "vote" : "votes"}, not scored`);
   return parts.join(" · ");
 }
 
@@ -291,7 +320,7 @@ export function loadStore(path: string): Store {
   const data = JSON.parse(raw);
   const invalid = () => new Error(`Invalid score data in ${path}. Restore the file before starting Receipts.`);
   if (!isRecord(data) || !isRecord(data.posts) || ("votes" in data && !isRecord(data.votes))) throw invalid();
-  const store = { posts: data.posts, votes: data.votes ?? {} } as Store;
+  const store = { posts: data.posts, votes: data.votes ?? {}, reasons: data.reasons ?? {} } as Store;
   for (const [key, p] of Object.entries(store.posts)) {
     if (!p || !validHandle(p.handle) || typeof p.checkedAt !== "string") throw invalid();
     if (typeof p.key !== "string" || !/^\d{5,25}$/.test(p.key) || key !== keyOf(p.handle, p.key)) throw invalid();
@@ -300,6 +329,11 @@ export function loadStore(path: string): Store {
   }
   for (const [key, votes] of Object.entries(store.votes)) {
     if (!Object.hasOwn(store.posts, key) || !isRecord(votes) || !Object.values(votes).every(v => v === 1 || v === -1)) throw invalid();
+  }
+  if (!isRecord(store.reasons)) throw invalid();
+  for (const [key, reasons] of Object.entries(store.reasons)) {
+    if (!Object.hasOwn(store.posts, key) || !isRecord(reasons)) throw invalid();
+    if (!Object.values(reasons).every(t => typeof t === "string" && t.length > 0 && t.length <= 500)) throw invalid();
   }
   return store;
 }
