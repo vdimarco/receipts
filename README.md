@@ -1,12 +1,20 @@
 # Receipts
 
-**536 accounts tracked · 1,918 posts scanned · 1,141 posts checked · 41 accounts ranked**
+<!-- current-sample -->
+**582 accounts tracked · 2,086 posts scanned · 1,309 checked · 45 ranked**
+
+Current sample as of 18 Dec 2026. The January 2022 feeds are separate.
+<!-- /current-sample -->
+
+[Current rankings](https://receipts-blush.vercel.app/leaderboard.html?record=ranked) · [64 Bitcoin price feeds from January 2022](https://receipts-blush.vercel.app/leaderboard.html?sample=feeds) · [Sources and inclusion rules](docs/COVERAGE.md)
+
+The older feeds include automated accounts. Each sample has its own standings. Both use the same ten-post minimum.
 
 Receipts is a Chrome extension that checks prices, moves and market caps as you scroll. Focus a number to see the claim, the market reading and when it was recorded.
 
-Of 1,439 numbers checked against CoinGecko, **203 fell outside tolerance (14.1%)** and 1,236 held up. Across the checked posts, 955 passed every check and 186 had at least one miss.
+In the December 16 baseline, 206 of 1,469 figures fell outside CoinGecko tolerances (14.0%). The other 1,263 held up. Across 1,167 checked posts, 978 passed every check and 189 had at least one miss.
 
-[Watch the Chrome extension in action](https://youtu.be/fG-YlhBxPXY) · [Set up the extension](https://receipts-blush.vercel.app/#install) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) · [Replay offline](DEMO.md) · [Run locally](#run-it)
+[Check a post](https://receipts-blush.vercel.app/live.html) · [Watch the Chrome extension in action](https://youtu.be/fG-YlhBxPXY) · [Set up the extension](https://receipts-blush.vercel.app/#install) · [Explore the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) · [Replay offline](DEMO.md) · [Run locally](#run-it)
 
 ## One post, two market caps
 
@@ -20,19 +28,25 @@ Of 1,439 numbers checked against CoinGecko, **203 fell outside tolerance (14.1%)
 
 Open `site/index.html` offline or run `bun run demo` with [Bun 1.4+](https://bun.sh). The replay verifies both historical response hashes. Neither path needs an API key, X login or wallet.
 
+## Help build more records
+
+[Find the next accounts to rank](https://receipts-blush.vercel.app/grow.html) · [Contribute up to 25 links](https://receipts-blush.vercel.app/live.html#batch) · [Download Chrome 0.9.0](https://receipts-blush.vercel.app/Receipts-Chrome.zip) · [Growth plan and operator guide](docs/GROWTH.md) · [Measured progress](docs/PROGRESS.md)
+
+The current series starts at 1,167 checked posts and 44 ranked accounts. The long-term goals are 116,700 distinct checked posts and 4,400 ranks. The [progress report](docs/PROGRESS.md) groups known edits and excludes community batches without human approval. The public ledger retains each checked ID. The five December 18 batches received AI review only. [Account links](https://receipts-blush.vercel.app/leaderboard.html?account=coinbureau) open a specific record with post-level evidence.
+
 ## What the leaderboard measures
 
-The December 15, 2026 snapshot combines the [watchlist](accounts/crypto-kols.txt) with accounts found through searches and saved posts. The watchlist keeps 53 accounts visible even though we collected no posts from them. Of the 536 tracked accounts, 483 have posts and 441 have at least one checked post. **41 reached ten distinct checked posts** and earned a rank, including [27 with at least 100,000 followers](https://receipts-blush.vercel.app/leaderboard.html?record=major). Follower counts only control that filter.
+The December 16, 2026 snapshot combines the [watchlist](accounts/crypto-kols.txt) with accounts found through searches and saved posts. The watchlist keeps 53 accounts visible even though we collected no posts from them. Of the 538 tracked accounts, 485 have posts and 443 have at least one checked post. **44 reached ten distinct checked posts** and earned a rank, including [27 with at least 100,000 followers](https://receipts-blush.vercel.app/leaderboard.html?record=major). Follower counts only control that filter.
 
 Open the [leaderboard](https://receipts-blush.vercel.app/leaderboard.html) or `site/leaderboard.html`. Search for an account, expand it and choose **View figures** on a price report. The date links to the post on X. Select up to three accounts to compare. On mobile, tap **Filters** to change the view. **Export CSV** includes all matching accounts across pages. Sorting and filtering preserve the overall ranks.
 
-**How to read a miss.** The [December 15 searches](docs/PILOT.md) targeted price reports. We used the latest hourly CoinGecko sample at or before publication, at most two hours old. A price can cross a threshold between readings. A miss measures the gap from that snapshot. The 14.1% rate applies to this sample alone. For [65 archived posts](examples/supplement-counts.json), the saved screen name is the only author evidence.
+**How to read a miss.** The [December 15 searches](docs/PILOT.md) targeted price reports. We used the latest hourly CoinGecko sample at or before publication, at most two hours old. A price can cross a threshold between readings. A miss measures the gap from that snapshot. The 14.0% rate applies to this sample alone. For [91 archived posts](docs/COVERAGE.md#december-16-update), the saved screen name is the only author evidence.
 
 ### Download the evidence
 
-The [post ledger](site/posts.csv) links to all 1,918 distinct X posts and gives the verdict counts for each. Join it to the [itemized comparisons](site/figures.csv) on `post_url`. For 1,122 posts the 1,385 rows give the claimed value, observation, unit, UTC timestamp and result. Four more posts link to saved receipts with 37 figures. The remaining 15 posts retain verdict counts for 17 figures. Those 15 use the rules in force when recorded. The current checker requires explicit time windows for changes.
+The [post ledger](site/posts.csv) links to all 1,944 distinct X posts and gives the verdict counts for each. Join it to the [itemized comparisons](site/figures.csv) on `post_url`. For 1,148 posts the 1,415 rows give the claimed value, observation, unit, UTC timestamp and result. Four more posts link to saved receipts with 37 figures. The remaining 15 posts retain verdict counts for 17 figures. Those 15 use the rules in force when recorded. The current checker requires explicit time windows for changes.
 
-A directional comparison can pass within tolerance even when the reading is on the other side of the threshold. This happened in 357 of 984 itemized directional comparisons. Look for `margin_only=1` in the CSV. See [the sampling and export notes](docs/PILOT.md#downloadable-evidence) for details.
+A directional comparison can pass within tolerance even when the reading is on the other side of the threshold. This happened in 361 of 994 itemized directional comparisons. Look for `margin_only=1` in the CSV. See [the sampling and export notes](docs/COVERAGE.md) for details.
 
 ## Account scores
 
@@ -60,6 +74,14 @@ In the extension, select **Check forecast** on a supported dated USD target. Eac
 
 ## Run it
 
+### Check visible posts without a local server
+
+[Download the project](https://github.com/vdimarco/receipts/archive/refs/heads/codex/receipts-live.zip) and unzip it. Open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the `extension/` folder. In the Receipts popup, turn on **Use hosted checks** and grant access. Open or refresh X. The extension shows comparisons under visible posts as you scroll.
+
+Hosted mode is optional. It sends eligible post links to Receipts, which can reveal what you read. It sends no post text or browser cookies. Each link includes the post author’s handle and status ID. The service uses saved evidence for archived posts and requests public excerpts from X for other links. Incomplete or ambiguous excerpts can be unavailable. These checks never affect rankings. Disable the toggle to remove site access. The local option below supports inline marks, saved records, voting and forecasts.
+
+### Run the local server
+
 Use [Bun 1.4 or later](https://bun.sh). There are no runtime packages to install.
 
 ```bash
@@ -82,7 +104,7 @@ The card can show the price, 24-hour move, market cap, distance from the all-tim
 bun run src/cli.ts '$SOL mcap is at $34B. $HYPE mcap is $18B.' --posted-at 2026-12-12T09:21:17Z
 ```
 
-The CLI and server make live requests and write results and call ledgers to `out/`. The extension sends matching text, publication time and link to the local server at port 8787. Receipts keeps the files until you remove them. Leave the wallet unset to skip publishing Solana memos.
+The CLI and server make live requests and write results and call ledgers to `out/`. In local mode the extension sends matching text, publication time and link to the local server at port 8787. Receipts keeps the files until you remove them. Leave the wallet unset to skip publishing Solana memos.
 
 ### Grade many accounts at once
 
@@ -94,6 +116,28 @@ bun run build:leaderboard --report data/batch.json
 In `posts.txt`, put each status link on its own line followed by the post text, or use JSON Lines with `url` and `text` fields. The grader reads the publication time from the input or status ID and uses the extension’s time policy. With a wallet configured, `--receipts` requests a memo for each eligible result. The default delay between posts is eight seconds without a CoinGecko key and half a second with one. Set `--delay` in milliseconds to suit your plan.
 
 The report command prints a local HTML path under `out/`. It runs offline, leaves the public snapshot unchanged and omits post text, voter IDs and wallet details. Anyone with the report can see handles, status IDs, dates and counts. For very large stores, use the paginated extension.
+
+### Discover accounts with X Radar
+
+Open **Radar discovery** from the Chrome popup, enable **Scan visible results** and browse a crypto query in [X Radar](https://x.com/i/radar). There are sample queries in the extension. This works without a local server, hosted checks or an X API token. The scanner only observes the visible results of queries you open. It never runs a background search.
+
+Turn on **Include watchlist posts** to save links for known authors below ten eligible checks. The **Watchlist** uses the same counts as [Grow](https://receipts-blush.vercel.app/grow.html). Known edits count once and AI-only additions are excluded. The public leaderboard still shows the full ledger.
+
+Use **Search these accounts together** to copy a query for up to five authors over four weeks. Pick the authors and dates before comparing outcomes. **New dates only** shows the earliest saved link by publication time on each uncovered UTC day per author. It keeps other links available when you clear the filter. Check for earlier eligible reports and include misses.
+
+For new authors, use **Plan Radar searches from a CSV** with a [credited directory export](docs/GROWTH.md#directory-searches). The planner excludes tracked and locally saved handles, keeps the list in one tab and builds queries without opening X. It uses no saved-link slots.
+
+Use **Find posts** for a single account. Profile-only leads have zero posts. Opening a result can attach a status link when Chrome identifies the Radar tab and the authors match. Use **Add public X links** if the tab association is missing. Check the original author before treating a handle as verified. Selecting **Check** prepares a link on the [public checker](https://receipts-blush.vercel.app/live.html). Review it and click **Check post** to request a comparison.
+
+Automatic capture keeps the newest 2,000 links on this device. A paste that would exceed the limit is refused in full. Use **Export JSON** to keep a copy. **Clear** removes the shortlist and turns off discovery. The master pause also pauses discovery. Hosted checking of open X posts is a separate opt-in. Discovery cannot change scores, the watchlist or paid intake.
+
+Select a batch in Radar and review each URL before sending it. For one link, choose **Contribute** on a public post and confirm **Send link for review** to share only that URL with Receipts. The [hourly review queue](docs/LIVE_STREAM.md#review-contributed-links) uses public, keyless endpoints. Suggestions expire after 30 days. Contributions require review before they can affect rankings.
+
+### Check an X stream
+
+Use `bun run serve:live` to open the checker at [localhost](http://127.0.0.1:8080). Paste a public X URL for publication-time evidence or a claim for a current comparison. Visitor checks never change the rankings. The automatic watchlist stays off until separately enabled.
+
+Run `bun run live demo` to replay a post through the stream worker offline. Use `bun run live plan` to preview the filter rules for all currently tracked accounts. The [stream guide](docs/LIVE_STREAM.md) covers opt-in paid intake, provider budgets and the separate local leaderboard. Both preview commands work without credentials.
 
 ### Optional paid X import
 

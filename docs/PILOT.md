@@ -1,5 +1,7 @@
 # December 15 leaderboard pilot
 
+This report describes the December 15 release. [Updated coverage](COVERAGE.md) includes an additional archive batch and a separately ranked historical price-feed sample. For the original downloads, use the [pinned December 15 build](https://github.com/vdimarco/receipts/tree/9e2f259e086eec3ae6e21ed2936f773877e62868/site).
+
 [Open the leaderboard](https://receipts-blush.vercel.app/leaderboard.html) and expand an account. Choose **View figures** to compare the claim with the observation. The date links to the original X post. The [100K+ view](https://receipts-blush.vercel.app/leaderboard.html?record=major) includes 27 ranked accounts with 369 checked posts and 443 numerical comparisons between them. The filter keeps each account’s rank across the full sample. Follower counts never change a score.
 
 ## Downloadable evidence
@@ -31,7 +33,7 @@ For these reports the comparison uses the latest sample at or before publication
 
 ## Saved public X archive
 
-The [separate archive supplement](../examples/supplement-counts.json) adds 54 posts and 11 comments on quoted posts. We removed the quoted material and reviewed only the author’s own words. This previously saved Parquet file has no documented publisher. Its SHA-256 digest appears in the supplement. It identifies authors by saved screen name alone. The leaderboard labels these records and links by status ID because we could not confirm the current owner of each handle. The stored publication time and the status ID agree to within one second.
+The [separate archive supplement](../examples/supplement-counts.json) adds 54 posts and 11 comments on quoted posts. We removed the quoted material and reviewed only the author’s own words. The file was initially unattributed. Its SHA-256 later matched [Stephan Akkerman’s crypto archive](https://huggingface.co/datasets/StephanAkkerman/financial-tweets-crypto). Its SHA-256 digest appears in the supplement. It identifies authors by saved screen name alone. The leaderboard labels these records and links by status ID because we could not confirm the current owner of each handle. The stored publication time and the status ID agree to within one second.
 
 We excluded IDs already on the board or in the forecast set, along with ambiguous prices and trades. We compared each retained figure with the same archived CoinGecko charts used above. None of the 65 was collected in the new Radar search.
 

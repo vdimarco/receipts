@@ -191,3 +191,19 @@ describe("upstream data", () => {
     expect(receipt?.error).toContain("provider");
   });
 });
+
+test("payout amounts such as bug bounties get no mark, even when a coin is named later", () => {
+  const bounty = "Up to $200,000 bug bounty (2x boost) 🔥\n\n🥇 Critical: $100K–$200K\n\n🥈 High: $20K–$100K\n\n" +
+    "Find vulnerabilities in Jump Crypto's Firedancer validator client for Solana and submit through their bounty portal.\n\n" +
+    "Paid in USDC on Solana. 2x rewards apply through Jan 15.";
+  expect(parseClaims(bounty)).toEqual([]);
+  for (const t of ["Win $5,000 building on Solana", "Earn $200,000 finding bugs in the Solana validator",
+    "$200,000 in USDC for Solana developers", "Solana fund raised $20,000", "Up to $200,000 for Solana security research"])
+    expect([t, parseClaims(t)]).toEqual([t, []]);
+  // Real prices survive beside a payout, and beside words like "funding" or "wins".
+  const prices = (t: string) => parseClaims(t).filter(c => c.kind === "price").map(c => [c.token?.ref, c.value]);
+  expect(prices("$50K prize pool for the hackathon, $SOL at $250")).toEqual([["SOL", 250]]);
+  expect(prices("BTC wins back $97,000")).toEqual([["BTC", 97000]]);
+  expect(prices("Bitcoin at $97,000 as funding turns negative")).toEqual([["BTC", 97000]]);
+  expect(parseClaims("$SOL at $250").map(c => [c.kind, c.value])).toEqual([["price", 250]]);
+});

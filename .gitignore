@@ -6,3 +6,4 @@ data/
 /posts*.jsonl
 /all.jsonl
 /grades.md
+__pycache__/

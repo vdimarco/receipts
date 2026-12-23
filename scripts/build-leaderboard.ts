@@ -1,6 +1,11 @@
+import { knownVersions } from "../src/edit-histories.ts";
 // The published snapshot reads only the checked-in examples and roster. Local
 // score exports use an explicit path and a separate, ignored output directory.
 import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import community from "../examples/community-batches.json";
+import { validatePublishedBatch } from "./community-validation.ts";
+import { feedArchive } from "./feed-archive.ts";
+import { publicSummary, renderReadme, renderSummary } from "./publish-summary.ts";
 import { publicCsv } from "./publish-csv.ts";
 import { join } from "node:path";
 import { EXAMPLES, exampleStore } from "../src/example-scores.ts";
@@ -9,7 +14,8 @@ import { loadStore, MIN_POSTS, parseStatusUrl, scoreAccounts, validHandle, type 
 
 type Profile = { handle: string; name: string; group: string };
 type Comparison = {
-  token: string; kind: "price" | "market_cap" | "change"; cmp: "eq" | "gte" | "lte"; window?: string;
+  source?: string;
+  token: string; kind: "price" | "market_cap" | "change" | "volume"; cmp: "eq" | "gte" | "lte"; window?: string;
   value: number; actual: number; at: string; match: boolean; reviewed?: boolean; shorthand?: boolean;
 };
 type Evidence = {
@@ -26,13 +32,61 @@ type Pilot = { checkedAt: string; accounts: (Profile & { posts: PilotPost[] })[]
 type Reach = { followers: number; asOf: string; source: string; url: string };
 type Publication = { batches: Pilot[]; reach: Record<string, Reach> };
 
-export const BOARD_BATCHES = ["pilot", "expansion", "radar", "supplement"] as const;
+// Adding reviewed evidence to the public sample requires an explicit
+// manifest edit and code review. Files left in data/ never participate.
+const additions: string[] = community;
+if (!Array.isArray(additions) || new Set(additions).size !== additions.length ||
+    additions.some(n => typeof n !== "string" || !/^community-[0-9]{8}-[0-9]{2}$/.test(n))) {
+  throw new Error("Invalid community batch manifest");
+}
+export const BOARD_BATCHES = ["pilot", "expansion", "radar", "supplement", "financial", ...additions];
+
+// At staging the snapshot is the existing board. During the build it also
+// contains the proposed rows, so distinguish a row from another post that day.
+export function assertCommunityDays(batches: Pilot[], accounts: { handle: string; evidence: Evidence[] }[] = []) {
+  const days = new Map<string, string>();
+  for (const batch of batches) {
+    for (const account of batch.accounts) {
+      if (account.group !== "Community review") continue;
+      for (const row of account.posts) {
+        if (!row.held && !row.off) continue;
+        const date = timestamp(row.postedAt).slice(0, 10);
+        const key = account.handle.toLowerCase() + "/" + date;
+        if (days.has(key)) throw new Error("Community report already selected on " + key);
+        days.set(key, row.key);
+      }
+    }
+  }
+  if (!days.size) return;
+  for (const account of accounts) {
+    const author = account.handle.toLowerCase();
+    for (const row of account.evidence) {
+      if (row.exclusion || (!row.held && !row.off)) continue;
+      if (!row.date) throw new Error("Missing date on checked evidence " + row.key);
+      const key = author + "/" + row.date;
+      const candidate = days.get(key);
+      if (candidate !== undefined && candidate !== row.key)
+        throw new Error("Community report already selected on " + key);
+    }
+  }
+}
 
 function publication(input?: Pilot | Publication | false): Publication {
   if (input === false) return { batches: [], reach: {} };
   if (input) return "batches" in input ? input : { batches: [input], reach: {} };
+  const reserved = new Set(knownVersions.keys());
+  if (additions.length) {
+    for (const row of JSON.parse(readFileSync("examples/forecast-observations.json", "utf8")).checks) reserved.add(row.id);
+    const feeds = JSON.parse(readFileSync("examples/feeds-2022.json", "utf8"));
+    for (const rows of Object.values(feeds.accounts) as [string, ...number[]][][]) {
+      for (const [key] of rows) reserved.add(key);
+    }
+  }
   return {
-    batches: BOARD_BATCHES.map(name => JSON.parse(readFileSync(`examples/${name}-counts.json`, "utf8"))),
+    batches: BOARD_BATCHES.map(name => {
+      const data = JSON.parse(readFileSync(`examples/${name}-counts.json`, "utf8"));
+      return name.startsWith("community-") ? validatePublishedBatch(name, data, reserved) : data;
+    }),
     reach: JSON.parse(readFileSync("examples/board-reach.json", "utf8")),
   };
 }
@@ -160,8 +214,8 @@ export function leaderboardSnapshot(local?: Store, input?: Pilot | Publication |
             throw new Error("Invalid pilot counts for " + key);
           }
           const id = user + "/" + key;
-          const checks = row.checks?.map(({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand}) =>
-            ({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand}));
+          const checks = row.checks?.map(({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand, source}) =>
+            ({token, kind, cmp, window, value, actual, at, match, reviewed, shorthand, source}));
           if (checks && (checks.length !== held + off || checks.filter(c => c.match).length !== held)) {
             throw new Error("Inconsistent pilot evidence " + key);
           }
@@ -196,7 +250,12 @@ export function leaderboardSnapshot(local?: Store, input?: Pilot | Publication |
       held: score?.held ?? 0, off: score?.off ?? 0, olderData: score?.olderData ?? 0,
       unknown: score?.unknown ?? 0, opinion: score?.opinion ?? 0, rank: score?.rank, score: score?.rankScore };
   });
-  return { archive: !local, minimum: MIN_POSTS, accounts };
+  // validatePublishedBatch requires approval for every community batch except
+  // the digest-pinned historical ones. Their dates still block new additions.
+  // Explicit fixture batches have no manifest and get no historical exemption.
+  assertCommunityDays(input ? batches : batches.filter(b => "approval" in b), accounts);
+  const asOf = batches.map(b => timestamp(b.checkedAt)).sort().at(-1);
+  return { archive: !local, minimum: MIN_POSTS, accounts, ...(asOf ? { asOf } : {}) };
 }
 
 if (import.meta.main) {
@@ -216,10 +275,27 @@ if (import.meta.main) {
     }
   }
   if (snapshot.archive) {
+    const history = feedArchive(snapshot);
+    const summary = publicSummary(snapshot);
+    const readme = renderReadme(readFileSync("README.md", "utf8"), summary);
+    const home = renderSummary(readFileSync(join(dir, "index.html"), "utf8"), summary, "home");
+    const board = renderSummary(readFileSync(join(dir, "leaderboard.html"), "utf8"), summary, "board");
+    const prices = publicCsv(history);
+    writeFileSync(join(dir, "feeds-posts.csv"), prices.posts);
+    writeFileSync(join(dir, "feeds-figures.csv"), prices.figures);
     const { posts, figures } = publicCsv(snapshot);
+    writeFileSync(join(dir, "feed-data.js"), [
+      "// Generated by bun run build:leaderboard. Historical cohorts are scored separately.",
+      "const historicalFeeds = { archive: true, historical: true, minimum: " + history.minimum + ", accounts: [",
+      history.accounts.map(a => "  " + JSON.stringify(a)).join(",\n"), "] };", "",
+    ].join("\n"));
+    writeFileSync("README.md", readme);
+    writeFileSync(join(dir, "index.html"), home);
+    writeFileSync(join(dir, "leaderboard.html"), board);
     writeFileSync(join(dir, "posts.csv"), posts);
     writeFileSync(join(dir, "figures.csv"), figures);
   }
+  if (!snapshot.archive) writeFileSync(join(dir, "feed-data.js"), "const historicalFeeds = null;\n");
   const { archive, minimum, accounts } = snapshot;
   const rows = accounts.map(a => "  " + JSON.stringify(a)).join(",\n");
   writeFileSync(join(dir, "leaderboard-data.js"), [

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d0e">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="description" content="Find public price reports in your own X post archive. Screen locally, then choose individual links for Receipts to check.">
+  <title>Find your X price posts · Receipts</title>
+  <link rel="icon" href="brand.svg">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="archive.css">
+  <script defer src="archive-index.js"></script>
+  <script defer src="archive-model.js"></script>
+  <script defer src="archive-zip.js"></script>
+  <script defer src="archive.js"></script>
+</head>
+<body>
+  <nav aria-label="Main">
+    <a class="brand" href="index.html"><img src="brand.svg" width="31" height="31" alt="">Receipts</a>
+    <a href="grow.html">Coverage</a>
+    <a href="leaderboard.html">Leaderboard</a>
+    <a class="manual" href="live.html#batch">Paste links →</a>
+  </nav>
+  <main>
+    <div id="start">
+      <div class="intro">
+        <div class="eyebrow"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0110 0v3M12 14v3"/></svg> You approve every link</div>
+        <h1>Find the claims in <span>your X posts.</span></h1>
+        <p>Pick out the price reports you’ve posted over the last 364 days. Choose which public links to share for review.</p>
+        <p class="rule">Each account needs 10 distinct checked posts. Hits and misses both count. Growth totals count edits once and exclude posts reviewed only by AI.</p>
+      </div>
+      <div class="panel">
+        <section id="agent" aria-labelledby="agent-title">
+          <h2 id="agent-title">Let your AI agent do it</h2>
+          <p>No archive needed. Your agent scrolls through the last 364 days of your posts and replies, then gives you links to review and send, up to 25 posts in each. It needs to use a browser where you’re signed in to X.</p>
+          <button type="button" id="copy-agent" class="primary">Copy prompt for your agent <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="12" rx="2"/><path d="M15 5V4a1 1 0 00-1-1H5a1 1 0 00-1 1v11a1 1 0 001 1h1"/></svg></button>
+          <small id="copy-status" role="status"></small>
+          <details id="agent-read">
+            <summary>Read the prompt</summary>
+            <pre id="agent-prompt">Help me add my crypto price posts to Receipts, which checks posts on X against market data and ranks accounts by accuracy. You do not need my X archive.
+
+1. Ask me for my X handle.
+2. In my signed-in browser, open my profile, https://x.com/HANDLE, with my handle in place of HANDLE. Read the timeline on the page itself. Do not use X search. If X asks me to sign in, stop and let me do it. Never type my password or codes.
+3. Work out the cutoff date, 364 days before today. Open the Posts tab and scroll down until the posts are older than the cutoff. Then open the Replies tab and do the same. A pinned post or a repost can show an old date near the top, so do not stop at one of those. X removes posts from the page as you scroll, so save each relevant public post as you reach it, with its exact text and the link from its timestamp. Open "Show more" when a post is cut off. Count a post that appears in both tabs once. Read at a normal pace, and stop if X shows a limit or a warning. If you stop or the timeline ends before the cutoff, tell me the oldest date you reached in each tab.
+4. List every post of mine that states a coin's price, market cap, trading volume or percent move as a fact at that time, such as "Bitcoin falls below $60,000". Skip forecasts, targets, questions, ads, giveaways, reposts and quotes of other people. Include a reply only if it names the coin and the number by itself. Keep one post per day, the earliest. Do not check who was right, and never leave out a post because it looks wrong.
+5. For each one, copy its exact link from the post's timestamp. Never guess or build a link yourself.
+6. Show me the list with the date, text and link of each post. Then split all the links into batches of up to 25, oldest first, and leave none out. Join the links in each batch with + signs into an address like this. Give me every address, numbered, such as "Batch 1 of 3", with its number of posts:
+https://receipts-blush.vercel.app/live.html#batch=https://x.com/HANDLE/status/ID1+https://x.com/HANDLE/status/ID2
+7. Tell me to open each address in turn, untick anything I do not want to share, and press Send. If there is more than one, tell me to wait a minute between batches, because Receipts limits how many links it takes per minute. Do not press Send for me.
+
+Only read my public posts and replies. Do not open my messages, post anything or change any setting.</pre>
+          </details>
+        </section>
+        <h2 class="or">Or scan your full archive</h2>
+        <form id="scan" autocomplete="off">
+          <label for="handle">Your X handle</label>
+          <div class="handle"><span aria-hidden="true">@</span><input type="text" id="handle" required placeholder="yourhandle" autocorrect="off" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+          <small id="gap" role="status"></small>
+          <label for="posts-file">Your X archive</label>
+          <input id="posts-file" type="file" accept=".zip,.js,application/zip" hidden>
+          <button type="button" id="choose" aria-describedby="file-help">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5zM14 3v5h5M9 13h6M9 17h4"/></svg>
+            <span><strong id="chosen">Choose your X archive</strong><small id="file-detail">the .zip from X, or drop it here</small></span>
+          </button>
+          <p id="file-help">Don’t unzip it. This page reads only your posts from inside the file. Messages, likes and media are never opened, and nothing is uploaded.</p>
+          <ol class="steps" aria-label="How to get your archive">
+            <li>Open <a href="https://x.com/settings/download_your_data" target="_blank" rel="noopener noreferrer">x.com/settings/download_your_data ↗</a> and sign in. It works in a phone browser.</li>
+            <li>Tap <strong>Request archive</strong> and confirm with your password and code.</li>
+            <li>X notifies you when it’s ready, often within a day. Download the .zip.</li>
+            <li>Come back here and choose that .zip.</li>
+          </ol>
+          <button class="primary" id="submit" type="submit">Scan on this device <span aria-hidden="true">→</span></button>
+          <button type="button" id="cancel" hidden>Cancel scan</button>
+        </form>
+        <p id="notice" role="status"></p>
+        <noscript>Enable JavaScript to scan locally.</noscript>
+      </div>
+    </div>
+    <div id="results" hidden>
+      <div class="line">
+        <div><p class="eyebrow" id="byline"></p><h1 id="total" tabindex="-1"></h1></div>
+        <button type="button" id="reset">Clear and start over</button>
+      </div>
+      <p id="breakdown"></p>
+      <div class="line" id="selection">
+        <strong id="selected" role="status"></strong>
+        <button type="button" id="clear">Clear selection</button>
+      </div>
+      <ol id="candidates" aria-label="Public post candidates"></ol>
+      <div class="line" id="pages">
+        <button id="prev" type="button">← Back</button>
+        <span id="page"></span>
+        <button id="next" type="button">Next →</button>
+      </div>
+      <div id="consent">
+        <label><input id="owner" type="checkbox" autocomplete="off">I’ve checked that every selected link is my own post and is public now.</label>
+        <p id="handoff">Only the selected URLs go into the next preview. Confirm there to submit for review. Nothing changes on the leaderboard until approval.</p>
+        <div class="actions">
+          <button type="button" id="preview" class="primary" disabled>Preview selected links →</button>
+          <button type="button" id="download" disabled>Save URLs as text</button>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <details>
+        <summary>Already unzipped it, or no archive yet?</summary>
+        <p>If you unzipped the archive, open its <code>data</code> folder and choose <code>tweets.js</code>. A large archive splits posts into <code>tweets-part1.js</code> and so on. Choose the ZIP to check all parts together for repeat posts. Each post file can be up to 256 MiB, with a 1 GiB total for post files. X’s own steps are on <a href="https://help.x.com/en/managing-your-account/how-to-download-your-x-archive" target="_blank" rel="noopener noreferrer">its help page ↗</a>.</p>
+        <p>Don’t want to wait for the archive? <a href="live.html#batch">Paste up to 25 links</a> to your own public price posts instead.</p>
+      </details>
+      <details>
+        <summary>What gets selected?</summary>
+        <p>We look for simple USD reports, choose the earliest qualifying post per UTC day in this file and skip repeated levels, known post IDs, days already checked for this account and obvious forecasts. This is a shortlist. Automated checks and several AI models still need to verify each post. Keep both hits and misses.</p>
+      </details>
+      <details>
+        <summary>What stays private?</summary>
+        <p>Files and excerpts stay in this tab. Closing the page clears the scan. The file can contain old posts that are now private, deleted or under a different handle. Check each original before sharing. The next screen accepts only the URLs you select.</p>
+      </details>
+    </div>
+  </main>
+</body>
+</html>

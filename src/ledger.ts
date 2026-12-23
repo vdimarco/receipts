@@ -23,6 +23,8 @@ export interface CallRecord {
 
 export interface Deps {
   fetch: typeof fetch;
+  /** When a response was fetched upstream, including calls served from a local cache. */
+  fetchedAt?: (response: Response) => Date | undefined;
   now: () => Date;
   sleep: (ms: number) => Promise<void>;
 }
@@ -73,7 +75,7 @@ export class Ledger {
     const backoff = spec.backoffMs ?? 15_000;
     let rec!: CallRecord;
     for (let attempt = 1; attempt <= max; attempt++) {
-      const started = this.deps.now();
+      let started = this.deps.now();
       const t0 = performance.now();
       let status = 0;
       let text = "";
@@ -90,6 +92,7 @@ export class Ledger {
           body: spec.body !== undefined ? JSON.stringify(spec.body) : undefined,
           signal: AbortSignal.timeout(30_000),
         });
+        started = this.deps.fetchedAt?.(res) ?? started;
         status = res.status;
         text = await res.text();
         retryAfter = Number(res.headers.get("retry-after") ?? 0) * 1000;

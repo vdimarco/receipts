@@ -9,7 +9,7 @@ import { MIN_POSTS } from "../src/scores.ts";
 import { verify } from "../src/verify.ts";
 
 type Check = {
-  token: string; kind: "price" | "market_cap" | "change"; cmp: "eq" | "gte" | "lte";
+  token: string; kind: "price" | "market_cap" | "change" | "volume"; cmp: "eq" | "gte" | "lte";
   window?: Window; value: number; actual: number; at: string; match: boolean;
 };
 type Post = { key: string; postedAt: string; held: number; off: number; checks?: Check[] };
@@ -51,6 +51,7 @@ test("all batches reproduce from pre-publication observations and only distinct 
         const history: History = { at: c.at };
         if (c.kind === "price") history.price = observation;
         else if (c.kind === "market_cap") history.marketCap = observation;
+        else if (c.kind === "volume") history.volume24h = observation;
         else {
           expect(c.kind, label).toBe("change");
           expect(["24h", "7d", "30d"], label).toContain(c.window ?? "");
@@ -86,7 +87,7 @@ test("all batches reproduce from pre-publication observations and only distinct 
   expect(new Set(major.map(a => a.handle.toLowerCase())).size).toBeGreaterThanOrEqual(25);
 });
 
-for (const name of ["radar", "supplement"] as const) {
+for (const name of ["radar", "supplement", "financial"] as const) {
   test(name + " prices have contemporaneous USD chart references and never reuse forecast posts", () => {
     type SourcePost = Post & {
       displayedAt?: string; archivedAt?: string; archiveKind?: "post" | "comment"; checks: (Check & { chart: number })[];
@@ -122,7 +123,7 @@ for (const name of ["radar", "supplement"] as const) {
         expect(post.postedAt, label).toBe(postedFromId(post.key)!);
         const recordedAt = name === "radar" ? post.displayedAt : post.archivedAt;
         expect(Math.abs(Date.parse(recordedAt!) - Date.parse(post.postedAt)), label).toBeLessThanOrEqual(1000);
-        if (name === "supplement") {
+        if (name !== "radar") {
           expect(["post", "comment"], label).toContain(post.archiveKind ?? "");
           expect(post, label).not.toHaveProperty("displayedAt");
         } else {

@@ -1,5 +1,10 @@
-// Talks to the local Receipts server. The page never sees the server or any key.
+importScripts("radar-worker.js");
+
+// Local commands always stay on loopback. Hosted checks have a separate URL-only path.
 const SERVER = "http://127.0.0.1:8787";
+const HOSTED = "https://receipts-audit-production.up.railway.app";
+const access = { origins: [HOSTED + "/*"] };
+const pending = new Set();
 
 // A random ID for this browser, so a reader gets one vote per post. It names no person.
 let voter;
@@ -23,7 +28,55 @@ function call(path, init, reply) {
 }
 const post = (body) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
+function cancelHosted() {
+  for (const controller of pending) controller.abort();
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && [changes.hosted, changes.enabled].some(c => c && c.newValue !== true)) cancelHosted();
+});
+chrome.permissions.onRemoved.addListener(({ origins }) => {
+  if (!origins?.includes(access.origins[0])) return;
+  cancelHosted();
+  chrome.storage.local.set({ hosted: false });
+});
+
+async function hostedCall(msg) {
+  const fail = (status, error) => ({ ok: false, status, body: { error } });
+  const check = msg.type === "hosted-check";
+  let init;
+  if (check) {
+    const match = typeof msg.url === "string" &&
+      /^https:\/\/(?:x|twitter)\.com\/([a-zA-Z0-9_]{1,15})\/status\/([1-9]\d{14,19})$/.exec(msg.url);
+    if (!match || Object.keys(msg).length !== 2) return fail(400, "Expected a public X post link.");
+    init = post({ url: `https://x.com/${match[1]}/status/${match[2]}` });
+  }
+  const controller = new AbortController();
+  pending.add(controller);
+  const timeout = setTimeout(() => controller.abort(), 28_000);
+  try {
+    const prefs = await chrome.storage.local.get({ enabled: true, hosted: false });
+    if (prefs.enabled !== true || prefs.hosted !== true || !await chrome.permissions.contains(access) || controller.signal.aborted) {
+      return fail(403, "Hosted checks are off or site access is missing.");
+    }
+    const response = await fetch(HOSTED + (check ? "/api/check" : "/api/health"), {
+      ...init, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", cache: "no-store", signal: controller.signal,
+    });
+    const body = await response.json().catch(() => null);
+    if (!body) return fail(response.status, "The hosted checker returned an invalid response.");
+    return { ok: response.ok && !body?.error, status: response.status, body };
+  } catch {
+    return fail(0, "Couldn’t reach the hosted checker.");
+  } finally {
+    clearTimeout(timeout);
+    pending.delete(controller);
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (msg?.type === "hosted-check" || msg?.type === "hosted-health") {
+    hostedCall(msg).then(reply);
+    return true;
+  }
   if (msg?.type === "check") {
     call("/check", post({ text: msg.text, postedAt: msg.postedAt, url: msg.url }), reply);
     return true;

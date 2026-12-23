@@ -159,6 +159,94 @@ async function main() {
     await forecast.evaluate(element => element.closest(".rcpt-bar").remove());
     await forecast.getByText("Hit", { exact: true }).waitFor();
 
+    // Exercise the opt-in on a visible post. Keep the real message path and mock only
+    // Chrome's permission prompt and the hosted API, leaving local checks on loopback.
+    const hosted = popup.locator("#hosted");
+    assert.equal(await hosted.isChecked(), false);
+    const id = "1800000000000000000";
+    const url = "https://x.com/coinbureau/status/" + id;
+    await worker.evaluate(({ id, url }) => {
+      const local = fetch;
+      chrome.permissions.contains = async () => true;
+      self.hostedChecks = [];
+      self.fetch = async (input, init) => {
+        const target = new URL(input);
+        if (target.hostname === "127.0.0.1") return local(input, init);
+        if (target.pathname === "/api/health") return Response.json({ ok: true, state: "standby" });
+        if (target.pathname !== "/api/check" || init?.method !== "POST") throw Error("Unexpected request");
+        self.hostedChecks.push(JSON.parse(init.body));
+        const postedAt = "2024-06-10T03:00:17.039Z";
+        return Response.json({ mode: "public", record: {
+          handle: "coinbureau", id, url, postedAt, checkedAt: "2024-06-10T03:02:00.000Z",
+          held: 1, off: 0, unknown: 0, opinion: 0,
+          evidence: [{ token: "$BTC", claim: 48000, kind: "price", observed: 47800, observedAt: postedAt, status: "checks", sources: [] }],
+        } });
+      };
+    }, { id, url });
+    await popup.evaluate(() => { chrome.permissions.request = async () => true; });
+    await feed.route(url, route => route.fulfill({ contentType: "text/html", body:
+      `<article><a href="${url}">Now</a><div lang="en">$BTC at $48,000</div></article>` }));
+    await feed.goto(url);
+    const localAccount = feed.locator(".rcpt-account").filter({ hasText: "@coinbureau" });
+    await localAccount.waitFor();
+    await hosted.check();
+    await popup.getByText("Connected · Hosted checks").waitFor();
+    await feed.bringToFront();
+    const receipt = feed.locator(".rcpt-hosted");
+    await receipt.waitFor();
+    const profile = receipt.locator(".rcpt-public a");
+    assert.equal(await profile.getAttribute("href"), "https://receipts-blush.vercel.app/leaderboard.html?account=coinbureau");
+    assert.match(await profile.innerText(), /@coinbureau · #\d+ · \d+\/\d+ clean posts/);
+    assert.match(await receipt.innerText(), /✓ \$BTC price \$48,000 claimed · \$47,800 observed/);
+    assert.equal(await feed.locator(".rcpt-account, .rcpt-badge").count(), 0);
+    await hosted.uncheck();
+    await localAccount.waitFor();
+    assert.equal(await receipt.count(), 0);
+    assert.deepEqual(await worker.evaluate(() => self.hostedChecks), [{ url }]);
+
+    // Radar can show just a profile until an item is opened. Only new, visible
+    // crypto authors enter discovery. A profile alone is never a checked post.
+    const radarOpened = browser.waitForEvent("page");
+    await popup.locator("#radar").click();
+    const radar = await radarOpened;
+    await radar.waitForURL(base + "/radar.html");
+    const scanning = radar.locator("#radarEnabled:enabled");
+    await scanning.waitFor();
+    assert.equal(await scanning.isChecked(), false);
+    await scanning.check();
+    await radar.locator("#scanState.active").waitFor();
+    const radarFeed = await browser.newPage();
+    const card = (handle, text = "Bitcoin falls below $44,000") =>
+      `<div><div><div><a href="/${handle}"><img width="32" height="32" alt="Avatar"></a></div>` +
+      `<span>@${handle}</span></div><div>${text}</div></div>`;
+    await radarFeed.route("**/*", route => route.fulfill({ contentType: "text/html", body:
+      `<!doctype html><main>${card("newlead")}${card("newlead")}${card("saylor")}` +
+      `${card("unrelated", "The concert begins at 7 PM")}<div style="height:200vh"></div>${card("offscreen")}</main>` }));
+    await radarFeed.goto("https://x.com/i/radar/2132950395156635977");
+    await radarFeed.bringToFront();
+    await radar.locator("#leads .lead").filter({ hasText: "@newlead" }).waitFor();
+    const radarCounts = () => radar.locator("#accounts, #posts, #repeat").allTextContents();
+    assert.deepEqual(await radarCounts(), ["1", "0", "0"]);
+    assert.equal(await radar.locator("#leads .check").count(), 0);
+    await radar.bringToFront();
+    const postLink = "https://x.com/newlead/status/1800000000000000001";
+    await radar.locator("#importPanel summary").click();
+    await radar.locator("#urls").fill(postLink + "\n" + postLink);
+    await radar.locator("#import").click();
+    const checkLink = radar.locator("#leads .lead .check");
+    await checkLink.waitFor();
+    assert.deepEqual(await radarCounts(), ["1", "1", "0"]);
+    assert.equal(await checkLink.getAttribute("href"),
+      "https://receipts-blush.vercel.app/live.html#post=" + encodeURIComponent(postLink));
+    radar.once("dialog", dialog => dialog.accept());
+    await radar.locator("#clear").click();
+    await radar.locator("#leads .lead").waitFor({ state: "detached" });
+    assert.deepEqual(await radarCounts(), ["0", "0", "0"]);
+    assert.equal(await scanning.isChecked(), false);
+    assert.deepEqual(await worker.evaluate(() => self.hostedChecks), [{ url }]);
+    await radarFeed.close();
+    await radar.close();
+
     // Judges can explore a downloaded copy without X, a server or API credentials.
     const site = await browser.newPage();
     const requests = [];
@@ -171,6 +259,9 @@ async function main() {
     assert.equal(await site.title(), "Receipts · Check crypto claims on X");
     const coverage = site.locator(".coverage li");
     const labels = await coverage.allTextContents();
+    const share = await site.locator('meta[property="og:description"]').getAttribute('content');
+    const split = await site.locator("#results .bar").evaluate(e => e.style.gridTemplateColumns);
+    assert.match(await site.locator(".cohorts").innerText(), /Archive.*Jan 2022/);
     const sample = await site.locator("#how .sample strong").allTextContents();
     await site.evaluate(() => document.fonts.ready);
     for (const [name, width, height] of [
@@ -250,17 +341,23 @@ async function main() {
     const within = records.reduce((n, a) => n + a.held, 0);
     const major = ranked.filter(a => a.reach?.followers >= 100_000);
     const withMisses = records.reduce((n, a) => n + a.checked - a.clean, 0);
+    const past = await site.evaluate(() => ({
+      accounts: historicalFeeds.accounts.length, posts: historicalFeeds.accounts.reduce((n, a) => n + a.checked, 0),
+    }));
     assert.deepEqual(labels, [
       count(totals.listed) + " accounts tracked", count(totals.posts) + " posts scanned",
       count(totals.checked) + " posts checked", count(totals.ranked) + " accounts ranked",
     ]);
+    assert(share.includes(count(totals.checked) + " posts and ranked " + count(totals.ranked) + " accounts"));
+    assert.equal(split, within + "fr " + outside + "fr");
+    assert.equal(await site.locator("#total-ranked").innerText(), "Current sample");
     assert.deepEqual(sample, [totals.sampled, totals.listed, records.filter(a => a.checked > 0).length, totals.ranked].map(count));
     assert.deepEqual(postCounts, [totals.checked - withMisses, withMisses].map(n => count(n) + " posts"));
     assert(snapshot.includes(count(within + outside) + " numbers checked"));
     assert(snapshot.includes(count(within) + " within tolerance"));
     assert(snapshot.includes(count(outside) + " outside (" + (outside / totals.numbers * 100).toFixed(1) + "%)"));
     assert(snapshot.includes(count(major.length) + " with 100K+ followers"));
-    assert.match(await site.locator("#sources").textContent(), /65 archived posts.*saved handle alone/);
+    assert.match(await site.locator("#sources").textContent(), /91 archived posts.*saved handle alone/);
     assert.equal(totals.listed, records.length);
     assert.equal(totals.ranked, ranked.length);
     assert(totals.listed > 119 && totals.sampled > 59 && totals.ranked >= 25);
@@ -391,6 +488,19 @@ async function main() {
     await site.getByText(/No posts were collected/).waitFor();
     await capture(site, "leaderboard-empty", 320, 844);
 
+    await site.locator("#january").click();
+    await site.locator("#january[aria-current=page]").waitFor();
+    assert.equal(await site.locator("#total-ranked").innerText(), "Historical sample");
+    assert.equal(await site.locator("#ranked").innerText(), String(past.accounts));
+    assert.equal(await site.locator("#provider").textContent(), "Coinbase BTC-USD");
+    assert.equal(await site.locator("#sources").isVisible(), false);
+    await site.locator("#search").fill("yourcryptolife");
+    await site.locator("#board .account button").first().click();
+    await site.locator("#board .figures summary").first().click();
+    assert((await site.locator("#board .figures a").first().getAttribute("href")).startsWith("https://api.exchange.coinbase.com/"));
+    for (const width of [320, 390, 1280]) await capture(site, "feed-history-" + width, width, 844);
+    await site.locator("#december").click();
+    await site.locator("#december[aria-current=page]").waitFor();
     // Inspect the published archive through both navigation paths without following external links.
     const nav = site.getByRole("navigation", { name: "Main" });
     await nav.getByRole("link", { name: "Forecasts" }).click();
@@ -464,7 +574,7 @@ async function main() {
     await site.locator("#board .account").first().waitFor();
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts, receipt details, video, current results, setup, comparison, CSV, leaderboard filters, opt-in forecast checks and the forecast archive.");
+    console.log("Browser passed. Popup, account records, search, pagination, evidence, empty states, feed layouts, keyboard, votes, pause, recycled posts, receipt details, hosted checks, Radar discovery, video, current results, setup, comparison, CSV, leaderboard filters, opt-in forecast checks and the forecast archive.");
   } finally {
     await browser.close();
   }

@@ -1,6 +1,7 @@
 // No server, analytics or provider calls. Ranks are computed once by src/scores.ts.
 (() => {
-  const { accounts, minimum, archive } = leaderboardData;
+  const historical = !!historicalFeeds && new URLSearchParams(location.search).get("sample") === "feeds";
+  const { accounts, minimum, archive } = historical ? historicalFeeds : leaderboardData;
   const id = name => document.getElementById(name);
   const body = document.querySelector("#board tbody");
   const selected = new Set();
@@ -31,13 +32,15 @@
     all: ["All accounts", () => true],
     ranked: ["Ranked", a => !!a.rank],
     ...(majorCount ? { major: ["Ranked · 100K+ followers", isMajor] } : {}),
-    ...(archive ? { publishers: ["Ranked without feeds", a => !!a.rank && a.group !== "Market feeds"] } : {}),
+    ...(archive && !historical ? { publishers: ["Ranked without feeds", a => !!a.rank && a.group !== "Market feeds"] } : {}),
     qualifying: ["Building a record", a => !a.rank && a.checked > 0],
     misses: ["With misses", a => a.off > 0],
     unchecked: ["No verdicts", a => a.evidence.length && !a.checked],
     empty: ["No posts", a => !a.evidence.length],
   };
+  const gap = a => a.medianGap.toFixed(3) + "%";
   const sorters = {
+    gap: (a,b) => a.medianGap - b.medianGap,
     rank: (a, b) => (b.score ?? -1) - (a.score ?? -1),
     checked: (a, b) => b.checked - a.checked,
     numbers: (a, b) => numbers(b) - numbers(a),
@@ -60,13 +63,33 @@
   for (const [key, value] of Object.entries(stats)) id(key).textContent = value.toLocaleString();
   if (archive) {
     id("home").href = "index.html";
-    id("forecasts").hidden = id("sources").hidden = false;
+    id("forecasts").hidden = false;
+    id("grow").hidden = false;
+    id(historical ? "feed-sources" : "sources").hidden = false;
+    if (historicalFeeds) {
+      id("samples").hidden = false;
+      const dec = leaderboardData.accounts.filter(a => a.rank).length;
+      const jan = historicalFeeds.accounts.filter(a => a.rank).length;
+      id("total-ranked").textContent = historical ? "Historical sample" : "Current sample";
+      id("december").textContent += " · " + dec;
+      id("january").textContent += " · " + jan;
+      id(historical ? "january" : "december").setAttribute("aria-current", "page");
+    }
+    if (historical) {
+      id("provider").textContent = "Coinbase BTC-USD";
+      id("provider").href = "https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles";
+      id("sort").add(new Option("Smallest median gap", "gap"));
+      id("groupLabel").hidden = true;
+      id("groupLabel").style.display = "none";
+      document.querySelector("#board th:nth-child(4)").textContent = "Median gap";
+    }
   }
-  id("period").textContent = archive ? "Snapshot · 15 Dec 2026" : "Saved checks · Offline report";
-  const intro = (ranked ? "" : "No account has qualified yet. ") +
+  id("period").textContent = historical ? "BTC price feeds · 1–7 Jan 2022" : archive ? "Current account rankings" : "Saved checks · Offline report";
+  const intro = historical ? "Historical price feeds, including automated accounts. Each has at least 10 distinct quotes. Equal scores share a rank." : (ranked ? "" : "No account has qualified yet. ") +
     "Ranking requires " + minimum + " checked posts." + (majorCount ? "" : " Open an account to see its evidence.");
   const views = {
-    ...(archive ? { ranked: intro, publishers: "Market feeds hidden. Overall ranks shown." } : {}),
+    ...(archive ? { ranked: intro } : {}),
+    ...(archive && !historical ? { publishers: "Market feeds hidden. Overall ranks shown." } : {}),
     ...(majorCount ? { major: majorCount + " with 100K+ followers · Overall ranks" } : {}),
   };
   function showView(record) {
@@ -106,23 +129,31 @@
     const details = el("details", undefined, "figures");
     const time = iso => iso.slice(11, 16) + " UTC";
     details.append(el("summary", "View figures"));
-    details.append(el("p", "Posted at " + time(post.postedAt) + " · CoinGecko observations"));
+    // Binance minute readings are USDT closes, never shown as dollars.
+    const binance = c => !historical && typeof c.source === "string" &&
+      c.source.startsWith("https://data.binance.vision/data/spot/daily/klines/");
+    details.append(el("p", "Posted at " + time(post.postedAt) + (historical ? " · Coinbase BTC-USD" :
+      post.checks.some(binance) ? " · CoinGecko and Binance observations" : " · CoinGecko observations")));
     for (const c of post.checks) {
       const change = c.kind === "change";
-      const label = change ? c.window + " move" : c.kind === "market_cap" ? "market cap" : "price";
-      const amount = n => {
+      const label = change ? c.window + " move" : c.kind === "market_cap" ? "market cap" : c.kind === "volume" ? "24h volume" : "price";
+      const amount = (n, usdt) => {
         const digits = n.toLocaleString("en-US", { maximumFractionDigits: Math.abs(n) < 1 ? 5 : 2 });
-        return change ? digits + "%" : "$" + digits;
+        return change ? digits + "%" : usdt ? digits + " USDT" : "$" + digits;
       };
       const line = el("p");
       const direction = c.cmp === "gte" ? "above " : c.cmp === "lte" ? "below " : "";
       line.append(el("strong", c.token + " " + label + " · " + (c.match ? "Held" : "Miss"), c.match ? "pass" : "fail"));
       const stamp = c.at.slice(0, 10) === post.date ? time(c.at) : c.at.slice(0, 10) + " " + time(c.at);
       line.append(el("span", "Claimed " + direction + amount(c.value) + (c.shorthand ? " (USD assumed)" : "")),
-        el("span", "Observed " + amount(c.actual) + " at " + stamp));
+        el("span", "Observed " + amount(c.actual, binance(c)) + " at " + stamp));
       if (c.match && ((c.cmp === "gte" && c.actual < c.value) || (c.cmp === "lte" && c.actual > c.value))) {
         line.append(el("small", "Passed within tolerance. This reading did not cross the stated threshold."));
       }
+      if (historical) line.append(link("Inspect minute candles", c.source));
+      else if (c.source?.startsWith("https://api.coingecko.com/api/v3/coins/")) line.append(link("Inspect market chart", c.source));
+      else if (binance(c)) line.append(link("Download minute archive", c.source),
+        el("small", "Counted only if the verdict holds anywhere within 2% of this USDT close."));
       if (c.reviewed) line.append(el("small", "Claim identified during review"));
       details.append(line);
     }
@@ -131,8 +162,32 @@
 
   function evidence(a, cell) {
     const profile = el("div", undefined, "profile");
-    profile.append(link("@" + a.handle, "https://x.com/" + a.handle), el("span", a.group));
+    profile.append(historical ? el("strong", "@" + a.handle) : link("@" + a.handle, "https://x.com/" + a.handle), el("span", a.group));
     cell.append(profile);
+    if (archive) {
+      const actions = el("div", undefined, "record-actions");
+      const record = el("a", "Account link");
+      record.href = "leaderboard.html?" + (historical ? "sample=feeds&" : "") + "account=" + encodeURIComponent(a.handle);
+      actions.append(record);
+      if (navigator.clipboard && location.protocol.startsWith("http")) {
+        const copy = el("button", "Copy link");
+        copy.type = "button";
+        copy.setAttribute("aria-live", "polite");
+        copy.onclick = async () => {
+          try { await navigator.clipboard.writeText(record.href); copy.textContent = "Link copied"; }
+          catch { copy.textContent = "Copy the account link manually"; }
+        };
+        actions.append(copy);
+      }
+      if (!historical) {
+        const add = el("a", "Contribute posts");
+        add.href = (location.protocol === "file:" ? "https://receipts-blush.vercel.app/" : "") +
+          "live.html#batch&account=" + encodeURIComponent(a.handle);
+        add.setAttribute("aria-label", "Contribute posts by @" + a.handle);
+        actions.append(add);
+      }
+      cell.append(actions);
+    }
     if (archive && a.reach) {
       const { followers, source, asOf, url } = a.reach;
       const audience = el("p", undefined, "reach");
@@ -151,7 +206,7 @@
       cell.append(el("p", "On the watchlist. No posts were collected for this account."));
       return;
     }
-    const facts = [a.unknown + " unverified", a.opinion + " opinion, forecast or history", a.olderData + " stale"];
+    const facts = historical ? ["Historical ID verified in archive", "Median price gap " + gap(a)] : [a.unknown + " unverified", a.opinion + " opinion, forecast or history", a.olderData + " stale"];
     if (!a.rank) facts.push((minimum - a.checked) + " more checked posts to rank");
     const excluded = a.evidence.filter(p => p.exclusion);
     cell.append(el("p", facts.join(" · ")));
@@ -170,7 +225,7 @@
     function appendPosts() {
       for (const p of posts.slice(shown, shown + 5)) {
         const row = el("li");
-        const account = p.archiveKind ? "i" : a.handle;
+        const account = historical || p.archiveKind ? "i" : a.handle;
         const source = link(p.date || "Post " + p.key, "https://x.com/" + account + "/status/" + p.key);
         source.setAttribute("aria-label", source.textContent + " · Open post " + p.key + " on X");
         const outcome = el("div", postResult(p), "outcome");
@@ -230,7 +285,7 @@
     else if (a.name && a.name !== a.handle) toggle.append(el("small", a.name));
     const summary = a.checked ? ratio(a.clean, a.checked) + " clean posts" :
       (a.evidence.length ? a.evidence.length + (a.evidence.length === 1 ? " post" : " posts") : "Watchlist");
-    const meta = audience ? ratio(a.clean, a.checked) + " clean · " + audience
+    const meta = historical ? gap(a) + " gap · " + a.checked + " posts" : audience ? ratio(a.clean, a.checked) + " clean · " + audience
       : (a.group === "Market feeds" ? "Feed · " : "") + summary;
     toggle.append(el("span", meta, "compactMeta"));
     toggle.onclick = () => {
@@ -253,8 +308,11 @@
     }
     metric("Posts", a.evidence.length);
     metric("Clean posts", ratio(a.clean, a.checked));
-    const held = metric("Numbers held", ratio(a.held, numbers(a)));
-    if (numbers(a)) held.append(el("small", pct(a)));
+    if (historical) metric("Median gap", gap(a));
+    else {
+      const held = metric("Numbers held", ratio(a.held, numbers(a)));
+      if (numbers(a)) held.append(el("small", pct(a)));
+    }
     metric("Misses", numbers(a) ? a.off : "–", a.off ? "has-misses" : "");
     const progress = metric("Score or progress", undefined, "progress");
     if (a.rank) {
@@ -306,6 +364,20 @@
   }
   const refine = id("refine");
   refine.onclick = () => refine.setAttribute("aria-expanded", String(refine.getAttribute("aria-expanded") !== "true"));
+  const param = new URLSearchParams(location.search).get("account")?.toLowerCase();
+  let focused = archive && param ? accounts.find(a => a.handle.toLowerCase() === param) : undefined;
+  function leaveProfile() {
+    if (!archive || !new URLSearchParams(location.search).has("account")) return;
+    focused = undefined;
+    document.querySelector(".stats").hidden = false;
+    document.title = "Account leaderboard · Receipts";
+    document.querySelector("h1").textContent = "Account leaderboard";
+    if (location.protocol.startsWith("http")) {
+      const url = new URL(location.href);
+      url.searchParams.delete("account");
+      history.replaceState(null, "", url);
+    }
+  }
   function refresh() {
     const changed = [...id("filterOptions").querySelectorAll("select")].filter(select => select.selectedIndex > 0).length;
     showView(id("status").value);
@@ -314,15 +386,15 @@
     const group = id("group").value;
     const test = statuses[id("status").value][1];
     const sort = sorters[id("sort").value];
-    matches = accounts.filter(a => test(a) && (!group || a.group === group) &&
+    matches = accounts.filter(a => (!focused || a === focused) && test(a) && (!group || a.group === group) &&
       (a.handle + " " + a.name).toLowerCase().includes(query));
     matches.sort((a, b) => sort(a, b) || sorters.checked(a, b) || sorters.posts(a, b) || sorters.handle(a, b));
     show(0);
   }
-  id("filters").oninput = refresh;
+  id("filters").oninput = () => { leaveProfile(); refresh(); };
   id("filters").onsubmit = event => event.preventDefault();
   // The browser restores form values after the reset event and its microtasks.
-  id("filters").onreset = () => requestAnimationFrame(refresh);
+  id("filters").onreset = () => { leaveProfile(); requestAnimationFrame(refresh); };
   function navigate(direction) {
     show(page + direction);
     id("filters").scrollIntoView({ block: "start" });
@@ -356,15 +428,38 @@
     for (const a of matches) rows.push([a.handle, a.rank, a.rank ? (a.score * 100).toFixed(1) : "",
       a.evidence.length, a.checked, a.clean, a.held, a.off, numbers(a) ? (100 * accuracy(a)).toFixed(2) : "",
       a.olderData, a.unknown, a.opinion, a.reach?.followers, a.reach?.asOf]);
+    if (historical) {
+      rows[0].push("median_gap_pct", "sample");
+      matches.forEach((account, i) => rows[i+1].push(account.medianGap.toFixed(5), "2022-01"));
+    }
     const file = new Blob([rows.map(row => row.join(",")).join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
     const href = URL.createObjectURL(file);
     const anchor = el("a");
-    anchor.download = "receipts-accounts.csv";
+    anchor.download = historical ? "receipts-btc-feeds-2022.csv" : "receipts-accounts.csv";
     anchor.href = href;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(href), 1000);
   };
   const requested = new URLSearchParams(location.search).get("record");
-  if (Object.hasOwn(views, requested)) id("status").value = requested;
+  if (focused) {
+    id("status").value = "all";
+    id("search").value = "@" + focused.handle;
+    const heading = "@" + focused.handle;
+    document.querySelector("h1").textContent = heading;
+    document.title = heading + " · " + focused.checked + " checked posts · Receipts";
+  } else if (Object.hasOwn(views, requested)) id("status").value = requested;
   refresh();
+  if (focused) {
+    document.querySelector(".stats").hidden = true;
+    const overview = id("intro");
+    const detail = focused.checked
+      ? focused.clean + " of " + focused.checked + " checked posts were within tolerance. "
+      : "No checked posts yet. ";
+    const rank = focused.rank ? "Rank #" + focused.rank + " · " + points(focused) + ". " :
+      (minimum - focused.checked) + " more checked posts to rank. ";
+    const all = el("a", "All accounts →");
+    all.href = "leaderboard.html" + (historical ? "?sample=feeds" : "");
+    overview.replaceChildren(detail + rank, all);
+    body.querySelector("button[aria-controls]")?.click();
+  }
 })();

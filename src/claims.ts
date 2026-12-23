@@ -145,14 +145,24 @@ const MOVE_OTHER_FIGURE_BEFORE = /\b(?:dominance|inflows?|outflows?|flows?|volum
 // A sentence that forecasts, plans or looks back is not a claim about the market now:
 // "likely to test $1,000 this cycle", "retest of $41,000", "In 2022 Bitcoin fell 64%", "bought ETH at $700".
 // Receipts would rather call such a number "can't check" than mark a person wrong for it.
+// A sampled price cannot establish a momentary print or the direction of a crossing.
+export const TRANSIENT_LEVEL = /\b(?:briefly|momentarily|for a moment|cross(?:es|ed|ing)?(?!-)|touch(?:es|ed|ing)?)\b/i;
 export const FORECAST_OR_HISTORY = /\b(?:targets?|retest|tests?|testing|floors?|ceilings?|bottom(?:s|ed)?|supports?|resistance|ranges?|reclaim|likely|could|would|will|might|may|maybe|potential(?:ly)?|probably|expect(?:s|ed)?|predict(?:s|ion|ions)?|forecast|next|send|back to|rally|bought|sold|entry|realized price|cost basis|average|ago|previous|prior|was|were|had|so far|drawdowns?|correction|if|when|until|once|cycle|years?|since|selling|sell|buying|buy|wanted|want|bear market|bull market|(?<![$.,])(?:19|20)\d\d)\b/i;
 // A post about shares, not coins: "$META falling 1.29% at the open", "Anthropic IPO".
 const STOCK_POST = /\b(?:shares?|stocks?|ipo|nasdaq|nyse|s&p|opening bell|at the open|open for|wall street|price target|earnings|underwriters?)\b/i;
 const MAJOR_SET = new Set(["BTC", "ETH", "SOL", "XRP", "BNB", "DOGE", "ADA", "AVAX", "LINK", "TRX", "DOT", "TON", "HYPE", "SUI"]);
 // Words between a coin and a price that mean the price is about something else: "$4,000 in gold", "range that is $4,000 wide".
-const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:in|of|for|from|to|with|gains|past|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
+const NOT_THIS_COIN_BETWEEN = /[$=,;]|\b(?:reserves?|holdings|balances?|assets|in|of|for|from|to|with|gains|past|worth|gold|silver|stocks?|shares|pairing|range|level|target|wide|away|burns?|burned|burnt|inflows?|outflows?|fees|revenue|profits?)\b/i;
 const NOT_A_PRICE_AFTER = /^\s*(?:away|price target|target|worth|for every|per\b|wide|range|level|zone|support|resistance|in (?:gold|silver|market value|value|fees|revenue|volume|losses|profits?)\b)/i;
-const NONSPOT_PRICE = /\b(?:chances?|odds|probabilit(?:y|ies)|predictions?|bets?|betting|unless|tomorrow|yesterday|by (?:the )?(?:end|month[- ]end|year[- ]end)|(?:at|as of) \d{1,2}:\d{2})\b|\?/i;
+// "Up to $200,000 bug bounty", "$50K prize pool": money being paid out, not a market price.
+const PAYOUT = /\b(?:bount(?:y|ies)|prizes?|rewards? pool|grants?|giveaways?|payouts?|salar(?:y|ies)|hackathon)\b/i;
+// "Win $5,000 building on Solana", "Solana fund raised $20,000": the verb must sit right before the figure.
+const PAID_BEFORE = /\b(?:earn(?:s|ed|ing)?|win|wins|won|award(?:s|ed|ing)?|rais(?:es|ed|ing)|donat(?:es?|ed|ing)|pa(?:ys|id)(?: out)?)\s+(?:up to\s+|over\s+|more than\s+|a\s+)?$/i;
+const PAID_AFTER = /^\s*(?:in (?:usdc|usdt|prizes?|rewards?|grants?)\b|for\s+(?:\S+\s+)?(?:developers|devs|builders|creators|finding|building)\b)/i;
+const NONSPOT_PRICE =/\b(?:chances?|odds|probabilit(?:y|ies)|predictions?|bets?|betting|unless|tomorrow|yesterday|by (?:the )?(?:end|month[- ]end|year[- ]end)|(?:at|as of) \d{1,2}:\d{2})\b|\?/i;
+// The amount following these phrases is a futures gap, a price objective
+// or the size of a move. Keep "up above $X" and "drops to $X" distinct.
+export const NONSPOT_AMOUNT = /\b(?:CME\s+(?:futures\s+)?gap(?:\s+is)?(?:\s+at)?|eyes|eyeing|approach(?:es|ed|ing)?|target(?:s|ing|ed)?|should\s+be|(?:up|down|pumps?|pumped|gains?|gained|loses?|lost|drops?|dropped|falls?|fell|rises?|rose|rallies|rallied|plunges?|plunged)(?:\s+by)?)\s*:?\s*\$\d/i;
 
 // "Bitcoin falls below $53,000, its lowest level since August 2024" reports a
 // current price threshold. The historical comparison itself is not checked.
@@ -172,7 +182,10 @@ function spotHeadline(c: Claim, text: string, at: number): boolean {
   // A bare "to $X" is usually a target. Require a present-tense move and a
   // complete headline, trading-session label or separate market-news clause.
   if (toPrice && !FORECAST_OR_HISTORY.test(after)) {
-    if (/^[.!]?$/.test(after)) return true;
+    // A complete present-tense headline may end with a reaction. Restrict
+    // the suffix to this small set so a question, target, flag for another
+    // currency or the rest of a marketing pitch cannot complete a price.
+    if (/^[.!]?(?:[ \t]*(?:👀|🚀|📈|📉|🔴|🟢)\uFE0F?){0,3}$/u.test(after)) return true;
     if (/^ in (?:(?:mon|tues|wednes|thurs|fri|satur|sun)day )?(?:(?:early|late|morning|afternoon|evening|night) )?(?:trade|trading)[.!]?$/i.test(after)) return true;
     if (/^, [a-z][\w&'-]*(?: [a-z][\w&'-]*){0,2} (?:leads|lifts|drags|pushes|sends|rises|falls|gains|rallies|drops|climbs)\b[^$%?;]*$/i.test(after)) return true;
   }
@@ -249,6 +262,7 @@ export function parseClaims(text: string): Claim[] {
   if (bulletin) add(bulletin);
   for (const sent of sentences(text)) {
     const { s, at } = sent;
+    if (TRANSIENT_LEVEL.test(s)) continue;
     const first = claims.length;
     let m: RegExpExecArray | null;
 
@@ -260,7 +274,9 @@ export function parseClaims(text: string): Claim[] {
       const idx = at + m.index;
       const reclaimed = kind === "market_cap" && /\breclaims\s+the\s+$/i.test(s.slice(0, m.index)) &&
         /^\s+threshold\b/i.test(s.slice(metricAfter.lastIndex));
-      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp: reclaimed ? "gte" : "eq", token: tokenFor(idx, sent), window: kind === "volume" ? volumeWindow(s, m.index, metricAfter.lastIndex) : undefined });
+      const crossing = kind === "market_cap" && /\b(above|below|over|under)(?:\s+the)?\s+$/i.exec(s.slice(0, m.index));
+      const cmp = crossing ? (/below|under/i.test(crossing[1]) ? "lte" : "gte") : reclaimed ? "gte" : "eq";
+      add({ kind, raw: m[0], anchor: m[0], index: idx, value: num(m[1], m[2]), cmp, token: tokenFor(idx, sent), window: kind === "volume" ? volumeWindow(s, m.index, metricAfter.lastIndex) : undefined });
     }
     // Read a reported cap crossing as a threshold, keeping the unit with the figure.
     const capCrossing = new RegExp(String.raw`\bmarket ?cap\s+(?:officially\s+)?(falls\s+below|rises\s+above)\s+(?=\$)` + MONEY, "gi");
@@ -353,7 +369,7 @@ export function parseClaims(text: string): Claim[] {
     }
 
     // Price: "$SOL at $250", "$JUP broke $1.20", "$BONK $0.00003".
-    const price = /(?:\b(at|hit|hits|reached|is|trading at|above|over|below|under|broke|flipped|to)\s+|^|\s)\$(\d+(?:,\d{3})*(?:\.\d+)?)(k)?\b(?![\d.,]*\d)(?!\s*(?:k|m|mm|b|bn|t|million|billion|thousand)?\s*(?:market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)\b)(?!\s*(?:m|mm|b|bn|t|million|billion|trillion)\b)/gi;
+    const price = /(?:\b(at|hit|hits|reached|is|trading at|above|over|below|under|broke|flipped|to)\s+|(?:[<>]=?|[≥≤])\s*|^|\s)\$(\d+(?:,\d{3})*(?:\.\d+)?)(k)?\b(?![\d.,]*\d)(?!\s*(?:k|m|mm|b|bn|t|million|billion|thousand)?\s*(?:market ?cap|mcap|mc|fdv|volume|vol|liquidity|liq|lp)\b)(?!\s*(?:m|mm|b|bn|t|million|billion|trillion)\b)/gi;
     while ((m = price.exec(s))) {
       const lead = m[0].match(/^\s*/)![0].length;
       const idx = at + m.index + lead;
@@ -366,6 +382,12 @@ export function parseClaims(text: string): Claim[] {
       const pre = s.slice(Math.max(0, dollarAt - 34), dollarAt);
       // "between $1,450 and $1,469" is a range, not a price; skip both ends.
       if (/\bbetween\s*$/i.test(pre) || /\bbetween\s+\$[\d,.]+k?\s+and\s*$/i.test(pre)) continue;
+      // A payout amount is not about any coin's price, so it gets no mark at all.
+      const rest = s.slice(m.index + m[0].length);
+      const clause = s.slice(0, dollarAt).split(/[,;]\s/).pop()! + s.slice(dollarAt, m.index + m[0].length) + rest.split(/[,;]\s/)[0];
+      if (PAYOUT.test(clause) || PAID_BEFORE.test(pre) || PAID_AFTER.test(rest)) continue;
+      // "Up to $200,000" with the coin named only later is not about that coin.
+      if (/\bup to\s*$/i.test(pre) && tok.index >= at + dollarAt) continue;
       const anchor = raw.slice(raw.indexOf("$"));
       const value = num(m[2], m[3]);
       const candidate: Claim = { kind: "price", raw: anchor, anchor, index: at + dollarAt, value, cmp, token: tok };
@@ -377,12 +399,19 @@ export function parseClaims(text: string): Claim[] {
       const tokEnd = tok.index + (tok.len ?? tok.ref.length);
       // A coin named in an earlier line ("$SOL\n $57.76\n…\nHolding above $55") counts from the start of this sentence.
       const between = tok.index < at + dollarAt ? text.slice(Math.max(tokEnd, at), at + dollarAt) : "";
+      // Only an explicit move by the named asset supports a directional
+      // comparison. "past" on its own also occurs in historical references.
+      const cleared = /^(?:(?:has|just|has just)\s+)?(?:surpass(?:es|ed)|surg(?:es|ed) past|reclaims|reclaimed|breaks)$/i.test(between.trim());
+      if (cleared || /^(?:>=?|≥)$/.test(between.trim())) candidate.cmp = "gte";
+      if (/^(?:<=?|≤)$/.test(between.trim())) candidate.cmp = "lte";
+      const symbolic = /^(?:[<>]=?|[≥≤])$/.test(between.trim());
       if (
         tok.index >= at + dollarAt ||
-        between.length > 60 ||
+        NONSPOT_AMOUNT.test(pre.slice(pre.lastIndexOf("$") + 1) + anchor) ||
+        between.length > 60 || (/[<>≥≤]/.test(between) && !symbolic) ||
         // A timed arrow such as "BTC → $100K by November" is a future target.
         (between.includes("→") && /^\s*(?:by|before|within)\b/i.test(s.slice(m.index + m[0].length))) ||
-        (NOT_THIS_COIN_BETWEEN.test(between) && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
+        (NOT_THIS_COIN_BETWEEN.test(between) && !cleared && !symbolic && !(/\bto\b/i.test(between) && spotHeadline(candidate, text, at))) ||
         NOT_A_PRICE_AFTER.test(s.slice(m.index + lead + raw.length))
       ) {
         add({ kind: "vague", raw: anchor, anchor, index: idx + raw.indexOf("$"), token: tok });

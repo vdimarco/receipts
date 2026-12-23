@@ -349,6 +349,13 @@ describe("total market cap", () => {
       expect(claims[0]).toMatchObject({ kind: "market_cap", cmp: "lte", value: 1e12, token: { ref: "BTC" } });
       expect(text.slice(claims[0].index)).toStartWith(claims[0].anchor);
     }
+    expect(parseClaims("JUST IN: Bitcoin falls below $1 trillion market cap.")[0])
+      .toMatchObject({kind:"market_cap",cmp:"lte",value:1e12,token:{ref:"BTC"}});
+    expect(parseClaims("Ethereum climbs above $200 billion market cap.")[0])
+      .toMatchObject({kind:"market_cap",cmp:"gte",value:2e11,token:{ref:"ETH"}});
+    for (const text of ["Bitcoin briefly crosses $49,000", "BTC crosses $44K", "BTC momentarily above $55K"]) {
+      expect(parseClaims(text).some(c=>c.kind==="price")).toBe(false);
+    }
     const both = parseClaims("Bitcoin rises above $50,000 and officially reclaims the $1 trillion market cap threshold.");
     expect(both).toHaveLength(2);
     expect(both[0]).toMatchObject({ kind: "price", cmp: "gte", value: 50_000, token: { ref: "BTC" } });

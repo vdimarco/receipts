@@ -130,7 +130,7 @@ section { padding-block: var(--section); }
 .breakdown { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .55em 1em; margin: 1.45em 0 1em; }
 .breakdown strong { color: var(--mint); font-size: 1.15em; }
 .breakdown span:last-child strong { color: #ff968e; }
-.bar { width: 100%; height: 12px; display: grid; grid-template-columns: 1236fr 203fr; gap: 3px; }
+.bar { width: 100%; height: 12px; display: grid; gap: 3px; }
 .bar::before, .bar::after { content: ""; background: var(--mint); border-radius: 3px; }
 .bar::after { background: #ff968e; }
 .explore { margin-top: auto; display: flex; flex-wrap: wrap; gap: 0 1.6em; font-size: clamp(.9rem, 1.15vw, 1.03rem); }
@@ -286,4 +286,13 @@ footer .brand { font-size: 1.45rem; }
   html { scroll-behavior: smooth; }
   a, button, summary { transition: color .16s, background-color .16s; }
   .receipt summary > svg { transition: transform .16s; }
+}
+
+.cohorts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .45em 1.65em; align-items: center;
+  padding-bottom: 1.4rem; font-size: .94rem; font-weight: 550; }
+.cohorts > span { color: var(--muted); }
+@media (max-width: 900px) {
+  .cohorts { grid-row: 3; width: min(100%, 590px); margin: -1.3rem auto 0; padding: 0; font-size: .86rem; }
+  .cohorts > span { width: 100%; }
+  .cohorts a { padding-block: .32em; }
 }

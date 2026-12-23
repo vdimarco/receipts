@@ -10,18 +10,27 @@
   <link rel="stylesheet" href="site.css">
   <link rel="stylesheet" href="leaderboard.css">
   <script defer src="leaderboard-data.js"></script>
+  <script defer src="feed-data.js"></script>
   <script defer src="leaderboard.js"></script>
 </head>
 <body>
   <nav class="wrap" aria-label="Main">
     <a class="brand" id="home" href="https://github.com/vdimarco/receipts/tree/codex/long-tail-2026"><img src="brand.svg" alt="" width="31" height="31">Receipts</a>
+    <a href="grow.html" id="grow" hidden>Contribute</a>
     <a href="#method" id="explain">How it works</a>
     <a href="forecasts.html" id="forecasts" hidden>Forecasts</a>
   </nav>
   <main class="wrap">
     <header>
-      <p class="micro"><span id="period"></span> · Powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a></p>
+      <p class="micro"><span id="period"></span> · <a id="provider" href="https://www.coingecko.com/en/api">CoinGecko API</a></p>
       <h1>Account leaderboard</h1>
+      <div id="samples" hidden>
+        <strong id="total-ranked"></strong>
+        <div role="group" aria-label="Select a ranking sample">
+          <a id="december" href="leaderboard.html?record=ranked">Current</a>
+          <a id="january" href="leaderboard.html?sample=feeds">Jan 2022 feeds</a>
+        </div>
+      </div>
       <p id="intro"></p>
       <dl class="stats">
         <div><dt>Accounts<span> listed</span></dt><dd id="listed"></dd></div>
@@ -78,10 +87,15 @@
       <p id="rule"></p>
       <p>A clean 22-number briefing counts as one post. Ten clean posts out of ten score 78.7 points. Fifty out of fifty score 94.9. Both samples have perfect records, but the larger one provides more evidence.</p>
       <p>Opinions, forecasts, unverified claims, votes and Community Notes cannot change the score. The selection of posts may be uneven. This board describes only the sample, and says nothing about forecasting ability.</p>
+      <div id="feed-sources" hidden>
+        <p>We checked one Bitcoin price per post against the last completed Coinbase BTC-USD minute candle at publication. A quote passes within 5%. The median gap is the median absolute difference as a percentage of the Coinbase close. It helps distinguish ties without changing rank.</p>
+        <p>We sampled the first eligible new price per account per UTC half-day, January 1–7, 2022. Each publisher had one consistent numeric author ID in the sample. These historical handles may have changed owners. Feeds can be automated or share data sources.</p>
+        <p>Inspect the <a href="feeds-posts.csv" download>archived posts</a>, <a href="feeds-figures.csv" download>prices and candle links</a> or <a href="https://github.com/vdimarco/receipts/blob/codex/receipts-live/docs/COVERAGE.md">sampling method</a>. Posts come from <a href="https://www.kaggle.com/datasets/kodamacodes/2022-january-bitcoin-tweets">kodamacodes on Kaggle</a>.</p>
+      </div>
       <div id="sources" hidden>
-        <p>Download the <a href="posts.csv" download>1,918 post records</a> or <a href="figures.csv" download>1,385 itemized comparisons</a> as CSV. The remaining 54 figures come from four saved receipts and 15 posts with counts only. The downloads cover the whole snapshot, regardless of filters.</p>
-        <p>Of 984 itemized directional comparisons, 357 passed only because of the allowed margin. A pass does not guarantee that a price crossed the stated level.</p>
-        <p>Searches on X favored price reports. For <strong>65 archived posts</strong>, attribution relies on the saved handle alone. A listing does not confirm the author’s identity.</p>
+        <p>Download the <a href="posts.csv" download><span data-stat="scanned">2,086</span> post records</a> or <a href="figures.csv" download><span data-stat="itemized">1,562</span> itemized comparisons</a> as CSV. The remaining <span data-stat="other">54</span> figures come from <span data-stat="receipts">4</span> saved receipts and <span data-stat="countsOnly">15</span> posts with counts only. The downloads cover the whole snapshot, regardless of filters.</p>
+        <p>Of <span data-stat="directional">1,115</span> itemized directional comparisons, <span data-stat="margin">423</span> passed only because of the allowed margin. A pass does not guarantee that a price crossed the stated level.</p>
+        <p>Searches on X favored price reports. For <strong><span data-stat="archive">91</span> archived posts</strong>, attribution relies on the saved handle alone. A listing does not confirm the author’s identity.</p>
         <p>The 100K+ filter uses follower counts recorded on December 15, 2026. Audience size has no effect on rank.</p>
         <p>Open <b>View figures</b> to inspect a price check. The last <a href="https://www.coingecko.com/">CoinGecko</a> reading at or before the post can be up to two hours old. It can miss brief price crossings. A miss means the figure fell outside tolerance. It does not establish that a post was false.</p>
         <p>Prices use a 5% tolerance. Thresholds allow a 1% margin and market caps allow 15%. Some checks rely on manual review, including Bitcoin prices quoted in thousands with USD assumed. Two false matches, a fund price and a one-year return, are excluded from the totals and marked in the post histories.</p>
