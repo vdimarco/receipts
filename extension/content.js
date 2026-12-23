@@ -184,29 +184,82 @@
     const line = el("div", "rcpt-row rcpt-account", r.body.account?.line ?? `@${handleOf(r.url)}: first checked post`);
     line.dataset.handle = handleOf(r.url).toLowerCase();
     const ask = el("div", "rcpt-row rcpt-vote");
-    const said = el("span", "rcpt-dim", r.voted ? `You said the marks look ${r.voted === "agree" ? "right" : "wrong"}. ` : "Do these marks look right? ");
+    // role="status" makes the saved or failed result announced and visible right where the click happened.
+    const said = el("span", "rcpt-dim");
+    said.setAttribute("role", "status");
+    said.textContent = r.voted ? `Saved: you said the marks look ${r.voted === "agree" ? "right" : "wrong"}. ` : "Do these marks look right? ";
     ask.append(said);
+    const buttons = [];
     for (const [vote, label] of [["agree", "Agree"], ["disagree", "Disagree"]]) {
       const b = el("button", `rcpt-btn${r.voted === vote ? " rcpt-btn-on" : ""}`, label);
       b.type = "button";
       b.setAttribute("aria-pressed", String(r.voted === vote));
+      buttons.push(b);
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         e.preventDefault();
+        // Show the click at once; the server answer replaces this text.
+        said.textContent = "Saving your vote…";
+        buttons.forEach((x) => (x.disabled = true));
+        const done = () => buttons.forEach((x) => (x.disabled = false));
         chrome.runtime.sendMessage({ type: "vote", url: r.url, vote }, (res) => {
-          if (chrome.runtime.lastError || !res?.ok) return (said.textContent = "Couldn’t save your vote. ");
+          done();
+          if (chrome.runtime.lastError || !res?.ok) {
+            said.textContent = "Couldn’t save your vote. Click again to retry. ";
+            return;
+          }
           r.voted = vote;
           syncAccount(res.body.account);
-          said.textContent = `You said the marks look ${vote === "agree" ? "right" : "wrong"}. `;
-          ask.querySelectorAll(".rcpt-btn").forEach((x) => {
+          said.textContent = `Saved: you said the marks look ${vote === "agree" ? "right" : "wrong"}. `;
+          buttons.forEach((x) => {
             x.classList.toggle("rcpt-btn-on", x === b);
             x.setAttribute("aria-pressed", String(x === b));
           });
+          if (vote === "disagree") reasonBox(ask, r);
         });
       });
       ask.append(b);
     }
     bar.append(line, ask);
+  }
+
+  // After Disagree: an optional box for what is wrong. Only the text is sent, and only to the local server.
+  function reasonBox(ask, r) {
+    ask.parentElement?.querySelector(".rcpt-reason")?.remove();
+    const box = el("form", "rcpt-row rcpt-reason");
+    const label = el("label", "rcpt-dim", "What's wrong? Optional. ");
+    const text = el("textarea");
+    text.maxLength = 500;
+    text.rows = 2;
+    text.setAttribute("aria-label", "What's wrong with these marks");
+    const send = el("button", "rcpt-btn", "Send");
+    send.type = "submit";
+    send.disabled = true;
+    const status = el("span", "rcpt-dim");
+    status.setAttribute("role", "status");
+    text.addEventListener("input", () => (send.disabled = !text.value.trim()));
+    box.addEventListener("submit", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const reason = text.value.trim();
+      if (!reason) return;
+      text.disabled = send.disabled = true;
+      status.textContent = "Sending…";
+      chrome.runtime.sendMessage({ type: "reason", url: r.url, reason }, (res) => {
+        if (chrome.runtime.lastError || !res?.ok) {
+          text.disabled = false;
+          send.disabled = !text.value.trim();
+          status.textContent = "Couldn’t send. Try again. ";
+          return;
+        }
+        status.textContent = "Thanks, sent. ";
+        text.remove();
+        send.remove();
+        label.remove();
+      });
+    });
+    box.append(label, text, " ", send, " ", status);
+    ask.after(box);
   }
 
   function badge(art, r) {

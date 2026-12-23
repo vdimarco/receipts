@@ -617,6 +617,28 @@ describe("account scores", () => {
     const a = S.scoreFor(st, "acct")!;
     expect([a.agree, a.disagree, a.communityAgree]).toEqual([1, 1, 0.5]);
   });
+  test("a reason is kept only from a reader who disagreed, and never in the account line", async () => {
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    const url = "https://x.com/acct/status/100001";
+    S.recordCheck(st, { url, result: result(5, 0) });
+    expect(S.recordReason(st, url, "reader-aaaa-1", "wrong number")).toBe(false); // no vote yet
+    S.recordVote(st, url, "reader-aaaa-1", "agree");
+    expect(S.recordReason(st, url, "reader-aaaa-1", "wrong number")).toBe(false); // agreed, not disagreed
+    S.recordVote(st, url, "reader-aaaa-1", "disagree");
+    expect(S.recordReason(st, url, "reader-aaaa-1", "  The price was from the wrong day  ")).toBe(true);
+    expect(st.reasons!["acct/100001"]["reader-aaaa-1"]).toBe("The price was from the wrong day");
+    expect(S.recordReason(st, url, "reader-aaaa-1", "   ")).toBe(false);
+    expect(S.recordReason(st, url, "reader-aaaa-1", "x".repeat(501))).toBe(false);
+    expect(S.describe(S.scoreFor(st, "acct")!)).not.toContain("wrong day");
+    expect(S.scoreFor(st, "acct")!.reasons).toBe(1);
+    expect(S.recordReason(st, url, "reader-aaaa-1", "a second, replacing text")).toBe(true);
+    expect(S.scoreFor(st, "acct")!.reasons).toBe(1); // a reader's reason replaces, not adds
+    S.recordVote(st, url, "reader-bbbb-2", "disagree");
+    expect(S.recordReason(st, url, "reader-bbbb-2", "another reader")).toBe(true);
+    expect(S.scoreFor(st, "acct")!.reasons).toBe(2);
+    expect(S.scoreAccounts(st)[0].reasons).toBe(2);
+  });
   test("a check of an X post is saved under its account by check() itself", async () => {
     const S = await import("../src/scores.ts");
     const { result } = await check({ text: "$WIF up 38% today", url: "https://x.com/wifguy/status/123456789" }, { cg: {}, deps });

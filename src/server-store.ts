@@ -22,11 +22,16 @@ export function openScores(path: string, invalidate: () => void) {
           // Posts are replaced; vote dictionaries are mutated in place.
           const post = store.posts[key];
           const votes = store.votes[key] && { ...store.votes[key] };
+          const reasons = store.reasons?.[key] && { ...store.reasons[key] };
           undo.set(key, () => {
             if (post) store.posts[key] = post;
             else delete store.posts[key];
             if (votes) store.votes[key] = votes;
             else delete store.votes[key];
+            if (store.reasons) {
+              if (reasons) store.reasons[key] = reasons;
+              else delete store.reasons[key];
+            }
           });
         }
         return apply(store);

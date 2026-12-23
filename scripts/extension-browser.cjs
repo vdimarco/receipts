@@ -88,7 +88,17 @@ async function main() {
     await feed.keyboard.press("Escape");
     await feed.locator(".rcpt-tip").waitFor({ state: "hidden" });
     await feed.getByText("Agree", { exact: true }).first().click();
-    await feed.getByText(/You said the marks look right/).waitFor();
+    await feed.getByText(/Saved: you said the marks look right/).waitFor();
+    // Disagreeing opens an optional box; the reason is sent only when the reader sends it.
+    await feed.getByText("Disagree", { exact: true }).first().click();
+    await feed.getByText(/Saved: you said the marks look wrong/).waitFor();
+    const reason = feed.locator(".rcpt-reason");
+    assert.equal(await reason.locator("button[type=submit]").isDisabled(), true);
+    await reason.locator("textarea").fill("The price was from the wrong day");
+    await reason.locator("button[type=submit]").click();
+    await feed.getByText("Thanks, sent.").waitFor();
+    await feed.getByText("Agree", { exact: true }).first().click();
+    await feed.getByText(/Saved: you said the marks look right/).waitFor();
     await popup.locator("#on").uncheck();
     await feed.locator(".rcpt-bar").first().waitFor({ state: "detached" });
     await popup.locator("#on").check();

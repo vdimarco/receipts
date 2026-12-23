@@ -21,7 +21,7 @@ if (i >= 0) {
 }
 
 const pct = (x?: number) => (x === undefined ? "–" : `${(x * 100).toFixed(0)}%`);
-console.log(`\nrank  account             clean/posts    score  held/checked  accuracy  older data  notes  readers agree`);
+console.log(`\nrank  account             clean/posts    score  held/checked  accuracy  older data  notes  readers agree  reasons`);
 for (const a of accounts) {
   console.log([
     String(a.rank ?? "–").padStart(4),
@@ -33,6 +33,7 @@ for (const a of accounts) {
     String(a.olderData).padStart(10),
     String(a.notes).padStart(5),
     a.communityAgree === undefined ? "–" : `${pct(a.communityAgree)} of ${a.agree + a.disagree}`,
+    String(a.reasons),
   ].join("  "));
 }
 if (!accounts.length) console.log("  (no posts yet)");
