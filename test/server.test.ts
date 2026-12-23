@@ -166,6 +166,28 @@ test("failed writes roll back the post and account index, and a retry persists n
   expect(loadStore(dataPath).posts["example/100001"].held).toBe(1);
 });
 
+test("reasons persist across a restart, stay out of responses, and roll back with a failed write", async () => {
+  const { dataPath, post, get } = setup();
+  const voter = "test-reader";
+  await post("/check", { url, text });
+  expect((await post("/feedback", { url, voter, reason: "too early" })).status).toBe(400);
+  await post("/vote", { url, voter, vote: "disagree" });
+  const sent = await post("/feedback", { url, voter, reason: "Wrong day" });
+  expect(sent.status).toBe(200);
+  expect(await sent.text()).not.toContain("Wrong day");
+  expect(loadStore(dataPath).reasons).toEqual({ "example/100001": { [voter]: "Wrong day" } });
+  const board = await get("/leaderboard");
+  expect(board.accounts[0].reasons).toBe(1);
+  expect(JSON.stringify([board, await get("/account?handle=example&posts=1")])).not.toContain("Wrong day");
+  rmSync(dataPath);
+  mkdirSync(dataPath); // Force the atomic file replacement to fail.
+  expect((await post("/vote", { url, voter, vote: "agree" })).status).toBe(500);
+  expect((await get("/leaderboard")).accounts[0]).toMatchObject({ agree: 0, disagree: 1, reasons: 1 });
+  rmSync(dataPath, { recursive: true });
+  expect((await post("/vote", { url, voter, vote: "agree" })).status).toBe(200);
+  expect((await get("/leaderboard")).accounts[0]).toMatchObject({ agree: 1, disagree: 0, reasons: 0 });
+});
+
 test("invalid requests fail before any provider work", async () => {
   const { request, calls, post } = setup();
   for (const path of ["/leaderboard?offset=-1", "/leaderboard?limit=101", "/leaderboard?source=unknown", "/account?handle="]) {

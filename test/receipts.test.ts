@@ -645,6 +645,18 @@ describe("account scores", () => {
     expect(S.recordReason(st, url, "reader-bbbb-2", "another reader")).toBe(true);
     expect(S.scoreFor(st, "acct")!.reasons).toBe(2);
     expect(S.scoreAccounts(st)[0].reasons).toBe(2);
+    S.recordVote(st, url, "reader-bbbb-2", "agree"); // changing the vote withdraws the reason
+    expect(st.reasons!["acct/100001"]["reader-bbbb-2"]).toBeUndefined();
+    expect(S.scoreFor(st, "acct")!.reasons).toBe(1);
+    expect(S.scoreFor(structuredClone(st), "acct")!.reasons).toBe(1); // a fresh index agrees
+  });
+  test("votes on an account with no checked numbers show a count, not a percentage", async () => {
+    const S = await import("../src/scores.ts");
+    const st = S.emptyStore();
+    const url = "https://x.com/acct/status/100001";
+    st.posts["acct/100001"] = { handle: "acct", key: "100001", url, checkedAt: "2026-12-01T00:00:00Z", held: 0, off: 0, olderData: 0, unknown: 1, opinion: 0 };
+    S.recordVote(st, url, "reader-aaaa-1", "disagree");
+    expect(S.describe(S.scoreFor(st, "acct")!)).toBe("@acct · No checked numbers yet · 1 reader vote, not scored");
   });
   test("a check of an X post is saved under its account by check() itself", async () => {
     const S = await import("../src/scores.ts");

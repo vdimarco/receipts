@@ -153,10 +153,15 @@ export function recordVote(store: Store, url: unknown, voter: unknown, vote: unk
   const after = vote === "agree" ? 1 : -1;
   if (before === after) return true;
   votes[voter] = after;
+  // A reason explains a disagree vote, so it goes when the reader changes their mind.
+  const reasons = store.reasons?.[key];
+  const withdrawn = after === 1 && !!reasons && Object.hasOwn(reasons, voter);
+  if (withdrawn) delete reasons[voter];
   const totals = indexes.get(store)?.get(s.handle.toLowerCase())?.totals;
   if (totals) {
     if (before === 1 || before === -1) totals[before === 1 ? "agree" : "disagree"]--;
     totals[after === 1 ? "agree" : "disagree"]++;
+    if (withdrawn) totals.reasons--;
   }
   return true;
 }
@@ -170,7 +175,7 @@ export function recordReason(store: Store, url: unknown, voter: unknown, reason:
   if (!store.posts[key] || store.votes[key]?.[voter] !== -1) return false;
   const reasons = (store.reasons ??= {});
   const byVoter = (reasons[key] ??= {});
-  const isNew = !(voter in byVoter);
+  const isNew = !Object.hasOwn(byVoter, voter);
   byVoter[voter] = reason.trim();
   const totals = indexes.get(store)?.get(s.handle.toLowerCase())?.totals;
   if (totals && isNew) totals.reasons++;
@@ -293,9 +298,9 @@ export function describe(a: AccountScore): string {
   if (a.olderData) parts.push(`${a.olderData} used older data`);
   if (a.notes) parts.push(`${a.notes} Community Note${a.notes === 1 ? "" : "s"}`);
   const votes = a.agree + a.disagree;
-  // Votes count only on posts with checked numbers, so without any, say they are not scored instead of quoting a percentage.
+  // Votes never affect the score. Beside "No checked numbers yet" a percentage reads like one, so give only the count.
   if (votes && a.numbers) parts.push(`readers agreed with ${Math.round(a.communityAgree! * 100)}% of ${votes} ${votes === 1 ? "vote" : "votes"}`);
-  else if (votes) parts.push(`${votes} reader ${votes === 1 ? "vote" : "votes"} on opinion posts, not scored`);
+  else if (votes) parts.push(`${votes} reader ${votes === 1 ? "vote" : "votes"}, not scored`);
   return parts.join(" · ");
 }
 
